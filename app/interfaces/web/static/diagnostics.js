@@ -33,17 +33,16 @@
   };
   const record = candidate => {
     try {
-      if (!candidate || typeof candidate !== "object" || events.length >= MAX_EVENTS) {
-        if (events.length >= MAX_EVENTS) events.shift();
-      }
+      if (!candidate || typeof candidate !== "object") return;
       const allowedSubsystems = ["ui", "api", "network", "offline_sync"];
       const allowedCodes = [
         "window_error", "unhandled_rejection", "api_network_error",
         "api_http_error", "network_offline", "network_online",
         "offline_sync_state"
       ];
-      if (!candidate || !allowedSubsystems.includes(candidate.subsystem) ||
+      if (!allowedSubsystems.includes(candidate.subsystem) ||
           !allowedCodes.includes(candidate.event_code)) return;
+      if (events.length >= MAX_EVENTS) events.shift();
       const item = {
         occurred_at: new Date().toISOString(),
         subsystem: candidate.subsystem,
