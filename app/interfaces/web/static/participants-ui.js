@@ -12,7 +12,7 @@
     setParticipantsBusy,
     setEventParticipants
   }) => {
-    const renderParticipants = (list, eventId) => {
+    const renderParticipants = (list, eventId, isOwner = false) => {
     setEventParticipants(list);
     participantsCount.textContent = String(list.length);
     if (taskAssignee) {
@@ -49,7 +49,9 @@
     if (!list.length) {
       const empty = document.createElement("p");
       empty.className = "participants-empty";
-      empty.textContent = "Пока никого нет. Добавьте первого участника.";
+      empty.textContent = isOwner
+        ? "Пока никого нет. Добавьте первого участника."
+        : "Список участников пока пуст.";
       participantsList.append(empty);
       return;
     }
@@ -61,28 +63,36 @@
       const name = document.createElement("span");
       name.className = "participant-name";
       name.textContent = participant.display_name;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "participant-remove";
-      remove.textContent = "Удалить";
-      remove.setAttribute("aria-label", "Удалить участника " + participant.display_name);
-      remove.addEventListener("click", async () => {
-        if (getParticipantsBusy() || !window.confirm("Удалить участника «" + participant.display_name + "»?")) return;
-        setParticipantsBusy(true);
-        remove.disabled = true;
-        participantStatus.textContent = "";
-        try {
-          await api("/events/" + encodeURIComponent(eventId) + "/participants/" + encodeURIComponent(participant.id), {method:"DELETE"});
-          await loadParticipants(eventId);
-        } catch (error) {
-          participantStatus.textContent = error.message;
-          remove.disabled = false;
-        } finally {
-          setParticipantsBusy(false);
-        }
-      });
-      main.append(name, remove);
+      main.append(name);
+      if (isOwner) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "participant-remove";
+        remove.textContent = "Удалить";
+        remove.setAttribute("aria-label", "Удалить участника " + participant.display_name);
+        remove.addEventListener("click", async () => {
+          if (getParticipantsBusy() || !window.confirm("Удалить участника «" + participant.display_name + "»?")) return;
+          setParticipantsBusy(true);
+          remove.disabled = true;
+          participantStatus.textContent = "";
+          try {
+            await api("/events/" + encodeURIComponent(eventId) + "/participants/" + encodeURIComponent(participant.id), {method:"DELETE"});
+            await loadParticipants(eventId);
+          } catch (error) {
+            participantStatus.textContent = error.message;
+            remove.disabled = false;
+          } finally {
+            setParticipantsBusy(false);
+          }
+        });
+        main.append(remove);
+      }
 
+      if (!isOwner) {
+        row.append(main);
+        participantsList.append(row);
+        return;
+      }
       const inviteForm = document.createElement("form");
       inviteForm.className = "participant-invite-form";
       const email = document.createElement("input");

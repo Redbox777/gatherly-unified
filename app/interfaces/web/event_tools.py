@@ -72,16 +72,20 @@ def create_event_tools_router(
     def get_event_venue(
         event_id: UUID, request: Request, deps: ServiceDependency
     ) -> dict[str, object] | None:
-        owner_id = deps.authentication.resolve_session(
+        user_id = deps.authentication.resolve_session(
             raw_token=request.cookies.get(SESSION_COOKIE, ""), now=datetime.now(UTC)
         )
-        if owner_id is None:
+        if user_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
         try:
-            deps.events.get_event(event_id=event_id, owner_id=owner_id)
+            accessible = deps.events.get_accessible_event(
+                event_id=event_id, user_id=user_id
+            )
         except EventNotFoundError as error:
             raise HTTPException(status_code=404, detail="Event not found") from error
-        venue = deps.event_venues.get_for_owner(event_id=str(event_id), owner_id=owner_id)
+        venue = deps.event_venues.get_for_owner(
+            event_id=str(event_id), owner_id=accessible.event.owner_id
+        )
         return venue
 
     @router.put("/events/{event_id}/venue")
@@ -123,13 +127,19 @@ def create_event_tools_router(
         event_id: UUID, request: Request, deps: ServiceDependency
     ) -> list[dict[str, object]]:
         token = request.cookies.get(SESSION_COOKIE, "")
-        owner_id = deps.authentication.resolve_session(
+        user_id = deps.authentication.resolve_session(
             raw_token=token, now=datetime.now(UTC)
         )
-        if owner_id is None:
+        if user_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
+        try:
+            accessible = deps.events.get_accessible_event(
+                event_id=event_id, user_id=user_id
+            )
+        except EventNotFoundError as error:
+            raise HTTPException(status_code=404, detail="Event not found") from error
         tasks = deps.event_tasks.list_for_owner(
-            event_id=str(event_id), owner_id=owner_id
+            event_id=str(event_id), owner_id=accessible.event.owner_id
         )
         if tasks is None:
             raise HTTPException(status_code=404, detail="Event not found")
