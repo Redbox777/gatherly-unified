@@ -2,6 +2,14 @@
 
 This checklist separates repository-level implementation from deployment and operator work. A passing CI workflow does not by itself make a production deployment ready.
 
+## Web/PWA beta: invited participant
+
+- [x] A verified invited account can find the joined event and read its details, participant names, venue, tasks, and member-visible notes.
+- [x] Membership is checked on every read; removing the linked participant revokes event access.
+- [x] Event changes, task and venue changes, reminders, expenses, balances, and settlements remain owner-only. The participant interface omits those controls and financial sections.
+- [ ] On the deployed HTTPS preview, smoke-test owner, invited member, outsider, and removed-member accounts in desktop and mobile browsers.
+- [ ] Verify invitation email delivery, acceptance and sign-in on the actual preview domain before inviting external beta users.
+
 ## Application configuration
 
 - [ ] Set `APP_ENV=production`.

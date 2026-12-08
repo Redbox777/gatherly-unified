@@ -1115,15 +1115,19 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         )
         if user_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
-        events = deps.events.list_events(owner_id=user_id)
+        events = deps.events.list_accessible_events(user_id=user_id)
         return [
             {
-                "id": str(event.id),
-                "title": event.title,
-                "starts_at": event.starts_at.isoformat() if event.starts_at else None,
-                "created_at": event.created_at.isoformat(),
+                "id": str(accessible.event.id),
+                "title": accessible.event.title,
+                "starts_at": (
+                    accessible.event.starts_at.isoformat()
+                    if accessible.event.starts_at else None
+                ),
+                "created_at": accessible.event.created_at.isoformat(),
+                "access_role": accessible.access_role,
             }
-            for event in events
+            for accessible in events
         ]
 
     @app.get("/events/{event_id}")
@@ -1135,14 +1139,20 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         if user_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
         try:
-            event = deps.events.get_event(event_id=event_id, owner_id=user_id)
+            accessible = deps.events.get_accessible_event(
+                event_id=event_id, user_id=user_id
+            )
         except EventNotFoundError as error:
             raise HTTPException(status_code=404, detail="Event not found") from error
         return {
-            "id": str(event.id),
-            "title": event.title,
-            "starts_at": event.starts_at.isoformat() if event.starts_at else None,
-            "created_at": event.created_at.isoformat(),
+            "id": str(accessible.event.id),
+            "title": accessible.event.title,
+            "starts_at": (
+                accessible.event.starts_at.isoformat()
+                if accessible.event.starts_at else None
+            ),
+            "created_at": accessible.event.created_at.isoformat(),
+            "access_role": accessible.access_role,
         }
 
     @app.patch("/events/{event_id}")
@@ -1315,8 +1325,11 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         if user_id is None:
             raise HTTPException(status_code=401, detail="Authentication required")
         try:
+            accessible = deps.events.get_accessible_event(
+                event_id=event_id, user_id=user_id
+            )
             participants = deps.participants.list_participants(
-                event_id=event_id, owner_id=user_id
+                event_id=event_id, owner_id=accessible.event.owner_id
             )
         except EventNotFoundError as error:
             raise HTTPException(status_code=404, detail="Event not found") from error

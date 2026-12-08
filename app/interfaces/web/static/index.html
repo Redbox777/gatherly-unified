@@ -149,12 +149,12 @@
             <div class="dialog-actions"><button class="secondary-button" id="event-cancel" type="button">Отмена</button><button class="primary-button" id="event-save" type="submit">Сохранить</button></div>
           </form>
           <section class="event-detail" id="event-detail" hidden>
-            <div class="dialog-heading"><div><p class="eyebrow">ВАША ВСТРЕЧА</p><h2 id="detail-title">Встреча</h2></div><button class="dialog-close" id="detail-close" type="button" aria-label="Закрыть">×</button></div>
+            <div class="dialog-heading"><div><p class="eyebrow" id="detail-eyebrow">ВАША ВСТРЕЧА · ОРГАНИЗАТОР</p><h2 id="detail-title">Встреча</h2></div><button class="dialog-close" id="detail-close" type="button" aria-label="Закрыть">×</button></div>
             <p class="detail-date" id="detail-date"></p><p class="detail-created" id="detail-created"></p>
             <section class="venue-panel" aria-labelledby="venue-heading">
               <div class="participants-heading"><h3 id="venue-heading">Место встречи</h3><span>Необязательно</span></div>
               <div id="venue-display" class="venue-display"><p class="venue-empty">Место пока не указано.</p></div>
-              <form id="venue-form" class="venue-form">
+              <form id="venue-form" class="venue-form" data-owner-only>
                 <label for="venue-name">Название места</label>
                 <input id="venue-name" maxlength="160" required placeholder="Например, Центральный парк">
                 <label for="venue-address">Адрес</label>
@@ -167,7 +167,7 @@
                 <p id="venue-status" class="participant-status" role="status" aria-live="polite"></p>
               </form>
             </section>
-            <section class="reminder-panel" aria-labelledby="reminder-heading">
+            <section class="reminder-panel" aria-labelledby="reminder-heading" data-owner-only>
               <div class="participants-heading"><h3 id="reminder-heading">Напоминания о встрече</h3></div>
               <p class="participants-help">Выберите, за сколько времени отправить напоминание по электронной почте.</p>
               <label><input type="checkbox" name="reminder-offset" value="1440"> За сутки</label>
@@ -178,9 +178,9 @@
             </section>
             <section class="tasks-panel" aria-labelledby="tasks-heading">
               <div class="participants-heading"><h3 id="tasks-heading">План мероприятия</h3><span id="tasks-count">0 задач</span></div>
-              <p class="participants-help">Составьте список дел, назначьте участника и срок. Управлять задачами может владелец встречи.</p>
+              <p class="participants-help" id="tasks-help">Составьте список дел, назначьте участника и срок. Управлять задачами может владелец встречи.</p>
               <div id="tasks-list" class="tasks-list" aria-live="polite"><p class="tasks-empty">Загрузка задач…</p></div>
-              <form id="task-form" class="task-form">
+              <form id="task-form" class="task-form" data-owner-only>
                 <label for="task-title">Название задачи</label>
                 <input id="task-title" name="title" type="text" maxlength="160" required placeholder="Например, забронировать место">
                 <label for="task-description">Описание</label>
@@ -198,7 +198,7 @@
                 <p class="participant-status" id="task-status" role="status" aria-live="polite"></p>
               </form>
             </section>
-            <section class="expenses-panel" aria-labelledby="expenses-heading">
+            <section class="expenses-panel" aria-labelledby="expenses-heading" data-owner-only>
               <div class="participants-heading"><h3 id="expenses-heading">Расходы встречи</h3><span id="expenses-count">0</span></div>
               <p class="participants-help">Записывайте расходы, указывайте плательщика и распределяйте сумму поровну, фиксированными долями или по весам.</p>
               <div id="expenses-list" class="expenses-list" aria-live="polite"><p class="expenses-empty">Загрузка расходов…</p></div>
@@ -222,7 +222,7 @@
                 <p class="participant-status" id="expense-status" role="status" aria-live="polite"></p>
               </form>
             </section>
-            <section class="finance-panel" aria-labelledby="finance-heading">
+            <section class="finance-panel" aria-labelledby="finance-heading" data-owner-only>
               <div class="participants-heading"><h3 id="finance-heading">Балансы и взаиморасчёты</h3></div>
               <p class="participants-help">Положительный баланс — участнику должны; отрицательный — участник должен. Расчёт ведётся отдельно по каждой валюте.</p>
               <div id="balances-list" class="balances-list" aria-live="polite"><p class="expenses-empty">Загрузка балансов…</p></div>
@@ -269,16 +269,16 @@
             </section>
             <section class="participants-panel" aria-labelledby="participants-heading">
               <div class="participants-heading"><h3 id="participants-heading">Участники</h3><span id="participants-count">Загрузка…</span></div>
-              <p class="participants-help">Добавьте гостя, затем отправьте приглашение на его подтверждённую почту, чтобы связать запись с аккаунтом Gatherly.</p>
+              <p class="participants-help" id="participants-help">Добавьте гостя, затем отправьте приглашение на его подтверждённую почту, чтобы связать запись с аккаунтом Gatherly.</p>
               <div class="participants-list" id="participants-list" aria-live="polite"><p class="participants-empty">Загружаем список…</p></div>
-              <form class="participant-add-form" id="participant-add-form">
+              <form class="participant-add-form" id="participant-add-form" data-owner-only>
                 <label class="sr-only" for="participant-name">Имя участника</label>
                 <input id="participant-name" name="display_name" type="text" maxlength="120" required placeholder="Имя участника">
                 <button class="primary-button" id="participant-add-button" type="submit">Добавить</button>
               </form>
-              <p class="participant-status" id="participant-status" role="status" aria-live="polite"></p>
+              <p class="participant-status" id="participant-status" role="status" aria-live="polite" data-owner-only></p>
             </section>
-            <div class="dialog-actions detail-actions"><button class="danger-button" id="delete-event-button" type="button">Удалить</button><button class="primary-button" id="edit-event-button" type="button">Изменить</button></div>
+            <div class="dialog-actions detail-actions" data-owner-only><button class="danger-button" id="delete-event-button" type="button">Удалить</button><button class="primary-button" id="edit-event-button" type="button">Изменить</button></div>
           </section>
         </dialog>
 

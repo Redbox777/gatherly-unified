@@ -1547,6 +1547,28 @@ def test_event_resource_access_matrix_for_owner_member_and_outsider(
             "/participant-invitations/accept", json={"token": invitation_token}
         )
         assert accepted.status_code == 200
+        owner_events = owner.get("/events")
+        member_events = member.get("/events")
+        outsider_events = outsider.get("/events")
+        assert owner_events.status_code == member_events.status_code == 200
+        assert owner_events.json()[0]["access_role"] == "owner"
+        assert member_events.json() == [
+            {**owner_events.json()[0], "access_role": "participant"}
+        ]
+        assert outsider_events.json() == []
+        assert member.get(f"/events/{event_id}").json()["access_role"] == "participant"
+        assert owner.get(f"/events/{event_id}").json()["access_role"] == "owner"
+        assert outsider.get(f"/events/{event_id}").status_code == 404
+        assert member.patch(
+            f"/events/{event_id}", json={"title": "Unauthorized edit"}
+        ).status_code == 404
+        assert member.get(f"/events/{event_id}/expenses").status_code == 404
+        assert member.get(f"/events/{event_id}/balances").status_code == 404
+        assert member.get(f"/events/{event_id}/settlements").status_code == 404
+        member_participants = member.get(f"/events/{event_id}/participants")
+        assert member_participants.status_code == 200
+        assert [item["display_name"] for item in member_participants.json()] == ["Member"]
+        assert outsider.get(f"/events/{event_id}/participants").status_code == 404
 
         updated_event = owner.patch(
             f"/events/{event_id}",
@@ -1652,7 +1674,9 @@ def test_event_resource_access_matrix_for_owner_member_and_outsider(
         task = owner.post(f"/events/{event_id}/tasks", json=task_payload)
         assert task.status_code == 201
         task_id = task.json()["id"]
-        assert member.get(f"/events/{event_id}/tasks").status_code == 404
+        member_tasks = member.get(f"/events/{event_id}/tasks")
+        assert member_tasks.status_code == 200
+        assert [item["title"] for item in member_tasks.json()] == ["Prepare venue"]
         assert member.put(
             f"/events/{event_id}/tasks/{task_id}", json=task_payload
         ).status_code == 404
@@ -1673,7 +1697,10 @@ def test_event_resource_access_matrix_for_owner_member_and_outsider(
         }
         venue = owner.put(f"/events/{event_id}/venue", json=venue_payload)
         assert venue.status_code == 200
-        assert member.get(f"/events/{event_id}/venue").status_code == 404
+        member_venue = member.get(f"/events/{event_id}/venue")
+        assert member_venue.status_code == 200
+        assert member_venue.json()["address"] == "Main Street 1"
+        assert outsider.get(f"/events/{event_id}/venue").status_code == 404
         assert member.put(
             f"/events/{event_id}/venue", json=venue_payload
         ).status_code == 404
@@ -1684,6 +1711,16 @@ def test_event_resource_access_matrix_for_owner_member_and_outsider(
 
         assert owner.get(f"/events/{event_id}/tasks").status_code == 200
         assert owner.get(f"/events/{event_id}/venue").json()["venue_name"] == "Community Hall"
+
+        assert owner.delete(
+            f"/events/{event_id}/participants/{participant_id}"
+        ).status_code == 204
+        assert member.get("/events").json() == []
+        assert member.get(f"/events/{event_id}").status_code == 404
+        assert member.get(f"/events/{event_id}/participants").status_code == 404
+        assert member.get(f"/events/{event_id}/tasks").status_code == 404
+        assert member.get(f"/events/{event_id}/venue").status_code == 404
+        assert member.get(f"/events/{event_id}/notes").status_code == 404
 
 
 def test_public_origin_supports_csrf_checks_behind_tls_terminating_proxy(

@@ -45,41 +45,47 @@
     }
   };
   const renderTasks = (tasks, eventId) => {
+    const isOwner = getActiveEvent()?.access_role === "owner";
     tasksCount.textContent = tasks.length + (tasks.length === 1 ? " задача" : " задач");
     tasksList.replaceChildren();
     if (!tasks.length) {
       const empty = document.createElement("p");
       empty.className = "tasks-empty";
-      empty.textContent = "Пока нет задач. Добавьте первую.";
+      empty.textContent = isOwner
+        ? "Пока нет задач. Добавьте первую."
+        : "Организатор пока не добавил задачи.";
       tasksList.append(empty);
       return;
     }
     tasks.forEach(task => {
       const card = document.createElement("article");
-      card.className = "task-card" + (task.completed ? " completed" : "");
-      const check = document.createElement("input");
-      check.type = "checkbox";
-      check.className = "task-check";
-      check.checked = Boolean(task.completed);
-      check.setAttribute("aria-label", (task.completed ? "Вернуть задачу в работу: " : "Отметить выполненной: ") + task.title);
-      check.addEventListener("change", async () => {
-        check.disabled = true;
-        try {
-          const result = await api("/events/" + encodeURIComponent(eventId) + "/tasks/" + encodeURIComponent(task.id) + "/completion", {
-            method:"PATCH", body:JSON.stringify({completed:check.checked})
-          });
-          if (result?.offline_queued) {
-            taskStatus.textContent = "Изменение статуса сохранено на устройстве и ждёт синхронизации.";
-            window.GatherlyOfflineSync?.refresh();
-          } else {
-            await loadTasks(eventId);
+      card.className = "task-card" + (task.completed ? " completed" : "") + (isOwner ? "" : " readonly-task");
+      let check = null;
+      if (isOwner) {
+        check = document.createElement("input");
+        check.type = "checkbox";
+        check.className = "task-check";
+        check.checked = Boolean(task.completed);
+        check.setAttribute("aria-label", (task.completed ? "Вернуть задачу в работу: " : "Отметить выполненной: ") + task.title);
+        check.addEventListener("change", async () => {
+          check.disabled = true;
+          try {
+            const result = await api("/events/" + encodeURIComponent(eventId) + "/tasks/" + encodeURIComponent(task.id) + "/completion", {
+              method:"PATCH", body:JSON.stringify({completed:check.checked})
+            });
+            if (result?.offline_queued) {
+              taskStatus.textContent = "Изменение статуса сохранено на устройстве и ждёт синхронизации.";
+              window.GatherlyOfflineSync?.refresh();
+            } else {
+              await loadTasks(eventId);
+            }
+          } catch (error) {
+            check.checked = !check.checked;
+            taskStatus.textContent = error.message;
+            check.disabled = false;
           }
-        } catch (error) {
-          check.checked = !check.checked;
-          taskStatus.textContent = error.message;
-          check.disabled = false;
-        }
-      });
+        });
+      }
       const main = document.createElement("div");
       main.className = "task-main";
       const title = document.createElement("strong");
@@ -100,45 +106,49 @@
       assignee.textContent = task.display_name ? "Ответственный: " + task.display_name : "Не назначен";
       meta.append(due, assignee);
       main.append(meta);
-      const actions = document.createElement("div");
-      actions.className = "task-actions";
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.textContent = "Изменить";
-      edit.addEventListener("click", () => {
-        taskTitle.value = task.title;
-        taskDescription.value = task.description || "";
-        taskDueAt.value = localInputValue(task.due_at);
-        taskAssignee.value = task.assignee_participant_id || "";
-        taskForm.dataset.editingTask = task.id;
-        taskSave.textContent = "Сохранить изменения";
-        taskCancel.hidden = false;
-        taskStatus.textContent = "Редактирование задачи";
-        taskTitle.focus();
-      });
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "task-delete";
-      remove.textContent = "Удалить";
-      remove.addEventListener("click", async () => {
-        if (!window.confirm("Удалить задачу «" + task.title + "»?")) return;
-        remove.disabled = true;
-        try {
-          const result = await api("/events/" + encodeURIComponent(eventId) + "/tasks/" + encodeURIComponent(task.id), {method:"DELETE"});
-          if (taskForm.dataset.editingTask === task.id) resetTaskForm();
-          if (result?.offline_queued) {
-            taskStatus.textContent = "Удаление задачи сохранено в локальной очереди.";
-            window.GatherlyOfflineSync?.refresh();
-          } else {
-            await loadTasks(eventId);
+      if (isOwner) {
+        const actions = document.createElement("div");
+        actions.className = "task-actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Изменить";
+        edit.addEventListener("click", () => {
+          taskTitle.value = task.title;
+          taskDescription.value = task.description || "";
+          taskDueAt.value = localInputValue(task.due_at);
+          taskAssignee.value = task.assignee_participant_id || "";
+          taskForm.dataset.editingTask = task.id;
+          taskSave.textContent = "Сохранить изменения";
+          taskCancel.hidden = false;
+          taskStatus.textContent = "Редактирование задачи";
+          taskTitle.focus();
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "task-delete";
+        remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Удалить задачу «" + task.title + "»?")) return;
+          remove.disabled = true;
+          try {
+            const result = await api("/events/" + encodeURIComponent(eventId) + "/tasks/" + encodeURIComponent(task.id), {method:"DELETE"});
+            if (taskForm.dataset.editingTask === task.id) resetTaskForm();
+            if (result?.offline_queued) {
+              taskStatus.textContent = "Удаление задачи сохранено в локальной очереди.";
+              window.GatherlyOfflineSync?.refresh();
+            } else {
+              await loadTasks(eventId);
+            }
+          } catch (error) {
+            taskStatus.textContent = error.message;
+            remove.disabled = false;
           }
-        } catch (error) {
-          taskStatus.textContent = error.message;
-          remove.disabled = false;
-        }
-      });
-      actions.append(edit, remove);
-      card.append(check, main, actions);
+        });
+        actions.append(edit, remove);
+        card.append(check, main, actions);
+      } else {
+        card.append(main);
+      }
       tasksList.append(card);
     });
   };

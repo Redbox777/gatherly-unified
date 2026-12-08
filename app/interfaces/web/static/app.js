@@ -88,6 +88,21 @@
     panel.append(title, text);
     grid.append(panel);
   };
+  const setDetailPermissions = event => {
+    const isOwner = event.access_role === "owner";
+    detail.querySelectorAll("[data-owner-only]").forEach(element => {
+      element.hidden = !isOwner;
+    });
+    document.getElementById("detail-eyebrow").textContent = isOwner
+      ? "ВАША ВСТРЕЧА · ОРГАНИЗАТОР"
+      : "ВЫ УЧАСТВУЕТЕ";
+    document.getElementById("tasks-help").textContent = isOwner
+      ? "Составьте список дел, назначьте участника и срок. Управлять задачами может владелец встречи."
+      : "Список задач доступен только для просмотра. Изменять и назначать задачи может организатор.";
+    document.getElementById("participants-help").textContent = isOwner
+      ? "Добавьте гостя, затем отправьте приглашение на его подтверждённую почту, чтобы связать запись с аккаунтом Gatherly."
+      : "Здесь показаны гости этой встречи. Добавлять и удалять участников может организатор.";
+  };
   const { dateValue, formatDate, formatTime, localInputValue, toIsoValue } = window.GatherlyDate;
   const api = window.GatherlyApiClient.request;
   const offlineStore = window.GatherlyOfflineStore;
@@ -129,6 +144,7 @@
     financeUI.resetExpenseForm();
     form.hidden = true;
     detail.hidden = false;
+    setDetailPermissions(event);
     document.getElementById("detail-title").textContent = event.title;
     document.getElementById("detail-date").textContent = event.starts_at
       ? (formatDate(event.starts_at) + " · " + (formatTime(event.starts_at) || ""))
@@ -146,17 +162,20 @@
     loading.textContent = "Загружаем список участников…";
     participantsList.append(loading);
     loadParticipants(event.id);
-    loadEventReminders(event.id);
+    if (event.access_role === "owner") loadEventReminders(event.id);
     loadNotes(event.id);
     loadTasks(event.id);
-    financeUI.loadExpenses(event.id);
-    financeUI.loadEventFinance(event.id);
+    if (event.access_role === "owner") {
+      financeUI.loadExpenses(event.id);
+      financeUI.loadEventFinance(event.id);
+    }
     loadVenue(event.id);
     const requestedEventId = event.id;
     try {
       const fresh = await api("/events/" + encodeURIComponent(requestedEventId));
       if (!dialog.open || activeEvent?.id !== requestedEventId) return;
       activeEvent = fresh;
+      setDetailPermissions(fresh);
       document.getElementById("detail-title").textContent = fresh.title;
       document.getElementById("detail-date").textContent = fresh.starts_at
         ? (formatDate(fresh.starts_at) + " · " + formatTime(fresh.starts_at))
@@ -171,7 +190,7 @@
     try {
       const list = await api("/events/" + encodeURIComponent(eventId) + "/participants");
       if (!dialog.open || activeEvent?.id !== eventId) return;
-      renderParticipants(list, eventId);
+      renderParticipants(list, eventId, activeEvent?.access_role === "owner");
     } catch (error) {
       if (!dialog.open || activeEvent?.id !== eventId) return;
       participantsCount.textContent = "Недоступно";
@@ -366,7 +385,11 @@
       const formatted = formatDate(event.starts_at);
       date.className = "event-date" + (formatted ? "" : " unscheduled");
       date.textContent = formatted || "ДАТА НЕ УКАЗАНА";
-      top.append(date);
+      const role = document.createElement("span");
+      const isOwner = event.access_role === "owner";
+      role.className = "event-access-badge" + (isOwner ? "" : " participant");
+      role.textContent = isOwner ? "Организатор" : "Участник";
+      top.append(date, role);
       const symbol = document.createElement("div");
       symbol.className = "meeting-symbol symbol-teal";
       symbol.setAttribute("aria-hidden", "true");
@@ -383,12 +406,15 @@
       view.className = "text-button";
       view.textContent = "Подробнее";
       view.addEventListener("click", () => openDetail(event));
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "text-button";
-      edit.textContent = "Изменить";
-      edit.addEventListener("click", () => openForm(event));
-      actions.append(view, edit);
+      actions.append(view);
+      if (event.access_role === "owner") {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "text-button";
+        edit.textContent = "Изменить";
+        edit.addEventListener("click", () => openForm(event));
+        actions.append(edit);
+      }
       card.append(top, symbol, heading, meta, actions);
       grid.append(card);
     });

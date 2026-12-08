@@ -2,7 +2,7 @@
 
 ## Scope
 
-The first invitation flow links an existing event-scoped participant record to an existing Gatherly account. It does not create an account, grant event ownership, or change the participant's event history. Invitations are accepted through the shared application layer; web and Telegram adapters must not implement separate business rules.
+The first invitation flow links an existing event-scoped participant record to an existing Gatherly account. It does not create an account, grant event ownership, or change the participant's event history. After acceptance, the linked account receives the read-only membership access described below. Invitations are accepted through the shared application layer; web and Telegram adapters must not implement separate business rules.
 
 The first delivery channel is email. Telegram-specific invitations are out of scope until their identity and delivery rules are specified.
 
@@ -12,7 +12,8 @@ The first delivery channel is email. Telegram-specific invitations are out of sc
 - The invited address must be normalized consistently and stored as the invitation's target email.
 - Acceptance requires an authenticated Gatherly account with a verified email identity matching the target email. A display name, an unverified email, or possession of a different account is not sufficient.
 - The accepting user cannot choose an arbitrary user ID. The application derives the account ID from the authenticated session.
-- An invitation does not grant event ownership or access beyond the capabilities already provided to that account.
+- Acceptance grants membership-scoped read access to the event list and details, participant names, venue, tasks, and member-visible notes. It does not grant event ownership, edit controls, reminders, expenses, balances, or settlements.
+- Membership is checked against the currently linked participant record on every request. Removing that participant removes the event from the account's list and revokes event reads; invitation acceptance does not create a permanent access grant.
 - Every read and write is scoped to the relevant event/participant and checked in the application layer.
 
 ## Lifecycle

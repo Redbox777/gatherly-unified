@@ -209,6 +209,9 @@ button:disabled{opacity:.55;cursor:wait}
 .notification-item button{margin-top:7px}
 .notification-empty{margin:0;padding:15px 4px;color:#8ba0a0;font-size:11px}
 .reminder-panel{margin-top:18px;padding:16px;border:1px solid #e5efec;border-radius:13px;background:#fbfdfc}
+[data-owner-only][hidden]{display:none!important}
+.event-access-badge{padding:4px 7px;border:1px solid #d8ebe5;border-radius:999px;background:#f1faf6;color:#168b78;font-size:9px;font-weight:700;white-space:nowrap}
+.event-access-badge.participant{border-color:#dce5f0;background:#f3f7fc;color:#476c91}
 .reminder-panel label{display:flex;align-items:center;gap:8px;margin:10px 0;color:#426267;font-size:11px}
 .reminder-panel input{accent-color:#079da4}
 .reminder-save{margin-top:6px;cursor:pointer}
@@ -246,6 +249,7 @@ button:disabled{opacity:.55;cursor:wait}
 .tasks-list{display:grid;gap:8px}
 .tasks-empty{margin:0;padding:9px 0;color:#8ba0a0;font-size:11px;line-height:1.5}
 .task-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:10px;padding:11px;border:1px solid #e5efec;border-radius:10px;background:#fff}
+.task-card.readonly-task{grid-template-columns:minmax(0,1fr)}
 .task-card.completed{opacity:.72;background:#f4f8f6}
 .task-check{width:18px;height:18px;margin:2px 0 0;accent-color:#079da4}
 .task-main{min-width:0}
