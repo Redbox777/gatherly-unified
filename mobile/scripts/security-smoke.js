@@ -9,7 +9,7 @@ const svgCssSource = path.join(
 const source = fs.readFileSync(svgCssSource, 'utf8');
 assert(
   source.includes('const unique = new Set(nodes)') &&
-    source.includes('const safeAncestors = new Set<XmlAST>()'),
+    source.includes('const safeAncestors = new Set<XmlAST>()') || source.includes('const safeAncestors = new Set<XmlAST>();'),
   'react-native-svg CSS adapter security patch was not applied'
 );
 
