@@ -34,20 +34,31 @@ diff --git a/node_modules/react-native-svg/src/css/css.tsx b/node_modules/react-
 -
 -  return nodes;
 +  const unique = new Set(nodes);
-+  const ancestors = new Set<XmlAST>();
++  const descendants = new Set<XmlAST>();
++  const safeAncestors = new Set<XmlAST>();
 +
-+  // Cache visited ancestors so shared branches are traversed only once.
-+  for (const node of nodes) {
++  // Memoize both paths that lead to a selected ancestor and paths that do not.
++  for (const node of unique) {
 +    let ancestor = typeof node === 'object' ? node.parent : null;
-+    while (ancestor && !ancestors.has(ancestor)) {
-+      ancestors.add(ancestor);
++    const path: XmlAST[] = [];
++
++    while (
++      ancestor &&
++      !unique.has(ancestor) &&
++      !descendants.has(ancestor) &&
++      !safeAncestors.has(ancestor)
++    ) {
++      path.push(ancestor);
 +      ancestor = ancestor.parent;
++    }
++
++    if (ancestor && (unique.has(ancestor) || descendants.has(ancestor))) {
++      descendants.add(node as XmlAST);
++      for (const item of path) descendants.add(item);
++    } else {
++      for (const item of path) safeAncestors.add(item);
 +    }
 +  }
 +
-+  for (const ancestor of ancestors) {
-+    unique.delete(ancestor);
-+  }
-+
-+  return Array.from(unique);
++  return Array.from(unique).filter((node) => !descendants.has(node as XmlAST));
  }
