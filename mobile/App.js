@@ -152,7 +152,7 @@ function SectionTitle({ eyebrow, title, theme, action, onAction }) {
 
 function formatMeetingDate(value) {
   if (typeof value !== "string") return "Без даты";
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return value === "Без даты" ? "Без даты" : value;
   const year = Number(match[1]);
   const month = Number(match[2]);
