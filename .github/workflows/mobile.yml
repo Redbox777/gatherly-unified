@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies from regenerated lockfile
         run: npm ci
 
+      - name: Inspect resolved security-sensitive dependency tree
+        run: npm ls minimatch css-select domutils --all || true
+
       - name: Verify SVG selector compatibility and security patch
         run: npm run security:smoke
 
