@@ -33,23 +33,7 @@ jobs:
         with:
           node-version: "22.13"
 
-      - name: Install dependencies and generate lockfile
-        run: npm install
-
-      - name: Commit generated lockfile when needed
-        working-directory: .
-        run: |
-          if [ -f mobile/package-lock.json ]; then
-            git add mobile/package-lock.json
-            if ! git diff --cached --quiet; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git commit -m "build(mobile): add npm lockfile"
-              git push
-            fi
-          fi
-
-      - name: Verify deterministic install
+      - name: Install dependencies from committed lockfile
         run: npm ci
 
       - name: Check Expo project
