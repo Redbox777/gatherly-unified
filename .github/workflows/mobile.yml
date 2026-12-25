@@ -1,0 +1,36 @@
+name: Mobile Expo
+
+on:
+  push:
+    branches:
+      - prototype/expo-sdk-58
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+jobs:
+  expo-android-bundle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install dependencies
+        run: npm install
+      - name: Check Expo project
+        run: npx expo-doctor
+      - name: Export Android JavaScript bundle
+        run: npx expo export --platform android
