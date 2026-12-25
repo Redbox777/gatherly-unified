@@ -11,6 +11,10 @@ assert(source.includes('meetingActionGrid: { flexDirection: "row", alignItems: "
 assert(source.includes('detailCard: { width: "100%", maxWidth: 520, maxHeight: "86%"'), "Meeting details must be bounded by the viewport.");
 assert(source.includes('<ScrollView\n              style={styles.detailScroll}'), "Long meeting details must scroll.");
 assert(source.includes('detailActions: { width: "100%"'), "Actions must stay in a separate full-width footer.");
+assert(source.includes('calendarDay: { width: "14.2857%", minHeight: 44'), "Calendar days must occupy equal seven-column cells with adequate touch targets.");
+assert(source.includes("people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1)"), "Editing a meeting must preserve its participant count.");
+assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must safely format missing or invalid dates.");
+assert(source.includes("taskCheckTouch: { width: 44, height: 44"), "Task checkboxes must have an accessible touch target.");
 assert(source.includes("persistenceQueue.current = persistenceQueue.current"), "Encrypted writes must be serialized to prevent stale writes overwriting newer state.");
 
 const start = source.indexOf('<Modal visible={Boolean(selectedMeeting)}');
