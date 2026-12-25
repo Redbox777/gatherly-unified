@@ -1,4 +1,5 @@
 diff --git a/node_modules/react-native-svg/src/css/css.tsx b/node_modules/react-native-svg/src/css/css.tsx
+index 7f4a8f1..e91d6f2 100644
 --- a/node_modules/react-native-svg/src/css/css.tsx
 +++ b/node_modules/react-native-svg/src/css/css.tsx
 @@ -81,32 +81,29 @@
