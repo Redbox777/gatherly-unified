@@ -1,10 +1,7 @@
 diff --git a/node_modules/react-native-svg/src/css/css.tsx b/node_modules/react-native-svg/src/css/css.tsx
-index 7f4a8f1..e91d6f2 100644
 --- a/node_modules/react-native-svg/src/css/css.tsx
 +++ b/node_modules/react-native-svg/src/css/css.tsx
-@@ -45,34 +45,22 @@ function getAttributeValue(elem: XmlAST, name: string): string {
- // takes an array of nodes, and removes any duplicates, as well as any nodes
- // whose ancestors are also in the array
+@@ -81,32 +81,19 @@
  function removeSubsets(nodes: Array<XmlAST | string>): Array<XmlAST | string> {
 -  let idx = nodes.length;
 -  let node;
@@ -33,6 +30,9 @@ index 7f4a8f1..e91d6f2 100644
 -    if (replace) {
 -      nodes[idx] = node;
 -    }
+-  }
+-
+-  return nodes;
 +  const unique = new Set(nodes);
 +  const ancestors = new Set<XmlAST>();
 +
@@ -43,9 +43,8 @@ index 7f4a8f1..e91d6f2 100644
 +      ancestors.add(ancestor);
 +      ancestor = ancestor.parent;
 +    }
-   }
- 
--  return nodes;
++  }
++
 +  for (const ancestor of ancestors) {
 +    unique.delete(ancestor);
 +  }
