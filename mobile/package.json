@@ -18,7 +18,9 @@
     "expo": "~58.1.5",
     "react": "19.3.0",
     "react-native": "0.88.2",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "expo-crypto": "~58.0.9",
+    "expo-secure-store": "~58.0.4"
   },
   "overrides": {
     "css-select": "^7.0.0",
