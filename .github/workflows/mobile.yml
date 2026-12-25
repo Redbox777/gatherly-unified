@@ -1,7 +1,7 @@
 name: MAVIKA Mobile Build
 
 concurrency:
-  group: mavika-mobile-build7-${{ github.ref }}
+  group: mavika-mobile-${{ github.ref }}
   cancel-in-progress: true
 
 on:
