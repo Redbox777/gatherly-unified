@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import {
   Alert,
@@ -190,6 +190,7 @@ function TabButton({ label, symbol, active, onPress, theme }) {
 
 export default function App() {
   const [data, setData] = useState(makeInitialData);
+  const persistenceQueue = useRef(Promise.resolve());
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
@@ -266,9 +267,17 @@ export default function App() {
 
   useEffect(() => {
     if (!hydrated || !storageReady) return;
-    encryptPrivateText(JSON.stringify({ ...data, version: 2 }))
-      .then(encrypted => AsyncStorage.setItem(STORAGE_KEY, encrypted))
-      .then(() => Promise.all([AsyncStorage.removeItem(LEGACY_STORAGE_KEY), AsyncStorage.removeItem(OLDER_STORAGE_KEY)]))
+    const snapshot = JSON.stringify({ ...data, version: 2 });
+    persistenceQueue.current = persistenceQueue.current
+      .catch(() => {})
+      .then(async () => {
+        const encrypted = await encryptPrivateText(snapshot);
+        await AsyncStorage.setItem(STORAGE_KEY, encrypted);
+        await Promise.all([
+          AsyncStorage.removeItem(LEGACY_STORAGE_KEY),
+          AsyncStorage.removeItem(OLDER_STORAGE_KEY)
+        ]);
+      })
       .catch(() => {
         Alert.alert("Не удалось сохранить", "Зашифрованные данные не удалось записать. Проверь свободное место на устройстве.");
       });
@@ -700,7 +709,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 7 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 8 · локальная версия</Text>
     </>
   );
 
@@ -852,11 +861,11 @@ export default function App() {
               {getRelatedTitles(selectedMeeting || {}).length ? <Text style={[styles.bodyCopy, { color: theme.primary }]}>Связанные записи: {getRelatedTitles(selectedMeeting || {}).join(" · ")}</Text> : null}
             </ScrollView>
             <View style={[styles.detailActions, { borderTopColor: theme.line }]}>
-              <View style={styles.inlineActions}>
+              <View style={styles.meetingActionGrid}>
                 <ActionButton label="Связать заметку" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "note")} theme={theme} secondary grid />
                 <ActionButton label="Связать задачу" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "task")} theme={theme} secondary grid />
               </View>
-              <View style={styles.inlineActions}>
+              <View style={styles.meetingActionGrid}>
                 <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary grid />
                 <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary grid />
               </View>
@@ -881,8 +890,9 @@ const styles = StyleSheet.create({
   workspace: { flex: 1, flexDirection: "row" },
   mainScroll: { flex: 1 },
   tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
-  inlineActions: { flexDirection: "row", alignItems: "stretch", width: "100%", gap: 10, marginTop: 8 },
-  detailScroll: { flexShrink: 1 },
+  inlineActions: { flexDirection: "row", justifyContent: "flex-end", gap: 18, marginTop: 8 },
+  meetingActionGrid: { flexDirection: "row", alignItems: "stretch", width: "100%", gap: 10, marginTop: 8 },
+  detailScroll: { flex: 1 },
   detailScrollContent: { paddingBottom: 8 },
   detailActions: { width: "100%", borderTopWidth: 1, paddingTop: 12, marginTop: 4 },
   calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
