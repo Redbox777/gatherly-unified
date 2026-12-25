@@ -1,24 +1,29 @@
 # MAVIKA Mobile — Security Notes
 
-## Scope of 0.3.0
+## Local data encryption — Build 7
 
-- Offline-first local storage for personal-space data.
-- No sign-in, cloud sync, chat, shared spaces, or network transfer of personal records.
-- AsyncStorage is local persistence, **not application-level encryption**. Do not store passwords, tokens, private keys, or other secrets.
+- Private-space records are encrypted before persistence with AES-256-GCM (256-bit key, authenticated encryption) using the Expo SDK 58 expo-crypto implementation.
+- The random data-encryption key is stored using expo-secure-store, backed by Android Keystore on Android and Keychain on Apple platforms. The key is never hard-coded or committed.
+- AsyncStorage stores only a versioned encrypted envelope (nonce + ciphertext + authentication tag), not the plaintext record JSON.
+- On first launch after this update, existing Build 6 / legacy plaintext records are read, normalized, encrypted, written to the new encrypted key, and only then are legacy plaintext keys removed. If decryption or migration fails, the app does not overwrite the existing data with demo values.
+- Backup export now produces an encrypted envelope. It is device-key-bound in this release; it can be restored on the same installation while its SecureStore key remains available. Cross-device portable backup with a user-controlled recovery secret is a separate future task.
+- Android backup configuration excludes SecureStore key material. Uninstalling the app removes its Android Keystore/SecureStore key; users must export and safely preserve their backup before uninstalling or changing devices.
 
-## Dependency remediation — Build 6
+## Scope and limitations
 
-The dependency audit findings from the previous build have been addressed without downgrading Expo, React Native, or react-native-svg.
+- No sign-in, cloud sync, chat, shared spaces, or network transfer of personal records in 0.3.0.
+- This is at-rest encryption, not end-to-end messaging encryption. Network E2EE will be designed when server delivery is introduced.
+- Data is decrypted in app memory while in use. A compromised/unlocked device, rooted OS, malicious accessibility/service software, screenshots, or runtime instrumentation can still expose data.
+- Diagnostic reports do not include record contents. Do not log plaintext, keys, or decrypted payloads.
+- App-level encryption does not replace Android screen lock, OS updates, device backups, or safe device handling.
 
-- **domutils:** upgraded from 3.2.2 to 4.1.2 by moving the transitive selector engine from css-select 5.2.2 to 7.0.0. The resulting chain uses domhandler 6.0.1 and css-what 8.1.0.
-- **SVG adapter:** react-native-svg 15.16.0 contains its own subset-removal helper. The postinstall patch replaces repeated array scans and splices with Set-based deduplication and memoized ancestor traversal. The focused smoke test checks the patch and exercises the css-select 7 adapter.
-- **minimatch:** the dependency tree is forced to patched 11.0.10. Expo SDK 58's @expo/fingerprint 0.22.0 declares minimatch ^10.2.6, so this is a cross-major override. CI now runs the actual Expo fingerprint API to test this compatibility rather than assuming it.
-- **CI gates:** clean lockfile regeneration, npm ci, resolved dependency-tree inspection, SVG selector smoke test, Expo fingerprint generation, npm audit --audit-level=low, Expo Doctor, Android bundle export, native prebuild, and standalone Release APK assembly.
+## Dependency remediation — Build 6 retained
 
-## Security scope and limitations
+- domutils: 4.1.2 via css-select 7.0.0, domhandler 6.0.1 and css-what 8.1.0.
+- SVG adapter: retained postinstall patch and security smoke test for react-native-svg 15.16.0.
+- minimatch: patched 11.0.10 override retained only with Expo fingerprint smoke test.
+- Do not run npm audit fix --force; it previously proposed incompatible major-version changes, including downgrading the Expo / React Native toolchain.
 
-Expo maintainers have stated that the minimatch resource-exhaustion advisories in their fingerprint/build tooling are not reachable as a vulnerability in the shipped app runtime. MAVIKA nevertheless uses a patched minimatch version and tests the actual fingerprint API. The minimatch override is retained only if the fingerprint and Android build checks pass.
+## Required verification
 
-The app still uses unencrypted AsyncStorage. The dependency audit being clean does not mean local app data is encrypted. Encrypted storage requires a separate implementation and migration plan.
-
-Do not run npm audit fix --force: it previously proposed incompatible major-version changes, including downgrading the Expo / React Native toolchain.
+CI must run lockfile regeneration, npm ci, security smoke tests, npm audit, Expo Doctor, Android export, native prebuild, and Release APK assembly. Device testing must additionally verify first-run migration, subsequent encrypted reads/writes, backup export/restore, and behavior when the secure key is unavailable.
