@@ -50,14 +50,11 @@ jobs:
       - name: Install dependencies from regenerated lockfile
         run: npm ci
 
-      - name: Audit production dependencies
-        id: audit
-        continue-on-error: true
-        run: npm audit --omit=dev --audit-level=high
+      - name: Verify SVG selector compatibility and security patch
+        run: npm run security:smoke
 
-      - name: Report unresolved audit findings
-        if: steps.audit.outcome == 'failure'
-        run: echo "::warning::Production dependency audit still reports advisories. Inspect the audit step and mobile/SECURITY.md; APK build continues, but the security audit is not clean."
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=low
 
       - name: Check Expo project
         run: npx expo-doctor
