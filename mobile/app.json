@@ -19,7 +19,8 @@
         {
           "configureAndroidBackup": true
         }
-      ]
+      ],
+      "./withMavikaBackupRules"
     ]
   }
 }
