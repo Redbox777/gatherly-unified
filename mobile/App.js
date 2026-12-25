@@ -150,12 +150,23 @@ function SectionTitle({ eyebrow, title, theme, action, onAction }) {
   );
 }
 
+function formatMeetingDate(value) {
+  if (typeof value !== "string") return "Без даты";
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  if (!match) return value === "Без даты" ? "Без даты" : value;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "Без даты";
+  return match[3] + "." + match[2];
+}
 function MeetingCard({ meeting, theme, onPress }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, pressed && styles.pressed]}>
       <View style={styles.cardTopline}>
         <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
-          <Text style={[styles.datePillText, { color: theme.primary }]}>{meeting.date.slice(8, 10)}.{meeting.date.slice(5, 7)}</Text>
+          <Text style={[styles.datePillText, { color: theme.primary }]}>{formatMeetingDate(meeting.date)}</Text>
         </View>
         <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.time}</Text>
       </View>
@@ -342,7 +353,7 @@ export default function App() {
     }
     const id = editingItemId || formType + "-" + Date.now();
     if (formType === "meeting") {
-      const item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: 1, description: formBody.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []) };
+      const item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []) };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
@@ -600,9 +611,9 @@ export default function App() {
             {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
             <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
             <View style={styles.inlineActions}>
-              <Pressable onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
-              <Pressable onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
-              <Pressable onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
+              <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
+              <Pressable style={styles.inlineActionButton} onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
+              <Pressable style={styles.inlineActionButton} onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
             </View>
           </View>
         );
@@ -619,16 +630,18 @@ export default function App() {
         const related = getRelatedTitles(task);
         return (
           <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
-              {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
+            <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
+              <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
+                {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
+              </View>
             </Pressable>
             <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
               <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
               <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
               {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
           </View>
         );
       }) : <EmptyState title="Список свободен" copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action="Добавить задачу" onAction={() => openForm("task")} />}
@@ -890,7 +903,8 @@ const styles = StyleSheet.create({
   workspace: { flex: 1, flexDirection: "row" },
   mainScroll: { flex: 1 },
   tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
-  inlineActions: { flexDirection: "row", justifyContent: "flex-end", gap: 18, marginTop: 8 },
+  inlineActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", gap: 8, marginTop: 8 },
+  inlineActionButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
   meetingActionGrid: { flexDirection: "row", alignItems: "stretch", width: "100%", gap: 10, marginTop: 8 },
   detailScroll: { flex: 1 },
   detailScrollContent: { paddingBottom: 8 },
@@ -899,7 +913,7 @@ const styles = StyleSheet.create({
   calendarArrow: { fontSize: 30, fontWeight: "700", paddingHorizontal: 12 },
   calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
   calendarWeekday: { width: "14.2857%", textAlign: "center", fontSize: 10, fontWeight: "800", paddingVertical: 8 },
-  calendarDay: { width: "14.2857%", minHeight: 42, alignItems: "center", justifyContent: "center", borderRadius: 10, marginBottom: 3 },
+  calendarDay: { width: "14.2857%", minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, marginBottom: 3 },
   calendarDayText: { fontSize: 12, fontWeight: "700" },
   calendarDot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
   restoreInput: { minHeight: 180, maxHeight: 280 },
@@ -963,7 +977,9 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 15, fontWeight: "800", marginBottom: 6 },
   smallMeta: { fontSize: 10, marginTop: 8 },
   taskCard: { borderWidth: 1, borderRadius: 15, padding: 15, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
+  taskCheckTouch: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   taskCheck: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 7, alignItems: "center", justifyContent: "center" },
+  taskActionButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   taskCheckMark: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" },
   taskText: { flex: 1 },
   doneText: { textDecorationLine: "line-through" },
