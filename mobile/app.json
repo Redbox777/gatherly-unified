@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "MAVIKA",
+    "slug": "mavika",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "mavika",
+    "android": {
+      "package": "com.mavika.app"
+    },
+    "ios": {
+      "bundleIdentifier": "com.mavika.app"
+    }
+  }
+}
