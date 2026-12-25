@@ -28,3 +28,11 @@ for (const label of ["Связать заметку", "Связать задач
   assert(modal.includes('label="' + label + '"'), "Missing meeting action: " + label);
 }
 process.stdout.write("MAVIKA meeting modal layout smoke test passed.\n");
+
+assert(source.includes('tabBarDock: { paddingHorizontal: 12'), "Mobile navigation must sit in an inset floating dock.");
+assert(source.includes('tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 23'), "Mobile navigation must use a raised capsule surface.");
+assert(source.includes('elevation: 8, shadowOffset: { width: 0, height: 4 }'), "Mobile navigation must have a subtle elevation and shadow.");
+assert(source.includes('active && { backgroundColor: theme.primarySoft }'), "The active navigation destination must have a soft theme-aware highlight.");
+assert(source.includes('minHeight: 58, borderRadius: 17'), "Navigation destinations must have consistent touch areas.");
+assert(source.includes('accessibilityState={{ selected: active }}'), "Navigation selection must be exposed to accessibility services.");
+assert(source.includes('<View style={[styles.tabBarDock, { backgroundColor: theme.background }]}'), "The floating navigation dock must be separated from the screen edge.");
