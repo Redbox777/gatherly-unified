@@ -1,7 +1,7 @@
 diff --git a/node_modules/react-native-svg/src/css/css.tsx b/node_modules/react-native-svg/src/css/css.tsx
 --- a/node_modules/react-native-svg/src/css/css.tsx
 +++ b/node_modules/react-native-svg/src/css/css.tsx
-@@ -81,32 +81,19 @@
+@@ -81,32 +81,29 @@
  function removeSubsets(nodes: Array<XmlAST | string>): Array<XmlAST | string> {
 -  let idx = nodes.length;
 -  let node;
