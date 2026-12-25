@@ -13,7 +13,8 @@ assert(
   'react-native-svg CSS adapter security patch was not applied'
 );
 
-const cssSelect = require('css-select');
+async function main() {
+const { default: cssSelect } = await import('css-select');
 const root = { tag: 'svg', props: {}, parent: null, children: [] };
 const circle = {
   tag: 'circle',
@@ -97,3 +98,9 @@ const subsetResult = adapter.removeSubsets([deepRoot, parent, leaf, parent, leaf
 assert.deepEqual(subsetResult, [deepRoot], 'ancestor filtering or duplicate removal failed');
 
 process.stdout.write('SVG selector security smoke test passed.\\n');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
