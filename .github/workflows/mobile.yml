@@ -58,7 +58,7 @@ jobs:
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAVIKA-0.2.0-build-2-android
+          name: MAVIKA-0.3.0-build-3-android
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
