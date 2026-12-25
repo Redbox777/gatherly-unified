@@ -656,7 +656,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 4 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 5 · локальная версия</Text>
     </>
   );
 
