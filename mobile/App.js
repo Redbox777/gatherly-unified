@@ -193,9 +193,15 @@ function EmptyState({ title, copy, theme, action, onAction }) {
 
 function TabButton({ label, symbol, active, onPress, theme }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={styles.tabItem}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      style={[styles.tabItem, active && { backgroundColor: theme.primarySoft }]}
+    >
       <Text style={[styles.tabSymbol, { color: active ? theme.primary : theme.muted }]}>{symbol}</Text>
-      <Text style={[styles.tabLabel, { color: active ? theme.primary : theme.muted }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabLabel, { color: active ? theme.primary : theme.muted }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -782,13 +788,15 @@ export default function App() {
       </View>
 
       {!isTablet ? (
-        <View style={[styles.tabBar, { backgroundColor: theme.surface, borderTopColor: theme.line }]}>
-          <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
-          <TabButton label="Встречи" symbol="◷" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
-          <TabButton label="Календарь" symbol="▦" active={activeTab === "calendar"} onPress={() => setActiveTab("calendar")} theme={theme} />
-          <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
-          <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
-          <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
+        <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
+          <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
+            <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
+            <TabButton label="Встречи" symbol="◷" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
+            <TabButton label="Календарь" symbol="▦" active={activeTab === "calendar"} onPress={() => setActiveTab("calendar")} theme={theme} />
+            <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
+            <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
+            <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
+          </View>
         </View>
       ) : null}
 
@@ -1008,10 +1016,11 @@ const styles = StyleSheet.create({
   emeraldSwatch: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#39C7A8", borderWidth: 1, borderColor: "#78E0C8" },
   themeChoiceText: { color: "#12313A", fontSize: 11, fontWeight: "800" },
   versionText: { textAlign: "center", fontSize: 9, marginTop: 8, marginBottom: 10 },
-  tabBar: { minHeight: 67, borderTopWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingBottom: Platform.OS === "android" ? 4 : 7 },
-  tabItem: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 7 },
-  tabSymbol: { fontSize: 18, marginBottom: 2 },
-  tabLabel: { fontSize: 9, fontWeight: "800" },
+  tabBarDock: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 10 : 14 },
+  tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 4, elevation: 8, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12 },
+  tabItem: { flex: 1, minWidth: 0, minHeight: 58, borderRadius: 17, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, paddingVertical: 6, marginHorizontal: 1 },
+  tabSymbol: { fontSize: 19, lineHeight: 23, marginBottom: 2 },
+  tabLabel: { maxWidth: "100%", fontSize: 8.5, lineHeight: 11, fontWeight: "800", textAlign: "center" },
   footer: { paddingTop: 18, flexDirection: "row", justifyContent: "space-between" },
   footerText: { fontSize: 8 },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.42)", justifyContent: "flex-end" },
