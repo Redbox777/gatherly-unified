@@ -1,5 +1,9 @@
 name: MAVIKA Mobile Build
 
+concurrency:
+  group: mavika-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     branches:
@@ -44,6 +48,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add mobile/package-lock.json
             git commit -m "chore(mavika): refresh dependency lockfile"
+            git pull --rebase origin "$GITHUB_REF_NAME"
             git push
           fi
 
