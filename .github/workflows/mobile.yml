@@ -65,7 +65,7 @@ jobs:
         run: npm run security:smoke
 
       - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=low
+        run: npm audit --audit-level=low
 
       - name: Check Expo project
         run: npx expo-doctor
