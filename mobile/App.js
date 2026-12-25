@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -16,7 +17,8 @@ import {
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const STORAGE_KEY = "@mavika/local-space/v1";
+const STORAGE_KEY = "@mavika/local-space/v2";
+const LEGACY_STORAGE_KEY = "@mavika/local-space/v1";
 
 const THEMES = {
   light: {
@@ -54,9 +56,10 @@ const THEMES = {
 };
 
 const makeInitialData = () => ({
-  version: 1,
+  version: 2,
   theme: "light",
   profile: { displayName: "Моё пространство", mavikaId: "DEMO-0001" },
+  settings: { notifications: false },
   meetings: [
     { id: "demo-meeting-1", title: "Прогулка в парке", date: "2026-12-27", time: "14:00", place: "Центральный парк", people: 3, description: "Неспешная прогулка и разговоры." },
     { id: "demo-meeting-2", title: "Вечер настольных игр", date: "2026-12-29", time: "18:30", place: "У друзей", people: 5, description: "Возьмём любимые игры и устроим уютный вечер." },
@@ -188,6 +191,11 @@ export default function App() {
   const [formPlace, setFormPlace] = useState("");
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [pikaTipIndex, setPikaTipIndex] = useState(0);
+  const [calendarDate, setCalendarDate] = useState(new Date());
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState(new Date().toISOString().slice(0, 10));
+  const [showRestore, setShowRestore] = useState(false);
+  const [restoreText, setRestoreText] = useState("");
+  const [diagnosticReport, setDiagnosticReport] = useState(null);
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 700;
 
@@ -197,18 +205,21 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then(raw => {
+    Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(LEGACY_STORAGE_KEY)])
+      .then(([currentRaw, legacyRaw]) => {
+        const raw = currentRaw || legacyRaw;
         if (!mounted || !raw) return;
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1) {
+        if (parsed && (parsed.version === 1 || parsed.version === 2)) {
           setData({
             ...makeInitialData(),
             ...parsed,
+            version: 2,
+            settings: { ...makeInitialData().settings, ...(parsed.settings || {}) },
             profile: { ...makeInitialData().profile, ...(parsed.profile || {}) },
             meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
             notes: Array.isArray(parsed.notes) ? parsed.notes : [],
-            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : []
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks.map(task => ({ priority: "Обычный", ...task })) : []
           });
         }
       })
@@ -223,7 +234,7 @@ export default function App() {
 
   useEffect(() => {
     if (!hydrated) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 2 })).then(() => AsyncStorage.removeItem(LEGACY_STORAGE_KEY)).catch(() => {
       Alert.alert("Не удалось сохранить", "Проверьте свободное место на устройстве. Изменения пока находятся в памяти приложения.");
     });
   }, [data, hydrated]);
@@ -262,6 +273,53 @@ export default function App() {
   };
 
   const toggleTask = id => updateData({ tasks: data.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) });
+
+  const exportBackup = async () => {
+    try {
+      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
+      await Share.share({ title: "Резервная копия MAVIKA", message: payload });
+    } catch (error) {
+      Alert.alert("Экспорт не выполнен", "Не удалось подготовить резервную копию.");
+    }
+  };
+
+  const restoreBackup = () => {
+    try {
+      const parsed = JSON.parse(restoreText);
+      const restored = parsed && parsed.data ? parsed.data : parsed;
+      if (!restored || !Array.isArray(restored.meetings) || !Array.isArray(restored.notes) || !Array.isArray(restored.tasks)) throw new Error("invalid backup");
+      Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым резервной копии.", [
+        { text: "Отмена", style: "cancel" },
+        { text: "Восстановить", onPress: () => { setData({ ...makeInitialData(), ...restored, version: 2 }); setShowRestore(false); setRestoreText(""); Alert.alert("Готово", "Данные восстановлены."); } }
+      ]);
+    } catch (error) {
+      Alert.alert("Резервная копия не распознана", "Проверь, что вставлен полный JSON-файл MAVIKA.");
+    }
+  };
+
+  const runDiagnostics = async () => {
+    const checks = [];
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      checks.push({ name: "Локальное хранилище", ok: raw !== null, detail: raw ? "Данные доступны для чтения" : "Файл данных ещё не создан" });
+      const parsed = raw ? JSON.parse(raw) : null;
+      checks.push({ name: "Формат данных", ok: !parsed || (Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: parsed ? "Структура основных разделов проверена" : "Будет создано при первом сохранении" });
+      const all = [...data.meetings, ...data.notes, ...data.tasks];
+      const ids = all.map(item => item.id).filter(Boolean);
+      checks.push({ name: "Идентификаторы записей", ok: new Set(ids).size === ids.length, detail: `${ids.length} записей, дубликатов: ${ids.length - new Set(ids).size}` });
+      checks.push({ name: "Свободное место приложения", ok: true, detail: "Системный объём памяти Android этим тестом не измеряется" });
+    } catch (error) {
+      checks.push({ name: "Чтение данных", ok: false, detail: String(error.message || error) });
+    }
+    const report = { createdAt: new Date().toISOString(), checks, totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length } };
+    setDiagnosticReport(report);
+    Alert.alert("Диагностика MAVIKA", checks.every(item => item.ok) ? "Проверки завершены. Критических проблем не обнаружено." : "Обнаружена проблема. Открой отчёт диагностики.");
+  };
+
+  const shareDiagnosticReport = async () => {
+    if (!diagnosticReport) return;
+    await Share.share({ title: "Диагностика MAVIKA", message: JSON.stringify(diagnosticReport, null, 2) });
+  };
 
   const resetDemo = () => {
     Alert.alert("Сбросить демо-данные?", "Локальные изменения будут заменены исходным демонстрационным пространством.", [
@@ -315,10 +373,47 @@ export default function App() {
     </>
   );
 
+  const renderCalendar = () => {
+    const year = calendarDate.getFullYear();
+    const month = calendarDate.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const offset = (firstWeekday + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+    while (cells.length % 7) cells.push(null);
+    const dayMeetings = data.meetings.filter(item => item.date === selectedCalendarDay);
+    const monthName = calendarDate.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    return (
+      <>
+        <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Календарь" theme={theme} />
+        <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <View style={styles.calendarHeader}>
+            <Pressable accessibilityRole="button" onPress={() => setCalendarDate(new Date(year, month - 1, 1))}><Text style={[styles.calendarArrow, { color: theme.primary }]}>‹</Text></Pressable>
+            <Text style={[styles.settingTitle, { color: theme.ink, textTransform: "capitalize" }]}>{monthName}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setCalendarDate(new Date(year, month + 1, 1))}><Text style={[styles.calendarArrow, { color: theme.primary }]}>›</Text></Pressable>
+          </View>
+          <View style={styles.calendarGrid}>{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>)}</View>
+          <View style={styles.calendarGrid}>{cells.map((day, index) => {
+            const dateKey = day ? `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`;
+            const hasMeeting = day && data.meetings.some(item => item.date === dateKey);
+            const active = dateKey === selectedCalendarDay;
+            return <Pressable key={dateKey} disabled={!day} onPress={() => setSelectedCalendarDay(dateKey)} style={[styles.calendarDay, active && { backgroundColor: theme.primarySoft }]}>
+              <Text style={[styles.calendarDayText, { color: active ? theme.primary : theme.ink }]}>{day || ""}</Text>
+              {hasMeeting ? <View style={[styles.calendarDot, { backgroundColor: theme.primary }]} /> : null}
+            </Pressable>;
+          })}</View>
+        </View>
+        <SectionTitle eyebrow={selectedCalendarDay} title="Записи на день" theme={theme} />
+        {dayMeetings.length ? dayMeetings.map(item => <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(item)} />) : <EmptyState title="На этот день встреч нет" copy="Можно запланировать новую встречу на выбранную дату." theme={theme} action="Создать встречу" onAction={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} />}
+      </>
+    );
+  };
+
   const renderMeetings = () => (
     <>
       <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title="Мои встречи" theme={theme} />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{upcomingCount} записей · сохраняются локально</Text>
+      <ActionButton label="Открыть календарь" onPress={() => setActiveTab("calendar")} theme={theme} secondary />
       <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
       {data.meetings.length ? data.meetings.map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Встреч пока нет" copy="Создай встречу, чтобы сохранить дату, время и место." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
     </>
@@ -392,6 +487,21 @@ export default function App() {
         <ActionButton label="О подключении аккаунта" onPress={showAccountInfo} theme={theme} secondary />
       </View>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Резервная копия</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Экспортируй личные данные в JSON и восстанови их из ранее сохранённой копии. Храни файл в безопасном месте.</Text>
+        <ActionButton label="Создать резервную копию" onPress={exportBackup} theme={theme} secondary />
+        <ActionButton label="Восстановить из копии" onPress={() => setShowRestore(true)} theme={theme} secondary />
+      </View>
+      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Диагностика</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Проверка локального хранилища, структуры данных и уникальности записей.</Text>
+        <ActionButton label="Запустить диагностику" onPress={runDiagnostics} theme={theme} secondary />
+        {diagnosticReport ? <>
+          {diagnosticReport.checks.map((item, index) => <Text key={index} style={[styles.bodyCopy, { color: item.ok ? theme.primary : theme.danger }]}>{item.ok ? "✓ " : "⚠ "}{item.name}: {item.detail}</Text>)}
+          <ActionButton label="Поделиться отчётом" onPress={shareDiagnosticReport} theme={theme} secondary />
+        </> : null}
+      </View>
+      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Демо-данные</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
@@ -400,7 +510,7 @@ export default function App() {
     </>
   );
 
-  const currentTitle = ({ home: "Обзор", meetings: "Встречи", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор";
+  const currentTitle = ({ home: "Обзор", meetings: "Встречи", calendar: "Календарь", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор";
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -425,6 +535,7 @@ export default function App() {
             {[
               ["home", "⌂", "Главная"],
               ["meetings", "◷", "Встречи"],
+              ["calendar", "▦", "Календарь"],
               ["notes", "▤", "Заметки"],
               ["tasks", "✓", "Задачи"],
               ["profile", "◉", "Профиль"]
@@ -443,6 +554,7 @@ export default function App() {
         <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
           {activeTab === "home" ? renderHome() :
             activeTab === "meetings" ? renderMeetings() :
+            activeTab === "calendar" ? renderCalendar() :
             activeTab === "notes" ? renderNotes() :
             activeTab === "tasks" ? renderTasks() : renderProfile()}
           <View style={styles.footer}>
@@ -456,6 +568,7 @@ export default function App() {
         <View style={[styles.tabBar, { backgroundColor: theme.surface, borderTopColor: theme.line }]}>
           <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
           <TabButton label="Встречи" symbol="◷" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
+          <TabButton label="Календарь" symbol="▦" active={activeTab === "calendar"} onPress={() => setActiveTab("calendar")} theme={theme} />
           <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
           <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
           <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
@@ -498,6 +611,18 @@ export default function App() {
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal visible={showRestore} transparent animationType="slide" onRequestClose={() => setShowRestore(false)}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
+            <Text style={[styles.modalTitle, { color: theme.ink }]}>Восстановление данных</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>Вставь содержимое JSON-резервной копии MAVIKA.</Text>
+            <TextInput value={restoreText} onChangeText={setRestoreText} multiline textAlignVertical="top" style={[styles.input, styles.restoreInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} placeholder="Вставь JSON сюда" placeholderTextColor={theme.muted} />
+            <ActionButton label="Проверить и восстановить" onPress={restoreBackup} theme={theme} />
+            <ActionButton label="Отмена" onPress={() => setShowRestore(false)} theme={theme} secondary />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <Modal visible={Boolean(selectedMeeting)} transparent animationType="fade" onRequestClose={() => setSelectedMeeting(null)}>
         <View style={[styles.detailBackdrop]}>
           <View style={[styles.detailCard, { backgroundColor: theme.background }]}>
@@ -527,6 +652,14 @@ const styles = StyleSheet.create({
   workspace: { flex: 1, flexDirection: "row" },
   mainScroll: { flex: 1 },
   tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
+  calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
+  calendarArrow: { fontSize: 30, fontWeight: "700", paddingHorizontal: 12 },
+  calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
+  calendarWeekday: { width: "14.2857%", textAlign: "center", fontSize: 10, fontWeight: "800", paddingVertical: 8 },
+  calendarDay: { width: "14.2857%", minHeight: 42, alignItems: "center", justifyContent: "center", borderRadius: 10, marginBottom: 3 },
+  calendarDayText: { fontSize: 12, fontWeight: "700" },
+  calendarDot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
+  restoreInput: { minHeight: 180, maxHeight: 280 },
   sideNav: { width: 204, borderRightWidth: 1, paddingHorizontal: 14, paddingTop: 24, paddingBottom: 18 },
   sideNavCaption: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginHorizontal: 10, marginBottom: 12 },
   sideNavItem: { minHeight: 48, borderRadius: 12, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 5 },
