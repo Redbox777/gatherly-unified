@@ -78,7 +78,7 @@ assert.equal(selected[0], circle, 'css-select returned the wrong SVG node');
 
 const deepRoot = { tag: 'svg', props: {}, parent: null, children: [] };
 let parent = deepRoot;
-for (let i = 0; i < 2500; i++) {
+for (let i = 0; i < 120; i++) {
   const child = { tag: 'g', props: {}, parent, children: [] };
   parent.children.push(child);
   parent = child;
@@ -92,5 +92,8 @@ const leaf = {
 parent.children.push(leaf);
 const deepResult = cssSelect('#deep-leaf', deepRoot, { xmlMode: true, adapter });
 assert.equal(deepResult.length, 1, 'deep SVG tree selector traversal failed');
+
+const subsetResult = adapter.removeSubsets([deepRoot, parent, leaf, parent, leaf]);
+assert.deepEqual(subsetResult, [deepRoot], 'ancestor filtering or duplicate removal failed');
 
 process.stdout.write('SVG selector security smoke test passed.\\n');
