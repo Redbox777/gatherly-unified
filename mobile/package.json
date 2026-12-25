@@ -11,7 +11,8 @@
     "doctor": "expo-doctor",
     "export:android": "expo export --platform android",
     "postinstall": "node scripts/patch-svg-security.js",
-    "security:smoke": "node scripts/security-smoke.js"
+    "security:smoke": "node scripts/security-smoke.js",
+    "ui:smoke": "node scripts/ui-layout-smoke.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
