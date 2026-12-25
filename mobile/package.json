@@ -9,7 +9,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "doctor": "expo-doctor",
-    "export:android": "expo export --platform android"
+    "export:android": "expo export --platform android",
+    "postinstall": "patch-package",
+    "security:smoke": "node scripts/security-smoke.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -19,6 +21,13 @@
     "react-native-svg": "15.16.0"
   },
   "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.10"
+    },
+    "css-select": "^7.0.0",
     "css-what": "^8.1.0"
+  },
+  "devDependencies": {
+    "patch-package": "^8.0.0"
   }
 }
