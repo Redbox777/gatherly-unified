@@ -184,6 +184,7 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
   const [formType, setFormType] = useState(null);
+  const [editingItemId, setEditingItemId] = useState(null);
   const [formTitle, setFormTitle] = useState("");
   const [formBody, setFormBody] = useState("");
   const [formDate, setFormDate] = useState("2026-12-30");
@@ -241,16 +242,17 @@ export default function App() {
 
   const updateData = patch => setData(current => ({ ...current, ...patch }));
 
-  const openForm = type => {
+  const openForm = (type, item = null) => {
     setFormType(type);
-    setFormTitle("");
-    setFormBody("");
-    setFormDate("2026-12-30");
-    setFormTime("12:00");
-    setFormPlace("");
+    setEditingItemId(item?.id || null);
+    setFormTitle(item?.title || "");
+    setFormBody(item?.description || item?.body || "");
+    setFormDate(item?.date || item?.due || new Date().toISOString().slice(0, 10));
+    setFormTime(item?.time || "12:00");
+    setFormPlace(item?.place || "");
   };
 
-  const closeForm = () => setFormType(null);
+  const closeForm = () => { setFormType(null); setEditingItemId(null); };
 
   const saveForm = () => {
     const cleanTitle = formTitle.trim();
@@ -258,21 +260,37 @@ export default function App() {
       Alert.alert("Нужно название", "Добавь короткое название, чтобы сохранить запись.");
       return;
     }
-    const id = "local-" + Date.now();
+    const id = editingItemId || "local-" + Date.now();
     if (formType === "meeting") {
-      updateData({ meetings: [{ id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: 1, description: formBody.trim() }, ...data.meetings] });
+      const item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: 1, description: formBody.trim() };
+      updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
+      setSelectedMeeting(item);
       setActiveTab("meetings");
     } else if (formType === "note") {
-      updateData({ notes: [{ id, title: cleanTitle, body: formBody.trim(), updatedAt: "Только что" }, ...data.notes] });
+      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), updatedAt: new Date().toLocaleString("ru-RU") };
+      updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      updateData({ tasks: [{ id, title: cleanTitle, done: false, due: formDate.trim() || "Без срока" }, ...data.tasks] });
+      const item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный" };
+      updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
     closeForm();
   };
 
   const toggleTask = id => updateData({ tasks: data.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) });
+
+  const deleteItem = (type, id) => {
+    const labels = { meeting: "встречу", note: "заметку", task: "задачу" };
+    Alert.alert("Удалить запись?", `Удалить ${labels[type]}? Это действие нельзя отменить.`, [
+      { text: "Отмена", style: "cancel" },
+      { text: "Удалить", style: "destructive", onPress: () => {
+        const key = type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
+        updateData({ [key]: data[key].filter(item => item.id !== id) });
+        if (type === "meeting") setSelectedMeeting(null);
+      } }
+    ]);
+  };
 
   const exportBackup = async () => {
     try {
@@ -429,6 +447,10 @@ export default function App() {
           <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
           <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
           <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
+          <View style={styles.inlineActions}>
+            <Pressable onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
+            <Pressable onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
+          </View>
         </View>
       )) : <EmptyState title="Заметок пока нет" copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action="Создать заметку" onAction={() => openForm("note")} />}
     </>
@@ -440,15 +462,16 @@ export default function App() {
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
       <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
       {data.tasks.length ? data.tasks.map(task => (
-        <Pressable key={task.id} onPress={() => toggleTask(task.id)} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-          <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
+        <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
             {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
-          </View>
-          <View style={styles.taskText}>
+          </Pressable>
+          <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
             <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
-            <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due}</Text>
-          </View>
-        </Pressable>
+            <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
+        </View>
       )) : <EmptyState title="Список свободен" copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action="Добавить задачу" onAction={() => openForm("task")} />}
     </>
   );
@@ -632,6 +655,10 @@ export default function App() {
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.place}</Text>
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
             {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
+            <View style={styles.inlineActions}>
+              <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary />
+              <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary />
+            </View>
             <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary />
           </View>
         </View>
@@ -652,6 +679,7 @@ const styles = StyleSheet.create({
   workspace: { flex: 1, flexDirection: "row" },
   mainScroll: { flex: 1 },
   tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
+  inlineActions: { flexDirection: "row", justifyContent: "flex-end", gap: 18, marginTop: 8 },
   calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   calendarArrow: { fontSize: 30, fontWeight: "700", paddingHorizontal: 12 },
   calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
