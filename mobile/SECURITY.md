@@ -7,7 +7,7 @@
 - AsyncStorage stores only a versioned encrypted envelope (nonce + ciphertext + authentication tag), not the plaintext record JSON.
 - On first launch after this update, existing Build 6 / legacy plaintext records are read, normalized, encrypted, written to the new encrypted key, and only then are legacy plaintext keys removed. If decryption or migration fails, the app does not overwrite the existing data with demo values.
 - Backup export now produces an encrypted envelope. It is device-key-bound in this release; it can be restored on the same installation while its SecureStore key remains available. Cross-device portable backup with a user-controlled recovery secret is a separate future task.
-- Android backup configuration excludes SecureStore key material. Uninstalling the app removes its Android Keystore/SecureStore key; users must export and safely preserve their backup before uninstalling or changing devices.
+- Android backup configuration excludes SecureStore key material. The exported encrypted backup is bound to the current installation key; it cannot be restored after uninstalling the app or on another device. A portable password-protected backup is a separate future task.
 
 ## Scope and limitations
 
