@@ -39,12 +39,14 @@ jobs:
       - name: Commit generated lockfile when needed
         working-directory: .
         run: |
-          if [ -f mobile/package-lock.json ] && ! git diff --quiet -- mobile/package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f mobile/package-lock.json ]; then
             git add mobile/package-lock.json
-            git commit -m "build(mobile): add npm lockfile"
-            git push
+            if ! git diff --cached --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "build(mobile): add npm lockfile"
+              git push
+            fi
           fi
 
       - name: Verify deterministic install
