@@ -76,10 +76,11 @@ const makeInitialData = () => ({
 });
 
 const PIKA_TIPS = [
-  "Можно создать встречу даже без интернета. Приглашения подключим на следующем этапе.",
-  "Записывай идеи сразу — заметки сохраняются на этом устройстве.",
-  "Встреча может стать общей историей: позже добавим фото, видео и впечатления.",
-  "Разделы MAVIKA работают как единое личное пространство, а не как отдельные несвязанные приложения."
+  "У тебя есть незавершённые задачи. Выбери одну небольшую и начни с неё.",
+  "Проверь ближайшие встречи: место и время можно уточнить заранее.",
+  "Свяжи заметку с встречей или задачей — важная мысль не потеряется отдельно от дела.",
+  "Идеи можно сохранять без интернета. Они останутся в личном пространстве на этом устройстве.",
+  "Перед крупными изменениями полезно создать резервную копию."
 ];
 
 function BrandMark({ theme, small = false }) {
@@ -197,6 +198,7 @@ export default function App() {
   const [showRestore, setShowRestore] = useState(false);
   const [restoreText, setRestoreText] = useState("");
   const [diagnosticReport, setDiagnosticReport] = useState(null);
+  const [linkPicker, setLinkPicker] = useState(null);
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 700;
 
@@ -242,6 +244,43 @@ export default function App() {
 
   const updateData = patch => setData(current => ({ ...current, ...patch }));
 
+  const collectionKey = type => type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
+
+  const openLinkPicker = (sourceType, sourceId, targetType) => {
+    const targetKey = collectionKey(targetType);
+    const available = data[targetKey].filter(item => item.id !== sourceId);
+    if (!available.length) {
+      Alert.alert("Пока нечего связывать", targetType === "note" ? "Сначала создай заметку." : targetType === "task" ? "Сначала создай задачу." : "Сначала создай встречу.");
+      return;
+    }
+    setLinkPicker({ sourceType, sourceId, targetType });
+  };
+
+  const linkRecords = (sourceType, sourceId, targetType, targetId) => {
+    const sourceKey = collectionKey(sourceType);
+    const targetKey = collectionKey(targetType);
+    setData(current => {
+      const sourceExists = current[sourceKey].some(item => item.id === sourceId);
+      const targetExists = current[targetKey].some(item => item.id === targetId);
+      if (!sourceExists || !targetExists) return current;
+      const addLink = item => ({ ...item, relatedIds: [...new Set([...(Array.isArray(item.relatedIds) ? item.relatedIds : []), targetId])] });
+      const addReverseLink = item => ({ ...item, relatedIds: [...new Set([...(Array.isArray(item.relatedIds) ? item.relatedIds : []), sourceId])] });
+      return {
+        ...current,
+        [sourceKey]: current[sourceKey].map(item => item.id === sourceId ? addLink(item) : item),
+        [targetKey]: current[targetKey].map(item => item.id === targetId ? addReverseLink(item) : item)
+      };
+    });
+    setLinkPicker(null);
+  };
+
+  const getRelatedTitles = item => {
+    const ids = Array.isArray(item?.relatedIds) ? item.relatedIds : [];
+    return [...data.meetings, ...data.notes, ...data.tasks]
+      .filter(entry => ids.includes(entry.id))
+      .map(entry => entry.title);
+  };
+
   const openForm = (type, item = null) => {
     setFormType(type);
     setEditingItemId(item?.id || null);
@@ -260,18 +299,18 @@ export default function App() {
       Alert.alert("Нужно название", "Добавь короткое название, чтобы сохранить запись.");
       return;
     }
-    const id = editingItemId || "local-" + Date.now();
+    const id = editingItemId || formType + "-" + Date.now();
     if (formType === "meeting") {
-      const item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: 1, description: formBody.trim() };
+      const item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: 1, description: formBody.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []) };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
     } else if (formType === "note") {
-      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), updatedAt: new Date().toLocaleString("ru-RU") };
+      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), updatedAt: new Date().toLocaleString("ru-RU"), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []) };
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      const item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный" };
+      const item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []) };
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
@@ -306,32 +345,89 @@ export default function App() {
       const parsed = JSON.parse(restoreText);
       const restored = parsed && parsed.data ? parsed.data : parsed;
       if (!restored || !Array.isArray(restored.meetings) || !Array.isArray(restored.notes) || !Array.isArray(restored.tasks)) throw new Error("invalid backup");
-      Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым резервной копии.", [
+      const all = [...restored.meetings, ...restored.notes, ...restored.tasks];
+      const ids = all.map(item => item && item.id).filter(Boolean);
+      if (ids.length !== all.length || new Set(ids).size !== ids.length) throw new Error("duplicate or missing ids");
+      const knownIds = new Set(ids);
+      const normalize = items => items.map(item => ({
+        ...item,
+        relatedIds: [...new Set((Array.isArray(item.relatedIds) ? item.relatedIds : []).filter(id => knownIds.has(id)))]
+      }));
+      const safeRestored = {
+        ...makeInitialData(),
+        ...restored,
+        version: 2,
+        theme: restored.theme === "emerald" ? "emerald" : "light",
+        profile: { ...makeInitialData().profile, ...(restored.profile || {}) },
+        settings: { ...makeInitialData().settings, ...(restored.settings || {}) },
+        meetings: normalize(restored.meetings),
+        notes: normalize(restored.notes),
+        tasks: normalize(restored.tasks)
+      };
+      Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
-        { text: "Восстановить", onPress: () => { setData({ ...makeInitialData(), ...restored, version: 2 }); setShowRestore(false); setRestoreText(""); Alert.alert("Готово", "Данные восстановлены."); } }
+        { text: "Восстановить", onPress: () => { setData(safeRestored); setShowRestore(false); setRestoreText(""); Alert.alert("Готово", "Данные восстановлены. Проверь связанные записи."); } }
       ]);
     } catch (error) {
-      Alert.alert("Резервная копия не распознана", "Проверь, что вставлен полный JSON-файл MAVIKA.");
+      Alert.alert("Резервная копия не распознана", "Проверь JSON, наличие ID и отсутствие повторяющихся записей.");
     }
   };
 
   const runDiagnostics = async () => {
     const checks = [];
+    let raw = null;
     try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY);
-      checks.push({ name: "Локальное хранилище", ok: raw !== null, detail: raw ? "Данные доступны для чтения" : "Файл данных ещё не создан" });
-      const parsed = raw ? JSON.parse(raw) : null;
-      checks.push({ name: "Формат данных", ok: !parsed || (Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: parsed ? "Структура основных разделов проверена" : "Будет создано при первом сохранении" });
-      const all = [...data.meetings, ...data.notes, ...data.tasks];
-      const ids = all.map(item => item.id).filter(Boolean);
-      checks.push({ name: "Идентификаторы записей", ok: new Set(ids).size === ids.length, detail: `${ids.length} записей, дубликатов: ${ids.length - new Set(ids).size}` });
-      checks.push({ name: "Свободное место приложения", ok: true, detail: "Системный объём памяти Android этим тестом не измеряется" });
+      raw = await AsyncStorage.getItem(STORAGE_KEY);
+      checks.push({ name: "Чтение локального хранилища", ok: raw !== null, detail: raw !== null ? "Основной файл данных доступен" : "Хранилище ещё не создано" });
+      const probeKey = STORAGE_KEY + "/diagnostic-probe";
+      await AsyncStorage.setItem(probeKey, "ok");
+      const probe = await AsyncStorage.getItem(probeKey);
+      await AsyncStorage.removeItem(probeKey);
+      checks.push({ name: "Запись и удаление", ok: probe === "ok", detail: probe === "ok" ? "Тестовая запись успешно прочитана и удалена" : "Не удалось подтвердить полный цикл записи" });
+      const parsed = raw ? JSON.parse(raw) : data;
+      checks.push({ name: "Структура данных", ok: Boolean(parsed && Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: "Проверены основные коллекции" });
     } catch (error) {
-      checks.push({ name: "Чтение данных", ok: false, detail: String(error.message || error) });
+      checks.push({ name: "Доступ к хранилищу", ok: false, detail: String(error.message || error) });
     }
-    const report = { createdAt: new Date().toISOString(), checks, totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length } };
+
+    const collections = [
+      ...(data.meetings || []).map(item => ({ ...item, entityType: "встреча" })),
+      ...(data.notes || []).map(item => ({ ...item, entityType: "заметка" })),
+      ...(data.tasks || []).map(item => ({ ...item, entityType: "задача" }))
+    ];
+    const ids = collections.map(item => item.id).filter(Boolean);
+    checks.push({ name: "Уникальность идентификаторов", ok: ids.length === collections.length && new Set(ids).size === ids.length, detail: `${ids.length} записей; повторов: ${ids.length - new Set(ids).size}` });
+
+    const knownIds = new Set(ids);
+    const brokenLinks = collections.reduce((count, item) => count + (Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => !knownIds.has(id)).length : 0), 0);
+    checks.push({ name: "Связи между записями", ok: brokenLinks === 0, detail: brokenLinks === 0 ? "Все ссылки ведут к существующим записям" : `Найдено ссылок на отсутствующие записи: ${brokenLinks}` });
+
+    const datedItems = [...data.meetings.map(item => item.date), ...data.tasks.map(item => item.due)].filter(value => value && value !== "Без даты" && value !== "Без срока");
+    const invalidDates = datedItems.filter(value => !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)));
+    checks.push({ name: "Формат дат", ok: invalidDates.length === 0, detail: invalidDates.length ? `Некорректных дат: ${invalidDates.length}` : `Проверено дат: ${datedItems.length}` });
+
+    const profileOk = Boolean(data.profile && typeof data.profile.displayName === "string" && data.profile.displayName.trim());
+    checks.push({ name: "Профиль и настройки", ok: profileOk && ["light", "emerald"].includes(data.theme), detail: profileOk ? "Локальный профиль и тема заданы" : "Проверь имя профиля или тему" });
+
+    try {
+      const backupText = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, data });
+      const backupParsed = JSON.parse(backupText);
+      checks.push({ name: "Формирование резервной копии", ok: Boolean(backupParsed.data && backupParsed.data.meetings), detail: `JSON сформирован; размер около ${Math.round(backupText.length / 1024)} КБ` });
+    } catch (error) {
+      checks.push({ name: "Формирование резервной копии", ok: false, detail: String(error.message || error) });
+    }
+
+    checks.push({ name: "Модель хранения и приватность", ok: true, detail: "Данные остаются локальными. AsyncStorage не обеспечивает отдельное шифрование содержимого приложения; не сохраняй пароли и секретные ключи." });
+    checks.push({ name: "Сетевые функции", ok: true, detail: "В этой сборке нет входа, облачной синхронизации, чатов и сетевой передачи личных записей." });
+
+    const report = {
+      createdAt: new Date().toISOString(),
+      appVersion: "0.3.0",
+      checks,
+      totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
+    };
     setDiagnosticReport(report);
-    Alert.alert("Диагностика MAVIKA", checks.every(item => item.ok) ? "Проверки завершены. Критических проблем не обнаружено." : "Обнаружена проблема. Открой отчёт диагностики.");
+    Alert.alert("Диагностика MAVIKA", checks.every(item => item.ok) ? "Проверки завершены. Смотри подробности и замечания по приватности в отчёте." : "Обнаружена проблема. Открой отчёт диагностики.");
   };
 
   const shareDiagnosticReport = async () => {
@@ -346,7 +442,7 @@ export default function App() {
     ]);
   };
 
-  const showAccountInfo = () => Alert.alert("Аккаунт MAVIKA", "Сейчас приложение открывается в локальном демо-режиме без регистрации. Подключение входа, почты и восстановления появится вместе с онлайн-ядром. Существующую архитектуру авторизации мы сохраняем.");
+  const showAccountInfo = () => Alert.alert("Локальный профиль", "Это профиль личного пространства на текущем устройстве. Он не является сетевым аккаунтом и не передаёт данные на сервер.");
 
   const renderHome = () => (
     <>
@@ -374,7 +470,7 @@ export default function App() {
         <View style={styles.pikaText}>
           <Text style={[styles.pikaTitle, { color: theme.ink }]}>Пика-Пика</Text>
           <Text style={[styles.pikaSubtitle, { color: theme.primary }]}>ЛОКАЛЬНЫЙ ПОМОЩНИК</Text>
-          <Text style={[styles.bodyCopy, { color: theme.muted }]}>{PIKA_TIPS[pikaTipIndex]}</Text>
+          <Text style={[styles.bodyCopy, { color: theme.muted }]}>{data.tasks.some(task => !task.done) ? "Есть незавершённые задачи. " : ""}{data.meetings.length ? "Проверь ближайшие встречи и связанные с ними записи. " : "Можно создать первую встречу. "}{PIKA_TIPS[pikaTipIndex]}</Text>
           <Pressable onPress={() => setPikaTipIndex((pikaTipIndex + 1) % PIKA_TIPS.length)}><Text style={[styles.textLink, { color: theme.primary }]}>Ещё подсказка ↗</Text></Pressable>
         </View>
       </View>
@@ -440,19 +536,24 @@ export default function App() {
   const renderNotes = () => (
     <>
       <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title="Заметки" theme={theme} />
-      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве.</Text>
+      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве. Их можно связывать со встречами.</Text>
       <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
-      {data.notes.length ? data.notes.map(note => (
-        <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-          <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
-          <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
-          <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
-          <View style={styles.inlineActions}>
-            <Pressable onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
-            <Pressable onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
+      {data.notes.length ? data.notes.map(note => {
+        const related = getRelatedTitles(note);
+        return (
+          <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
+            {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
+            <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
+            <View style={styles.inlineActions}>
+              <Pressable onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
+              <Pressable onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
+              <Pressable onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
+            </View>
           </View>
-        </View>
-      )) : <EmptyState title="Заметок пока нет" copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action="Создать заметку" onAction={() => openForm("note")} />}
+        );
+      }) : <EmptyState title="Заметок пока нет" copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action="Создать заметку" onAction={() => openForm("note")} />}
     </>
   );
 
@@ -461,28 +562,41 @@ export default function App() {
       <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Мои задачи" theme={theme} />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
       <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
-      {data.tasks.length ? data.tasks.map(task => (
-        <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
-            {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
-          </Pressable>
-          <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
-            <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
-            <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
-        </View>
-      )) : <EmptyState title="Список свободен" copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action="Добавить задачу" onAction={() => openForm("task")} />}
+      {data.tasks.length ? data.tasks.map(task => {
+        const related = getRelatedTitles(task);
+        return (
+          <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
+              {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
+            </Pressable>
+            <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
+              <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
+              <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
+              {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
+          </View>
+        );
+      }) : <EmptyState title="Список свободен" copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action="Добавить задачу" onAction={() => openForm("task")} />}
     </>
   );
 
   const renderProfile = () => (
     <>
-      <SectionTitle eyebrow="НАСТРОЙКИ" title="Моё пространство" theme={theme} />
+      <SectionTitle eyebrow="ПРОФИЛЬ И ПАРАМЕТРЫ" title="Моё пространство" theme={theme} />
       <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <View style={[styles.profileAvatar, { backgroundColor: theme.primarySoft }]}><BrandMark theme={theme} /></View>
-        <Text style={[styles.profileName, { color: theme.ink }]}>{data.profile.displayName}</Text>
-        <Text style={[styles.smallMeta, { color: theme.muted }]}>Демо-профиль · {data.profile.mavikaId}</Text>
+        <TextInput
+          value={data.profile.displayName}
+          onChangeText={value => updateData({ profile: { ...data.profile, displayName: value.slice(0, 40) } })}
+          placeholder="Название профиля"
+          placeholderTextColor={theme.muted}
+          maxLength={40}
+          style={[styles.profileNameInput, { color: theme.ink, borderColor: theme.line }]}
+          accessibilityLabel="Название личного пространства"
+        />
+        <Text style={[styles.smallMeta, { color: theme.muted }]}>Локальный профиль · {data.profile.mavikaId}</Text>
         <View style={[styles.localStatus, { backgroundColor: theme.primarySoft }]}>
           <View style={[styles.statusDot, { backgroundColor: theme.primary }]} />
           <Text style={[styles.localStatusText, { color: theme.primary }]}>Локальный режим активен</Text>
@@ -503,11 +617,21 @@ export default function App() {
         </View>
       </View>
 
+      <Text style={[styles.settingsLabel, { color: theme.muted }]}>УВЕДОМЛЕНИЯ</Text>
+      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Напоминания</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Сохраняется предпочтение для будущей системы локальных уведомлений. Планировщик уведомлений в этой версии ещё не подключён.</Text>
+        <Pressable onPress={() => updateData({ settings: { ...data.settings, notifications: !data.settings.notifications } })} style={[styles.notificationToggle, { backgroundColor: data.settings.notifications ? theme.primarySoft : theme.surfaceSoft, borderColor: theme.line }]}>
+          <Text style={[styles.settingTitle, { color: data.settings.notifications ? theme.primary : theme.ink }]}>{data.settings.notifications ? "Включено" : "Выключено"}</Text>
+          <Text style={[styles.smallMeta, { color: theme.muted }]}>Нажми, чтобы изменить</Text>
+        </Pressable>
+      </View>
+
       <Text style={[styles.settingsLabel, { color: theme.muted }]}>АККАУНТ И ДАННЫЕ</Text>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-        <Text style={[styles.settingTitle, { color: theme.ink }]}>Вход и восстановление</Text>
-        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Демо-режим открывается без регистрации. Подключение почты, входа и резервного копирования будет включено на этапе онлайн-ядра.</Text>
-        <ActionButton label="О подключении аккаунта" onPress={showAccountInfo} theme={theme} secondary />
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Локальный режим</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Регистрация, почта, облако и совместная работа отключены. Профиль существует только на этом устройстве.</Text>
+        <ActionButton label="Подробнее" onPress={showAccountInfo} theme={theme} secondary />
       </View>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Резервная копия</Text>
@@ -516,11 +640,14 @@ export default function App() {
         <ActionButton label="Восстановить из копии" onPress={() => setShowRestore(true)} theme={theme} secondary />
       </View>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-        <Text style={[styles.settingTitle, { color: theme.ink }]}>Диагностика</Text>
-        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Проверка локального хранилища, структуры данных и уникальности записей.</Text>
-        <ActionButton label="Запустить диагностику" onPress={runDiagnostics} theme={theme} secondary />
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Диагностика и безопасность</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Проверка хранилища, структуры, уникальности ID, связей, дат, профиля и формирования резервной копии. Отчёт отдельно показывает ограничения локальной защиты.</Text>
+        <ActionButton label="Запустить полную диагностику" onPress={runDiagnostics} theme={theme} secondary />
         {diagnosticReport ? <>
-          {diagnosticReport.checks.map((item, index) => <Text key={index} style={[styles.bodyCopy, { color: item.ok ? theme.primary : theme.danger }]}>{item.ok ? "✓ " : "⚠ "}{item.name}: {item.detail}</Text>)}
+          {diagnosticReport.checks.map((item, index) => <View key={index} style={styles.diagnosticRow}>
+            <Text style={[styles.diagnosticTitle, { color: item.ok ? theme.primary : theme.danger }]}>{item.ok ? "✓ " : "⚠ "}{item.name}</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{item.detail}</Text>
+          </View>)}
           <ActionButton label="Поделиться отчётом" onPress={shareDiagnosticReport} theme={theme} secondary />
         </> : null}
       </View>
@@ -529,7 +656,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · мобильная основа · 0.2.0</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 4 · локальная версия</Text>
     </>
   );
 
@@ -646,6 +773,24 @@ export default function App() {
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal visible={Boolean(linkPicker)} transparent animationType="slide" onRequestClose={() => setLinkPicker(null)}>
+        <View style={styles.detailBackdrop}>
+          <View style={[styles.detailCard, { backgroundColor: theme.background, maxHeight: "78%" }]}>
+            <Text style={[styles.eyebrow, { color: theme.primary }]}>СВЯЗИ</Text>
+            <Text style={[styles.modalTitle, { color: theme.ink }]}>Выбери запись</Text>
+            <ScrollView>
+              {(linkPicker ? data[collectionKey(linkPicker.targetType)] : []).map(item => (
+                <Pressable key={item.id} onPress={() => linkRecords(linkPicker.sourceType, linkPicker.sourceId, linkPicker.targetType, item.id)} style={[styles.linkChoice, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+                  <Text style={[styles.cardTitle, { color: theme.ink }]}>{item.title}</Text>
+                  <Text style={[styles.smallMeta, { color: theme.muted }]}>{linkPicker.targetType === "meeting" ? "Встреча" : linkPicker.targetType === "note" ? "Заметка" : "Задача"}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <ActionButton label="Отмена" onPress={() => setLinkPicker(null)} theme={theme} secondary />
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={Boolean(selectedMeeting)} transparent animationType="fade" onRequestClose={() => setSelectedMeeting(null)}>
         <View style={[styles.detailBackdrop]}>
           <View style={[styles.detailCard, { backgroundColor: theme.background }]}>
@@ -655,6 +800,11 @@ export default function App() {
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.place}</Text>
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
             {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
+            {getRelatedTitles(selectedMeeting || {}).length ? <Text style={[styles.bodyCopy, { color: theme.primary }]}>Связанные записи: {getRelatedTitles(selectedMeeting || {}).join(" · ")}</Text> : null}
+            <View style={styles.inlineActions}>
+              <ActionButton label="Связать заметку" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "note")} theme={theme} secondary />
+              <ActionButton label="Связать задачу" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "task")} theme={theme} secondary />
+            </View>
             <View style={styles.inlineActions}>
               <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary />
               <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary />
@@ -753,6 +903,11 @@ const styles = StyleSheet.create({
   profileCard: { borderWidth: 1, borderRadius: 20, padding: 20, alignItems: "center", marginBottom: 22 },
   profileAvatar: { width: 68, height: 68, borderRadius: 23, alignItems: "center", justifyContent: "center", marginBottom: 12 },
   profileName: { fontSize: 17, fontWeight: "900", marginBottom: 4 },
+  profileNameInput: { minWidth: 220, maxWidth: "100%", textAlign: "center", fontSize: 17, fontWeight: "900", borderBottomWidth: 1, paddingVertical: 6, marginBottom: 4 },
+  notificationToggle: { borderWidth: 1, borderRadius: 13, padding: 13, marginTop: 6 },
+  diagnosticRow: { borderTopWidth: 1, borderTopColor: "#73829633", paddingTop: 9, marginTop: 7 },
+  diagnosticTitle: { fontSize: 11, fontWeight: "800", marginBottom: 3 },
+  linkChoice: { borderWidth: 1, borderRadius: 12, padding: 13, marginBottom: 8 },
   localStatus: { flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7, marginTop: 14 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   localStatusText: { fontSize: 10, fontWeight: "800" },
