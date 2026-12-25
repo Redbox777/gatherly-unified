@@ -35,16 +35,28 @@ const adapter = {
   hasAttrib: (node, name) => Object.prototype.hasOwnProperty.call(node.props, name),
   removeSubsets: (nodes) => {
     const unique = new Set(nodes);
-    const ancestors = new Set();
-    for (const node of nodes) {
+    const descendants = new Set();
+    const safeAncestors = new Set();
+    for (const node of unique) {
       let ancestor = typeof node === 'object' ? node.parent : null;
-      while (ancestor && !ancestors.has(ancestor)) {
-        ancestors.add(ancestor);
+      const path = [];
+      while (
+        ancestor &&
+        !unique.has(ancestor) &&
+        !descendants.has(ancestor) &&
+        !safeAncestors.has(ancestor)
+      ) {
+        path.push(ancestor);
         ancestor = ancestor.parent;
       }
+      if (ancestor && (unique.has(ancestor) || descendants.has(ancestor))) {
+        descendants.add(node);
+        for (const item of path) descendants.add(item);
+      } else {
+        for (const item of path) safeAncestors.add(item);
+      }
     }
-    for (const ancestor of ancestors) unique.delete(ancestor);
-    return Array.from(unique);
+    return Array.from(unique).filter((node) => !descendants.has(node));
   },
   existsOne: (predicate, nodes) =>
     nodes.some((node) =>
