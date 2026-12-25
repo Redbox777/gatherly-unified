@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -17,8 +18,9 @@ import {
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const STORAGE_KEY = "@mavika/local-space/v2";
-const LEGACY_STORAGE_KEY = "@mavika/local-space/v1";
+const STORAGE_KEY = "@mavika/local-space/encrypted/v1";
+const LEGACY_STORAGE_KEY = "@mavika/local-space/v2";
+const OLDER_STORAGE_KEY = "@mavika/local-space/v1";
 
 const THEMES = {
   light: {
@@ -183,6 +185,7 @@ function TabButton({ label, symbol, active, onPress, theme }) {
 export default function App() {
   const [data, setData] = useState(makeInitialData);
   const [hydrated, setHydrated] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
   const [formType, setFormType] = useState(null);
   const [editingItemId, setEditingItemId] = useState(null);
@@ -208,13 +211,24 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(LEGACY_STORAGE_KEY)])
-      .then(([currentRaw, legacyRaw]) => {
-        const raw = currentRaw || legacyRaw;
-        if (!mounted || !raw) return;
-        const parsed = JSON.parse(raw);
+    (async () => {
+      try {
+        const [encryptedRaw, currentRaw, olderRaw] = await Promise.all([
+          AsyncStorage.getItem(STORAGE_KEY),
+          AsyncStorage.getItem(LEGACY_STORAGE_KEY),
+          AsyncStorage.getItem(OLDER_STORAGE_KEY)
+        ]);
+        if (!mounted) return;
+        const legacyRaw = currentRaw || olderRaw;
+        let parsed = null;
+        if (encryptedRaw) {
+          parsed = JSON.parse(await decryptPrivateText(encryptedRaw));
+        } else if (legacyRaw) {
+          parsed = JSON.parse(legacyRaw);
+        }
+        if (!mounted) return;
         if (parsed && (parsed.version === 1 || parsed.version === 2)) {
-          setData({
+          const normalized = {
             ...makeInitialData(),
             ...parsed,
             version: 2,
@@ -223,24 +237,36 @@ export default function App() {
             meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
             notes: Array.isArray(parsed.notes) ? parsed.notes : [],
             tasks: Array.isArray(parsed.tasks) ? parsed.tasks.map(task => ({ priority: "Обычный", ...task })) : []
-          });
+          };
+          setData(normalized);
+          if (!encryptedRaw) {
+            const sealed = await encryptPrivateText(JSON.stringify(normalized));
+            await AsyncStorage.setItem(STORAGE_KEY, sealed);
+            if (currentRaw) await AsyncStorage.removeItem(LEGACY_STORAGE_KEY);
+            if (olderRaw) await AsyncStorage.removeItem(OLDER_STORAGE_KEY);
+          }
         }
-      })
-      .catch(() => {
-        if (mounted) Alert.alert("Локальные данные", "Не удалось прочитать сохранённые данные. Будет открыто демонстрационное пространство.");
-      })
-      .finally(() => {
+        if (mounted) setStorageReady(true);
+      } catch (error) {
+        if (mounted) {
+          Alert.alert("Защита локальных данных", "Не удалось открыть зашифрованное хранилище. Данные не будут перезаписаны демонстрационными значениями. Проверь резервную копию или сообщи об ошибке.");
+        }
+      } finally {
         if (mounted) setHydrated(true);
-      });
+      }
+    })();
     return () => { mounted = false; };
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: 2 })).then(() => AsyncStorage.removeItem(LEGACY_STORAGE_KEY)).catch(() => {
-      Alert.alert("Не удалось сохранить", "Проверьте свободное место на устройстве. Изменения пока находятся в памяти приложения.");
-    });
-  }, [data, hydrated]);
+    if (!hydrated || !storageReady) return;
+    encryptPrivateText(JSON.stringify({ ...data, version: 2 }))
+      .then(encrypted => AsyncStorage.setItem(STORAGE_KEY, encrypted))
+      .then(() => Promise.all([AsyncStorage.removeItem(LEGACY_STORAGE_KEY), AsyncStorage.removeItem(OLDER_STORAGE_KEY)]))
+      .catch(() => {
+        Alert.alert("Не удалось сохранить", "Зашифрованные данные не удалось записать. Проверь свободное место на устройстве.");
+      });
+  }, [data, hydrated, storageReady]);
 
   const updateData = patch => setData(current => ({ ...current, ...patch }));
 
@@ -334,15 +360,17 @@ export default function App() {
   const exportBackup = async () => {
     try {
       const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
-      await Share.share({ title: "Резервная копия MAVIKA", message: payload });
+      const encryptedBackup = await encryptPrivateText(payload);
+      await Share.share({ title: "Зашифрованная резервная копия MAVIKA", message: encryptedBackup });
     } catch (error) {
-      Alert.alert("Экспорт не выполнен", "Не удалось подготовить резервную копию.");
+      Alert.alert("Экспорт не выполнен", "Не удалось подготовить зашифрованную резервную копию.");
     }
   };
 
-  const restoreBackup = () => {
+  const restoreBackup = async () => {
     try {
-      const parsed = JSON.parse(restoreText);
+      const parsedInput = JSON.parse(restoreText);
+      const parsed = isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
       if (!restored || !Array.isArray(restored.meetings) || !Array.isArray(restored.notes) || !Array.isArray(restored.tasks)) throw new Error("invalid backup");
       const all = [...restored.meetings, ...restored.notes, ...restored.tasks];
@@ -378,14 +406,15 @@ export default function App() {
     let raw = null;
     try {
       raw = await AsyncStorage.getItem(STORAGE_KEY);
-      checks.push({ name: "Чтение локального хранилища", ok: raw !== null, detail: raw !== null ? "Основной файл данных доступен" : "Хранилище ещё не создано" });
+      const decrypted = raw ? JSON.parse(await decryptPrivateText(raw)) : data;
+      checks.push({ name: "Зашифрованное локальное хранилище", ok: !raw || isEncryptedPrivateText(raw), detail: raw ? "AES-256-GCM: чтение и проверка целостности успешны" : "Хранилище ещё не создано" });
       const probeKey = STORAGE_KEY + "/diagnostic-probe";
       await AsyncStorage.setItem(probeKey, "ok");
       const probe = await AsyncStorage.getItem(probeKey);
       await AsyncStorage.removeItem(probeKey);
       checks.push({ name: "Запись и удаление", ok: probe === "ok", detail: probe === "ok" ? "Тестовая запись успешно прочитана и удалена" : "Не удалось подтвердить полный цикл записи" });
-      const parsed = raw ? JSON.parse(raw) : data;
-      checks.push({ name: "Структура данных", ok: Boolean(parsed && Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: "Проверены основные коллекции" });
+      const parsed = decrypted;
+      checks.push({ name: "Структура данных", ok: Boolean(parsed && Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: "Проверены основные коллекции после расшифровки" });
     } catch (error) {
       checks.push({ name: "Доступ к хранилищу", ok: false, detail: String(error.message || error) });
     }
@@ -417,7 +446,7 @@ export default function App() {
       checks.push({ name: "Формирование резервной копии", ok: false, detail: String(error.message || error) });
     }
 
-    checks.push({ name: "Модель хранения и приватность", ok: true, detail: "Данные остаются локальными. AsyncStorage не обеспечивает отдельное шифрование содержимого приложения; не сохраняй пароли и секретные ключи." });
+    checks.push({ name: "Модель хранения и приватность", ok: true, detail: "Личные данные шифруются AES-256-GCM; ключ хранится через Expo SecureStore и Android Keystore." });
     checks.push({ name: "Сетевые функции", ok: true, detail: "В этой сборке нет входа, облачной синхронизации, чатов и сетевой передачи личных записей." });
 
     const report = {
@@ -656,7 +685,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 6 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 7 · локальная версия</Text>
     </>
   );
 
