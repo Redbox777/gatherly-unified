@@ -33,11 +33,31 @@ jobs:
         with:
           node-version: "22.13"
 
-      - name: Install dependencies from committed lockfile
+      - name: Regenerate lockfile for reviewed dependency overrides
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Commit regenerated lockfile on feature branch
+        working-directory: .
+        run: |
+          if ! git diff --quiet -- mobile/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add mobile/package-lock.json
+            git commit -m "chore(mavika): refresh dependency lockfile"
+            git push
+          fi
+
+      - name: Install dependencies from regenerated lockfile
         run: npm ci
 
-      - name: Audit production dependencies (review findings; do not force incompatible upgrades)
-        run: npm audit --omit=dev --audit-level=high || echo "::warning::Dependency audit reported advisories. Review mobile/SECURITY.md; do not apply npm audit fix --force without compatibility testing."
+      - name: Audit production dependencies
+        id: audit
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Report unresolved audit findings
+        if: steps.audit.outcome == 'failure'
+        run: echo "::warning::Production dependency audit still reports advisories. Inspect the audit step and mobile/SECURITY.md; APK build continues, but the security audit is not clean."
 
       - name: Check Expo project
         run: npx expo-doctor
