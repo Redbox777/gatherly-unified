@@ -2,28 +2,23 @@
 
 ## Scope of 0.3.0
 
-- The app is offline-first and stores personal-space data on the device.
-- No sign-in, cloud sync, chat, shared spaces, or network transfer of personal records is included.
-- The local profile is not a server account.
+- Offline-first local storage for personal-space data.
+- No sign-in, cloud sync, chat, shared spaces, or network transfer of personal records.
+- AsyncStorage is local persistence, **not application-level encryption**. Do not store passwords, tokens, private keys, or other secrets.
 
-## Local data protection
+## Dependency remediation — Build 6
 
-The app currently uses AsyncStorage. It is local persistence, **not application-level encryption**. Do not store passwords, authentication tokens, private keys, or other secrets in MAVIKA 0.3.0. Encrypted storage requires a separate implementation and migration plan.
+The dependency audit findings from the previous build have been addressed without downgrading Expo, React Native, or react-native-svg.
 
-## Dependency remediation — 2026-12-25
+- **domutils:** upgraded from 3.2.2 to 4.1.2 by moving the transitive selector engine from css-select 5.2.2 to 7.0.0. The resulting chain uses domhandler 6.0.1 and css-what 8.1.0.
+- **SVG adapter:** react-native-svg 15.16.0 contains its own subset-removal helper. The postinstall patch replaces repeated array scans and splices with Set-based deduplication and memoized ancestor traversal. The focused smoke test checks the patch and exercises the css-select 7 adapter.
+- **minimatch:** the dependency tree is forced to patched 11.0.10. Expo SDK 58's @expo/fingerprint 0.22.0 declares minimatch ^10.2.6, so this is a cross-major override. CI now runs the actual Expo fingerprint API to test this compatibility rather than assuming it.
+- **CI gates:** clean lockfile regeneration, npm ci, resolved dependency-tree inspection, SVG selector smoke test, Expo fingerprint generation, npm audit --omit=dev --audit-level=low, Expo Doctor, Android bundle export, native prebuild, and standalone Release APK assembly.
 
-The feature branch now tests these dependency changes without downgrading Expo, React Native, or react-native-svg:
+## Security scope and limitations
 
-- css-select is overridden to 7.x, whose dependency chain uses css-what 8.x, domhandler 6.x, and domutils 4.x.
-- css-what is pinned to the patched 8.1.x line.
-- @expo/fingerprint's minimatch is overridden to 11.0.10 or later. This override previously passed the MAVIKA Android CI workflow, Expo Doctor, bundle export, and standalone Release APK assembly; the next CI run retests it alongside the selector changes.
-- react-native-svg 15.16.0's CSS adapter contains its own older subset-removal algorithm. A local patch replaces its repeated array scans/splices with Set-based deduplication and cached ancestor traversal. This matters because upgrading the transitive domutils package alone does not patch code copied into that adapter.
-- CI runs a focused CSS selector compatibility smoke test and a blocking production dependency audit before Android build steps.
+Expo maintainers have stated that the minimatch resource-exhaustion advisories in their fingerprint/build tooling are not reachable as a vulnerability in the shipped app runtime. MAVIKA nevertheless uses a patched minimatch version and tests the actual fingerprint API. The minimatch override is retained only if the fingerprint and Android build checks pass.
 
-The cross-major css-select override is deliberately treated as a compatibility change, not assumed safe. The smoke test exercises the custom adapter API and deep-tree selector behavior. Expo Doctor, Android export, native prebuild, and standalone APK assembly provide additional integration checks.
+The app still uses unencrypted AsyncStorage. The dependency audit being clean does not mean local app data is encrypted. Encrypted storage requires a separate implementation and migration plan.
 
-## Minimatch advisory scope
-
-Expo maintainers state that the reported minimatch resource-exhaustion issues in Expo's fingerprint/build tooling are not reachable as a vulnerability in the shipped app runtime, and that SDK 58's dependency migration retains minimatch 10 in fingerprint because of breaking changes. MAVIKA still tests a scoped minimatch 11 override rather than silently accepting the audit finding. If the compatibility tests fail, we will not conceal the warning or force an unsafe upgrade; the correct fallback is to keep the build-tool advisory explicitly classified as non-runtime while waiting for an upstream-compatible Expo release.
-
-Do not run npm audit fix --force: it proposes incompatible major-version changes and can downgrade the Expo / React Native toolchain.
+Do not run npm audit fix --force: it previously proposed incompatible major-version changes, including downgrading the Expo / React Native toolchain.
