@@ -115,7 +115,7 @@ function BrandMark({ theme, small = false }) {
   );
 }
 
-function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false }) {
+function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false, meetingClose = false }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -126,6 +126,7 @@ function ActionButton({ label, onPress, theme, secondary = false, compact = fals
         { backgroundColor: secondary ? theme.primarySoft : theme.primary },
         compact && styles.actionButtonCompact,
         grid && styles.actionButtonGrid,
+        meetingClose && styles.meetingCloseButton,
         pressed && styles.pressed
       ]}
     >
@@ -722,7 +723,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 8 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 9 · локальная версия</Text>
     </>
   );
 
@@ -882,7 +883,9 @@ export default function App() {
                 <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary grid />
                 <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary grid />
               </View>
-              <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary />
+              <View style={styles.meetingCloseRow}>
+              <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary meetingClose />
+            </View>
             </View>
           </View>
         </View>
@@ -908,7 +911,8 @@ const styles = StyleSheet.create({
   meetingActionGrid: { flexDirection: "row", alignItems: "stretch", width: "100%", gap: 10, marginTop: 8 },
   detailScroll: { flex: 1 },
   detailScrollContent: { paddingBottom: 8 },
-  detailActions: { width: "100%", borderTopWidth: 1, paddingTop: 12, marginTop: 4 },
+  detailActions: { width: "100%", borderTopWidth: 1, paddingTop: 12, marginTop: 6 },
+  meetingCloseRow: { width: "100%", marginTop: 12, paddingTop: 2 },
   calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   calendarArrow: { fontSize: 30, fontWeight: "700", paddingHorizontal: 12 },
   calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
@@ -951,6 +955,7 @@ const styles = StyleSheet.create({
   actionButton: { minHeight: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, marginBottom: 10 },
   actionButtonCompact: { minHeight: 40, alignSelf: "flex-start", marginTop: 10 },
   actionButtonGrid: { flex: 1, minWidth: 0, minHeight: 48, marginBottom: 0, paddingHorizontal: 8 },
+  meetingCloseButton: { width: "100%", minHeight: 48, marginBottom: 0, marginTop: 0 },
   actionButtonText: { fontSize: 13, fontWeight: "800" },
   actionButtonTextGrid: { flexShrink: 1, textAlign: "center", fontSize: 12, lineHeight: 16 },
   pressed: { opacity: 0.75 },
@@ -1016,8 +1021,8 @@ const styles = StyleSheet.create({
   inputLabel: { fontSize: 11, fontWeight: "800", marginBottom: 6 },
   input: { minHeight: 45, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, marginBottom: 12, fontSize: 13 },
   multilineInput: { minHeight: 82, paddingTop: 12, textAlignVertical: "top" },
-  detailBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "center", alignItems: "center", padding: 16 },
-  detailCard: { width: "100%", maxWidth: 520, maxHeight: "86%", borderRadius: 22, padding: 20, alignSelf: "center" },
+  detailBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "center", alignItems: "center", padding: 12 },
+  detailCard: { width: "100%", maxWidth: 540, maxHeight: "86%", borderRadius: 22, padding: 20, alignSelf: "center" },
   loadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 12 },
   loadingText: { fontSize: 12, fontWeight: "700" }
 });
