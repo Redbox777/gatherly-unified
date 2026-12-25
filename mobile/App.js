@@ -10,7 +10,8 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View
+  View,
+  useWindowDimensions
 } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -20,17 +21,17 @@ const STORAGE_KEY = "@mavika/local-space/v1";
 const THEMES = {
   light: {
     name: "Светлая",
-    background: "#F5F8F6",
+    background: "#F4F7FA",
     surface: "#FFFFFF",
-    surfaceSoft: "#EAF4F0",
-    ink: "#12313A",
-    muted: "#71858A",
-    line: "#E1EBE6",
+    surfaceSoft: "#EDF2F6",
+    ink: "#142B45",
+    muted: "#738296",
+    line: "#E1E8EF",
     primary: "#087F79",
-    primarySoft: "#DDF2EB",
-    accent: "#24B7AC",
-    hero: "#E5F4EF",
-    heroInk: "#12313A",
+    primarySoft: "#DDF2EC",
+    accent: "#23B7B0",
+    hero: "#EAF1F7",
+    heroInk: "#142B45",
     danger: "#A64A5B",
     shadow: "#12313A"
   },
@@ -187,6 +188,8 @@ export default function App() {
   const [formPlace, setFormPlace] = useState("");
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [pikaTipIndex, setPikaTipIndex] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
+  const isTablet = windowWidth >= 700;
 
   const theme = THEMES[data.theme] || THEMES.light;
   const upcomingCount = data.meetings.length;
@@ -299,6 +302,16 @@ export default function App() {
           <Pressable onPress={() => setPikaTipIndex((pikaTipIndex + 1) % PIKA_TIPS.length)}><Text style={[styles.textLink, { color: theme.primary }]}>Ещё подсказка ↗</Text></Pressable>
         </View>
       </View>
+
+      <View style={[styles.sharedSpaceCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <View style={styles.sharedSpaceTop}>
+          <Text style={[styles.pikaTitle, { color: theme.ink }]}>Наше пространство</Text>
+          <View style={[styles.futureBadge, { backgroundColor: theme.primarySoft }]}>
+            <Text style={[styles.futureBadgeText, { color: theme.primary }]}>СЛЕДУЮЩИЙ ЭТАП</Text>
+          </View>
+        </View>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Общие встречи, участники, приглашения и совместные планы будут объединены здесь. Пока встречи создаются и хранятся локально на этом устройстве.</Text>
+      </View>
     </>
   );
 
@@ -405,24 +418,49 @@ export default function App() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {activeTab === "home" ? renderHome() :
-          activeTab === "meetings" ? renderMeetings() :
-          activeTab === "notes" ? renderNotes() :
-          activeTab === "tasks" ? renderTasks() : renderProfile()}
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: theme.muted }]}>MAVIKA · Моё пространство</Text>
-          <Text style={[styles.footerText, { color: theme.muted }]}>Данные хранятся локально</Text>
-        </View>
-      </ScrollView>
-
-      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderTopColor: theme.line }]}>
-        <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
-        <TabButton label="Встречи" symbol="▦" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
-        <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
-        <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
-        <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
+      <View style={styles.workspace}>
+        {isTablet ? (
+          <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
+            <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
+            {[
+              ["home", "⌂", "Главная"],
+              ["meetings", "◷", "Встречи"],
+              ["notes", "▤", "Заметки"],
+              ["tasks", "✓", "Задачи"],
+              ["profile", "◉", "Профиль"]
+            ].map(([key, symbol, label]) => (
+              <Pressable key={key} onPress={() => setActiveTab(key)} style={[styles.sideNavItem, activeTab === key && { backgroundColor: theme.primarySoft }]}>
+                <Text style={[styles.sideNavSymbol, { color: activeTab === key ? theme.primary : theme.muted }]}>{symbol}</Text>
+                <Text style={[styles.sideNavLabel, { color: activeTab === key ? theme.primary : theme.ink }]}>{label}</Text>
+              </Pressable>
+            ))}
+            <View style={styles.sideNavBottom}>
+              <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ЛОКАЛЬНЫЙ РЕЖИМ</Text>
+              <Text style={[styles.sideNavHint, { color: theme.muted }]}>Личные данные доступны без интернета.</Text>
+            </View>
+          </View>
+        ) : null}
+        <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
+          {activeTab === "home" ? renderHome() :
+            activeTab === "meetings" ? renderMeetings() :
+            activeTab === "notes" ? renderNotes() :
+            activeTab === "tasks" ? renderTasks() : renderProfile()}
+          <View style={styles.footer}>
+            <Text style={[styles.footerText, { color: theme.muted }]}>MAVIKA · Моё пространство</Text>
+            <Text style={[styles.footerText, { color: theme.muted }]}>Данные хранятся локально</Text>
+          </View>
+        </ScrollView>
       </View>
+
+      {!isTablet ? (
+        <View style={[styles.tabBar, { backgroundColor: theme.surface, borderTopColor: theme.line }]}>
+          <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
+          <TabButton label="Встречи" symbol="◷" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
+          <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
+          <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
+          <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
+        </View>
+      ) : null}
 
       <Modal visible={Boolean(formType)} transparent animationType="slide" onRequestClose={closeForm}>
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -486,6 +524,20 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  workspace: { flex: 1, flexDirection: "row" },
+  mainScroll: { flex: 1 },
+  tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
+  sideNav: { width: 204, borderRightWidth: 1, paddingHorizontal: 14, paddingTop: 24, paddingBottom: 18 },
+  sideNavCaption: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginHorizontal: 10, marginBottom: 12 },
+  sideNavItem: { minHeight: 48, borderRadius: 12, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 5 },
+  sideNavSymbol: { width: 22, textAlign: "center", fontSize: 18 },
+  sideNavLabel: { fontSize: 13, fontWeight: "700" },
+  sideNavBottom: { marginTop: "auto", paddingHorizontal: 8, paddingTop: 20 },
+  sideNavHint: { fontSize: 10, lineHeight: 15 },
+  sharedSpaceCard: { borderWidth: 1, borderRadius: 18, padding: 17, marginTop: 12, marginBottom: 8 },
+  sharedSpaceTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 },
+  futureBadge: { borderRadius: 20, paddingHorizontal: 9, paddingVertical: 5 },
+  futureBadgeText: { fontSize: 8, fontWeight: "900", letterSpacing: 0.7 },
   header: { minHeight: 68, paddingHorizontal: 20, paddingTop: Platform.OS === "android" ? 8 : 0, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1 },
   headerBrand: { flexDirection: "row", alignItems: "center", gap: 10 },
   brandMark: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-10deg" }] },
@@ -497,7 +549,7 @@ const styles = StyleSheet.create({
   brandCaption: { fontSize: 9, letterSpacing: 1, marginTop: 2 },
   demoBadge: { borderRadius: 20, paddingHorizontal: 11, paddingVertical: 6 },
   demoBadgeText: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
-  content: { padding: 18, paddingBottom: 26 },
+  content: { padding: 18, paddingBottom: 26, width: "100%", maxWidth: 760, alignSelf: "center" },
   hero: { borderRadius: 24, padding: 23, marginBottom: 28, overflow: "hidden" },
   heroBrandRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 20 },
   heroBrandText: { gap: 2 },
