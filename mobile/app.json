@@ -12,10 +12,6 @@
     },
     "ios": {
       "bundleIdentifier": "com.mavika.app"
-    },
-    "splash": {
-      "backgroundColor": "#F4F7FA",
-      "resizeMode": "contain"
     }
   }
 }
