@@ -357,14 +357,23 @@ export default function App() {
     ]);
   };
 
-  const exportBackup = async () => {
-    try {
-      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
-      const encryptedBackup = await encryptPrivateText(payload);
-      await Share.share({ title: "Зашифрованная резервная копия MAVIKA", message: encryptedBackup });
-    } catch (error) {
-      Alert.alert("Экспорт не выполнен", "Не удалось подготовить зашифрованную резервную копию.");
-    }
+  const exportBackup = () => {
+    Alert.alert(
+      "Зашифрованная копия",
+      "Копия привязана к ключу этой установки MAVIKA. После удаления приложения или переноса на другое устройство восстановить её не получится. Переносимую копию с отдельным паролем добавим позже.",
+      [
+        { text: "Отмена", style: "cancel" },
+        { text: "Продолжить", onPress: async () => {
+          try {
+            const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
+            const encryptedBackup = await encryptPrivateText(payload);
+            await Share.share({ title: "Зашифрованная резервная копия MAVIKA", message: encryptedBackup });
+          } catch (error) {
+            Alert.alert("Экспорт не выполнен", "Не удалось подготовить зашифрованную резервную копию.");
+          }
+        } }
+      ]
+    );
   };
 
   const restoreBackup = async () => {
