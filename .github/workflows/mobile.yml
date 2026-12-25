@@ -64,6 +64,9 @@ jobs:
       - name: Verify SVG selector compatibility and security patch
         run: npm run security:smoke
 
+      - name: Verify responsive meeting modal layout
+        run: npm run ui:smoke
+
       - name: Audit production dependencies
         run: npm audit --audit-level=low
 
