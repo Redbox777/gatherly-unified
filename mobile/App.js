@@ -124,7 +124,7 @@ export default function App() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.paper} />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.brandMark}><View style={styles.brandFeather} /></View>
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   sectionHeading: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 15 },
   sectionEyebrow: { color: COLORS.emerald, fontSize: 10, fontWeight: "800", letterSpacing: 1.3, marginBottom: 7 },
-  sectionTitle: { color: COLORS.ink, fontSize: 23, fontWeight: "750" },
+  sectionTitle: { color: COLORS.ink, fontSize: 23, fontWeight: "700" },
   textLink: { color: COLORS.emerald, fontWeight: "700", paddingBottom: 4 },
   meetingCard: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 18, padding: 17, marginBottom: 12 },
   meetingTopline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 13 },
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   infoCard: { backgroundColor: "#EAF0EB", borderRadius: 18, padding: 18, marginTop: 10 },
   infoTitle: { color: COLORS.ink, fontSize: 15, fontWeight: "700", marginBottom: 7 },
   infoCopy: { color: COLORS.muted, fontSize: 13, lineHeight: 19 },
-  pageTitle: { color: COLORS.ink, fontSize: 28, fontWeight: "750", marginBottom: 7 },
+  pageTitle: { color: COLORS.ink, fontSize: 28, fontWeight: "700", marginBottom: 7 },
   pageSubtitle: { color: COLORS.muted, fontSize: 13, marginBottom: 20 },
   tabBar: { minHeight: 70, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.line, flexDirection: "row", justifyContent: "space-around", alignItems: "center", paddingBottom: 6 },
   tabItem: { alignItems: "center", justifyContent: "center", minWidth: 76, paddingVertical: 7 },
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: COLORS.paper, borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 24, paddingBottom: 30 },
   modalHandle: { width: 38, height: 4, backgroundColor: "#CFD8D2", borderRadius: 4, alignSelf: "center", marginBottom: 20 },
   modalEyebrow: { color: COLORS.emerald, fontSize: 10, fontWeight: "800", letterSpacing: 1.2, marginBottom: 8 },
-  modalTitle: { color: COLORS.ink, fontSize: 24, fontWeight: "750", marginBottom: 19 },
+  modalTitle: { color: COLORS.ink, fontSize: 24, fontWeight: "700", marginBottom: 19 },
   inputLabel: { color: COLORS.ink, fontSize: 12, fontWeight: "700", marginBottom: 7 },
   input: { minHeight: 48, backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, color: COLORS.ink, marginBottom: 14, fontSize: 14 },
   detailLine: { color: COLORS.muted, fontSize: 14, marginBottom: 10 }
