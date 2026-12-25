@@ -15,6 +15,10 @@ assert(
 
 async function main() {
 const { default: cssSelect } = await import('css-select');
+const fingerprintModule = await import('@expo/fingerprint');
+const fingerprint = await fingerprintModule.createFingerprintAsync(process.cwd());
+assert.equal(typeof fingerprint.hash, 'string', 'Expo fingerprint generation failed with patched minimatch');
+assert(fingerprint.hash.length > 0, 'Expo fingerprint hash is empty');
 const root = { tag: 'svg', props: {}, parent: null, children: [] };
 const circle = {
   tag: 'circle',
