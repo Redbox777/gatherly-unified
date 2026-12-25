@@ -1,6 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
@@ -9,279 +12,540 @@ import {
   TextInput,
   View
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const COLORS = {
-  ink: "#102A32",
-  muted: "#718187",
-  paper: "#F5F7F4",
-  white: "#FFFFFF",
-  line: "#E3EAE6",
-  emerald: "#087F73",
-  emeraldSoft: "#E1F2EC",
-  ruby: "#A64A5B",
-  gold: "#D8A85C"
+const STORAGE_KEY = "@mavika/local-space/v1";
+
+const THEMES = {
+  light: {
+    name: "Светлая",
+    background: "#F5F8F6",
+    surface: "#FFFFFF",
+    surfaceSoft: "#EAF4F0",
+    ink: "#12313A",
+    muted: "#71858A",
+    line: "#E1EBE6",
+    primary: "#087F79",
+    primarySoft: "#DDF2EB",
+    accent: "#24B7AC",
+    hero: "#E5F4EF",
+    heroInk: "#12313A",
+    danger: "#A64A5B",
+    shadow: "#12313A"
+  },
+  emerald: {
+    name: "Изумрудная",
+    background: "#092F32",
+    surface: "#104044",
+    surfaceSoft: "#174D4D",
+    ink: "#F1FBF7",
+    muted: "#A8C6BE",
+    line: "#24585A",
+    primary: "#39C7A8",
+    primarySoft: "#1B5B53",
+    accent: "#78E0C8",
+    hero: "#124B48",
+    heroInk: "#F1FBF7",
+    danger: "#F0A2A8",
+    shadow: "#001D20"
+  }
 };
 
-const INITIAL_MEETINGS = [
-  {
-    id: "demo-1",
-    title: "Прогулка в парке",
-    date: "2026-12-27",
-    time: "14:00",
-    place: "Центральный парк",
-    people: 3
-  },
-  {
-    id: "demo-2",
-    title: "Вечер настольных игр",
-    date: "2026-12-29",
-    time: "18:30",
-    place: "У друзей",
-    people: 5
-  },
-  {
-    id: "demo-3",
-    title: "Кофе и разговоры",
-    date: "2027-01-03",
-    time: "12:00",
-    place: "Пока не выбрано",
-    people: 2
-  }
+const makeInitialData = () => ({
+  version: 1,
+  theme: "light",
+  profile: { displayName: "Моё пространство", mavikaId: "DEMO-0001" },
+  meetings: [
+    { id: "demo-meeting-1", title: "Прогулка в парке", date: "2026-12-27", time: "14:00", place: "Центральный парк", people: 3, description: "Неспешная прогулка и разговоры." },
+    { id: "demo-meeting-2", title: "Вечер настольных игр", date: "2026-12-29", time: "18:30", place: "У друзей", people: 5, description: "Возьмём любимые игры и устроим уютный вечер." },
+    { id: "demo-meeting-3", title: "Кофе и разговоры", date: "2027-01-03", time: "12:00", place: "Место не выбрано", people: 2, description: "Время пока предварительное." }
+  ],
+  notes: [
+    { id: "demo-note-1", title: "Идеи для MAVIKA", body: "Личное пространство должно оставаться доступным без интернета.", updatedAt: "25 декабря" },
+    { id: "demo-note-2", title: "Не забыть", body: "Сохранить хорошие моменты и договорённости после встреч.", updatedAt: "Сегодня" }
+  ],
+  tasks: [
+    { id: "demo-task-1", title: "Продумать планы на неделю", done: false, due: "2026-12-28" },
+    { id: "demo-task-2", title: "Записать идеи для проекта", done: true, due: "2026-12-25" }
+  ]
+});
+
+const PIKA_TIPS = [
+  "Можно создать встречу даже без интернета. Приглашения подключим на следующем этапе.",
+  "Записывай идеи сразу — заметки сохраняются на этом устройстве.",
+  "Встреча может стать общей историей: позже добавим фото, видео и впечатления.",
+  "Разделы MAVIKA работают как единое личное пространство, а не как отдельные несвязанные приложения."
 ];
 
-function ActionButton({ children, onPress, secondary = false }) {
+function BrandMark({ theme, small = false }) {
+  return (
+    <View style={[styles.brandMark, { backgroundColor: theme.ink }, small && styles.brandMarkSmall]}>
+      <View style={[styles.brandFeather, { backgroundColor: theme.accent }]} />
+      <View style={[styles.brandWing, { backgroundColor: theme.surface }]} />
+      <View style={[styles.brandEye, { backgroundColor: theme.accent }]} />
+    </View>
+  );
+}
+
+function ActionButton({ label, onPress, theme, secondary = false, compact = false }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
         styles.actionButton,
-        secondary && styles.secondaryButton,
+        { backgroundColor: secondary ? theme.primarySoft : theme.primary },
+        compact && styles.actionButtonCompact,
         pressed && styles.pressed
       ]}
     >
-      <Text style={[styles.actionButtonText, secondary && styles.secondaryButtonText]}>
-        {children}
-      </Text>
+      <Text style={[styles.actionButtonText, { color: secondary ? theme.primary : (theme.name === "Изумрудная" ? "#062F2D" : "#FFFFFF") }]}>{label}</Text>
     </Pressable>
   );
 }
 
-function MeetingCard({ meeting, onPress }) {
+function SectionTitle({ eyebrow, title, theme, action, onAction }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.meetingCard, pressed && styles.pressed]}
-    >
-      <View style={styles.meetingTopline}>
-        <View style={styles.datePill}>
-          <Text style={styles.datePillText}>
-            {meeting.date.slice(8, 10)}.{meeting.date.slice(5, 7)}
-          </Text>
+    <View style={styles.sectionHeading}>
+      <View style={styles.sectionHeadingText}>
+        {eyebrow ? <Text style={[styles.eyebrow, { color: theme.primary }]}>{eyebrow}</Text> : null}
+        <Text style={[styles.sectionTitle, { color: theme.ink }]}>{title}</Text>
+      </View>
+      {action ? <Pressable onPress={onAction}><Text style={[styles.textLink, { color: theme.primary }]}>{action}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+function MeetingCard({ meeting, theme, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, pressed && styles.pressed]}>
+      <View style={styles.cardTopline}>
+        <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
+          <Text style={[styles.datePillText, { color: theme.primary }]}>{meeting.date.slice(8, 10)}.{meeting.date.slice(5, 7)}</Text>
         </View>
-        <Text style={styles.meetingTime}>{meeting.time}</Text>
+        <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.time}</Text>
       </View>
-      <Text style={styles.meetingTitle}>{meeting.title}</Text>
-      <Text style={styles.meetingPlace}>{meeting.place}</Text>
-      <View style={styles.meetingFooter}>
-        <Text style={styles.peopleText}>{meeting.people} участника</Text>
-        <Text style={styles.openDetails}>Открыть ›</Text>
+      <Text style={[styles.cardTitle, { color: theme.ink }]}>{meeting.title}</Text>
+      <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.place}</Text>
+      <View style={[styles.cardFooter, { borderTopColor: theme.line }]}>
+        <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.people} участника</Text>
+        <Text style={[styles.textLink, { color: theme.primary }]}>Подробнее ›</Text>
       </View>
+    </Pressable>
+  );
+}
+
+function EmptyState({ title, copy, theme, action, onAction }) {
+  return (
+    <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <Text style={[styles.emptyTitle, { color: theme.ink }]}>{title}</Text>
+      <Text style={[styles.bodyCopy, { color: theme.muted }]}>{copy}</Text>
+      {action ? <ActionButton label={action} onPress={onAction} theme={theme} compact /> : null}
+    </View>
+  );
+}
+
+function TabButton({ label, symbol, active, onPress, theme }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} style={styles.tabItem}>
+      <Text style={[styles.tabSymbol, { color: active ? theme.primary : theme.muted }]}>{symbol}</Text>
+      <Text style={[styles.tabLabel, { color: active ? theme.primary : theme.muted }]}>{label}</Text>
     </Pressable>
   );
 }
 
 export default function App() {
+  const [data, setData] = useState(makeInitialData);
+  const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
-  const [meetings, setMeetings] = useState(INITIAL_MEETINGS);
+  const [formType, setFormType] = useState(null);
+  const [formTitle, setFormTitle] = useState("");
+  const [formBody, setFormBody] = useState("");
+  const [formDate, setFormDate] = useState("2026-12-30");
+  const [formTime, setFormTime] = useState("12:00");
+  const [formPlace, setFormPlace] = useState("");
   const [selectedMeeting, setSelectedMeeting] = useState(null);
-  const [createVisible, setCreateVisible] = useState(false);
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState("2027-01-05");
-  const [time, setTime] = useState("12:00");
+  const [pikaTipIndex, setPikaTipIndex] = useState(0);
 
-  const upcomingCount = useMemo(() => meetings.length, [meetings]);
+  const theme = THEMES[data.theme] || THEMES.light;
+  const upcomingCount = data.meetings.length;
+  const completedTasks = useMemo(() => data.tasks.filter(task => task.done).length, [data.tasks]);
 
-  const createMeeting = () => {
-    const cleanTitle = title.trim();
-    if (!cleanTitle) return;
-    const nextMeeting = {
-      id: "local-" + Date.now(),
-      title: cleanTitle,
-      date,
-      time,
-      place: "Место не указано",
-      people: 1
-    };
-    setMeetings(current => [nextMeeting, ...current]);
-    setTitle("");
-    setCreateVisible(false);
-    setActiveTab("meetings");
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then(raw => {
+        if (!mounted || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 1) {
+          setData({
+            ...makeInitialData(),
+            ...parsed,
+            profile: { ...makeInitialData().profile, ...(parsed.profile || {}) },
+            meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
+            notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : []
+          });
+        }
+      })
+      .catch(() => {
+        if (mounted) Alert.alert("Локальные данные", "Не удалось прочитать сохранённые данные. Будет открыто демонстрационное пространство.");
+      })
+      .finally(() => {
+        if (mounted) setHydrated(true);
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {
+      Alert.alert("Не удалось сохранить", "Проверьте свободное место на устройстве. Изменения пока находятся в памяти приложения.");
+    });
+  }, [data, hydrated]);
+
+  const updateData = patch => setData(current => ({ ...current, ...patch }));
+
+  const openForm = type => {
+    setFormType(type);
+    setFormTitle("");
+    setFormBody("");
+    setFormDate("2026-12-30");
+    setFormTime("12:00");
+    setFormPlace("");
   };
 
-  const openMeetings = () => setActiveTab("meetings");
+  const closeForm = () => setFormType(null);
+
+  const saveForm = () => {
+    const cleanTitle = formTitle.trim();
+    if (!cleanTitle) {
+      Alert.alert("Нужно название", "Добавь короткое название, чтобы сохранить запись.");
+      return;
+    }
+    const id = "local-" + Date.now();
+    if (formType === "meeting") {
+      updateData({ meetings: [{ id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: 1, description: formBody.trim() }, ...data.meetings] });
+      setActiveTab("meetings");
+    } else if (formType === "note") {
+      updateData({ notes: [{ id, title: cleanTitle, body: formBody.trim(), updatedAt: "Только что" }, ...data.notes] });
+      setActiveTab("notes");
+    } else if (formType === "task") {
+      updateData({ tasks: [{ id, title: cleanTitle, done: false, due: formDate.trim() || "Без срока" }, ...data.tasks] });
+      setActiveTab("tasks");
+    }
+    closeForm();
+  };
+
+  const toggleTask = id => updateData({ tasks: data.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) });
+
+  const resetDemo = () => {
+    Alert.alert("Сбросить демо-данные?", "Локальные изменения будут заменены исходным демонстрационным пространством.", [
+      { text: "Отмена", style: "cancel" },
+      { text: "Сбросить", style: "destructive", onPress: () => setData(makeInitialData()) }
+    ]);
+  };
+
+  const showAccountInfo = () => Alert.alert("Аккаунт MAVIKA", "Сейчас приложение открывается в локальном демо-режиме без регистрации. Подключение входа, почты и восстановления появится вместе с онлайн-ядром. Существующую архитектуру авторизации мы сохраняем.");
+
+  const renderHome = () => (
+    <>
+      <View style={[styles.hero, { backgroundColor: theme.hero }]}>
+        <View style={styles.heroBrandRow}>
+          <BrandMark theme={theme} />
+          <View style={styles.heroBrandText}>
+            <Text style={[styles.heroBrandName, { color: theme.heroInk }]}>MAVIKA</Text>
+            <Text style={[styles.heroBrandCaption, { color: theme.muted }]}>МОЁ ПРОСТРАНСТВО</Text>
+          </View>
+        </View>
+        <Text style={[styles.heroTitle, { color: theme.heroInk }]}>Твоя жизнь —{ "\n" }в одном пространстве.</Text>
+        <Text style={[styles.heroCopy, { color: theme.muted }]}>Планы, заметки, встречи и важные моменты. Личное пространство доступно и без интернета.</Text>
+        <ActionButton label="＋ Создать встречу" onPress={() => openForm("meeting")} theme={theme} />
+        <View style={styles.heroDecoration} />
+      </View>
+
+      <SectionTitle eyebrow="ВАШ РИТМ" title="Ближайшие встречи" theme={theme} action="Все ›" onAction={() => setActiveTab("meetings")} />
+      {data.meetings.length ? data.meetings.slice(0, 2).map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
+
+      <View style={[styles.pikaCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <View style={[styles.pikaAvatar, { backgroundColor: theme.primarySoft }]}>
+          <BrandMark theme={theme} small />
+        </View>
+        <View style={styles.pikaText}>
+          <Text style={[styles.pikaTitle, { color: theme.ink }]}>Пика-Пика</Text>
+          <Text style={[styles.pikaSubtitle, { color: theme.primary }]}>ЛОКАЛЬНЫЙ ПОМОЩНИК</Text>
+          <Text style={[styles.bodyCopy, { color: theme.muted }]}>{PIKA_TIPS[pikaTipIndex]}</Text>
+          <Pressable onPress={() => setPikaTipIndex((pikaTipIndex + 1) % PIKA_TIPS.length)}><Text style={[styles.textLink, { color: theme.primary }]}>Ещё подсказка ↗</Text></Pressable>
+        </View>
+      </View>
+    </>
+  );
+
+  const renderMeetings = () => (
+    <>
+      <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title="Мои встречи" theme={theme} />
+      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{upcomingCount} записей · сохраняются локально</Text>
+      <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
+      {data.meetings.length ? data.meetings.map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Встреч пока нет" copy="Создай встречу, чтобы сохранить дату, время и место." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
+    </>
+  );
+
+  const renderNotes = () => (
+    <>
+      <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title="Заметки" theme={theme} />
+      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве.</Text>
+      <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
+      {data.notes.length ? data.notes.map(note => (
+        <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
+          <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
+          <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
+        </View>
+      )) : <EmptyState title="Заметок пока нет" copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action="Создать заметку" onAction={() => openForm("note")} />}
+    </>
+  );
+
+  const renderTasks = () => (
+    <>
+      <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Мои задачи" theme={theme} />
+      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
+      <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
+      {data.tasks.length ? data.tasks.map(task => (
+        <Pressable key={task.id} onPress={() => toggleTask(task.id)} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
+            {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
+          </View>
+          <View style={styles.taskText}>
+            <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
+            <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due}</Text>
+          </View>
+        </Pressable>
+      )) : <EmptyState title="Список свободен" copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action="Добавить задачу" onAction={() => openForm("task")} />}
+    </>
+  );
+
+  const renderProfile = () => (
+    <>
+      <SectionTitle eyebrow="НАСТРОЙКИ" title="Моё пространство" theme={theme} />
+      <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <View style={[styles.profileAvatar, { backgroundColor: theme.primarySoft }]}><BrandMark theme={theme} /></View>
+        <Text style={[styles.profileName, { color: theme.ink }]}>{data.profile.displayName}</Text>
+        <Text style={[styles.smallMeta, { color: theme.muted }]}>Демо-профиль · {data.profile.mavikaId}</Text>
+        <View style={[styles.localStatus, { backgroundColor: theme.primarySoft }]}>
+          <View style={[styles.statusDot, { backgroundColor: theme.primary }]} />
+          <Text style={[styles.localStatusText, { color: theme.primary }]}>Локальный режим активен</Text>
+        </View>
+      </View>
+
+      <Text style={[styles.settingsLabel, { color: theme.muted }]}>ОФОРМЛЕНИЕ</Text>
+      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Рабочий стол</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Выбери цветовую среду MAVIKA.</Text>
+        <View style={styles.themeChoices}>
+          <Pressable onPress={() => updateData({ theme: "light" })} style={[styles.themeChoice, { backgroundColor: "#F3F8F5", borderColor: data.theme === "light" ? "#087F79" : "#DCE8E2" }]}>
+            <View style={styles.lightSwatch} /><Text style={styles.themeChoiceText}>Светлая</Text>
+          </Pressable>
+          <Pressable onPress={() => updateData({ theme: "emerald" })} style={[styles.themeChoice, { backgroundColor: "#0D383A", borderColor: data.theme === "emerald" ? "#49D4B5" : "#285B58" }]}>
+            <View style={styles.emeraldSwatch} /><Text style={[styles.themeChoiceText, { color: "#F1FBF7" }]}>Изумрудная</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <Text style={[styles.settingsLabel, { color: theme.muted }]}>АККАУНТ И ДАННЫЕ</Text>
+      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Вход и восстановление</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Демо-режим открывается без регистрации. Подключение почты, входа и резервного копирования будет включено на этапе онлайн-ядра.</Text>
+        <ActionButton label="О подключении аккаунта" onPress={showAccountInfo} theme={theme} secondary />
+      </View>
+      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.settingTitle, { color: theme.ink }]}>Демо-данные</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
+        <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
+      </View>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · мобильная основа · 0.2.0</Text>
+    </>
+  );
+
+  const currentTitle = ({ home: "Обзор", meetings: "Встречи", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор";
 
   return (
-    <View style={styles.screen}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View style={styles.brandMark}><View style={styles.brandFeather} /></View>
-          <Text style={styles.brand}>MAVIKA</Text>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <StatusBar barStyle={data.theme === "emerald" ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+      <View style={[styles.header, { backgroundColor: theme.background, borderBottomColor: theme.line }]}>
+        <View style={styles.headerBrand}>
+          <BrandMark theme={theme} small />
+          <View>
+            <Text style={[styles.brandName, { color: theme.ink }]}>MAVIKA</Text>
+            <Text style={[styles.brandCaption, { color: theme.muted }]}>{currentTitle}</Text>
+          </View>
         </View>
-        <View style={styles.demoBadge}><Text style={styles.demoBadgeText}>ДЕМО</Text></View>
+        <View style={[styles.demoBadge, { backgroundColor: theme.primarySoft }]}>
+          <Text style={[styles.demoBadgeText, { color: theme.primary }]}>ДЕМО</Text>
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {activeTab === "home" ? (
-          <>
-            <View style={styles.hero}>
-              <Text style={styles.eyebrow}>ВАШЕ ЛИЧНОЕ ПРОСТРАНСТВО</Text>
-              <Text style={styles.heroTitle}>Встречи, планы{"\n"}и люди — в одном месте.</Text>
-              <Text style={styles.heroCopy}>
-                Спокойная среда для организации повседневной жизни и общения.
-              </Text>
-              <ActionButton onPress={() => setCreateVisible(true)}>＋ Создать встречу</ActionButton>
-            </View>
-
-            <View style={styles.sectionHeading}>
-              <View>
-                <Text style={styles.sectionEyebrow}>БЛИЖАЙШИЕ СОБЫТИЯ</Text>
-                <Text style={styles.sectionTitle}>Ваши встречи</Text>
-              </View>
-              <Pressable onPress={openMeetings}><Text style={styles.textLink}>Все ›</Text></Pressable>
-            </View>
-            {meetings.slice(0, 2).map(meeting => (
-              <MeetingCard key={meeting.id} meeting={meeting} onPress={() => setSelectedMeeting(meeting)} />
-            ))}
-            <View style={styles.infoCard}>
-              <Text style={styles.infoTitle}>Ваше пространство начинается здесь</Text>
-              <Text style={styles.infoCopy}>
-                Сейчас приложение работает в локальном демонстрационном режиме. Вход и подключение аккаунта не требуются.
-              </Text>
-            </View>
-          </>
-        ) : activeTab === "meetings" ? (
-          <>
-            <Text style={styles.sectionEyebrow}>ВАШ РИТМ</Text>
-            <Text style={styles.pageTitle}>Мои встречи</Text>
-            <Text style={styles.pageSubtitle}>{upcomingCount} события в демо-пространстве</Text>
-            <ActionButton onPress={() => setCreateVisible(true)}>＋ Новая встреча</ActionButton>
-            {meetings.map(meeting => (
-              <MeetingCard key={meeting.id} meeting={meeting} onPress={() => setSelectedMeeting(meeting)} />
-            ))}
-          </>
-        ) : (
-          <>
-            <Text style={styles.sectionEyebrow}>ЛИЧНОЕ ПРОСТРАНСТВО</Text>
-            <Text style={styles.pageTitle}>Заметки</Text>
-            <View style={styles.infoCard}>
-              <Text style={styles.infoTitle}>Заметки появятся здесь</Text>
-              <Text style={styles.infoCopy}>Следующий этап перенесёт локальные заметки и хранение данных из PWA в мобильный клиент.</Text>
-            </View>
-          </>
-        )}
+        {activeTab === "home" ? renderHome() :
+          activeTab === "meetings" ? renderMeetings() :
+          activeTab === "notes" ? renderNotes() :
+          activeTab === "tasks" ? renderTasks() : renderProfile()}
+        <View style={styles.footer}>
+          <Text style={[styles.footerText, { color: theme.muted }]}>MAVIKA · Моё пространство</Text>
+          <Text style={[styles.footerText, { color: theme.muted }]}>Данные хранятся локально</Text>
+        </View>
       </ScrollView>
 
-      <View style={styles.tabBar}>
-        <TabButton label="Главная" active={activeTab === "home"} onPress={() => setActiveTab("home")} symbol="⌂" />
-        <TabButton label="Встречи" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} symbol="▦" />
-        <TabButton label="Заметки" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} symbol="▤" />
+      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderTopColor: theme.line }]}>
+        <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
+        <TabButton label="Встречи" symbol="▦" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
+        <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
+        <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
+        <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
       </View>
 
-      <Modal visible={createVisible} transparent animationType="slide" onRequestClose={() => setCreateVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalEyebrow}>НОВОЕ СОБЫТИЕ</Text>
-            <Text style={styles.modalTitle}>Создать встречу</Text>
-            <Text style={styles.inputLabel}>Название</Text>
-            <TextInput value={title} onChangeText={setTitle} placeholder="Например, прогулка в парке" placeholderTextColor="#9AA8A6" style={styles.input} maxLength={120} />
-            <Text style={styles.inputLabel}>Дата (ГГГГ-ММ-ДД)</Text>
-            <TextInput value={date} onChangeText={setDate} style={styles.input} />
-            <Text style={styles.inputLabel}>Время</Text>
-            <TextInput value={time} onChangeText={setTime} style={styles.input} />
-            <ActionButton onPress={createMeeting}>Сохранить встречу</ActionButton>
-            <ActionButton secondary onPress={() => setCreateVisible(false)}>Отмена</ActionButton>
+      <Modal visible={Boolean(formType)} transparent animationType="slide" onRequestClose={closeForm}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
+            <View style={[styles.modalHandle, { backgroundColor: theme.line }]} />
+            <Text style={[styles.eyebrow, { color: theme.primary }]}>{formType === "meeting" ? "СОВМЕСТНЫЕ ПЛАНЫ" : formType === "note" ? "ЛИЧНОЕ ПРОСТРАНСТВО" : "ПЛАНИРОВАНИЕ"}</Text>
+            <Text style={[styles.modalTitle, { color: theme.ink }]}>{formType === "meeting" ? "Новая встреча" : formType === "note" ? "Новая заметка" : "Новая задача"}</Text>
+            <Text style={[styles.inputLabel, { color: theme.ink }]}>Название</Text>
+            <TextInput value={formTitle} onChangeText={setFormTitle} placeholder={formType === "meeting" ? "Например, прогулка в парке" : formType === "note" ? "О чём хочешь записать?" : "Что нужно сделать?"} placeholderTextColor={theme.muted} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} maxLength={120} />
+            {formType === "meeting" ? (
+              <>
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Дата (ГГГГ-ММ-ДД)</Text>
+                <TextInput value={formDate} onChangeText={setFormDate} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Время</Text>
+                <TextInput value={formTime} onChangeText={setFormTime} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Место</Text>
+                <TextInput value={formPlace} onChangeText={setFormPlace} placeholder="Где встретимся?" placeholderTextColor={theme.muted} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Описание (необязательно)</Text>
+                <TextInput value={formBody} onChangeText={setFormBody} placeholder="Детали встречи" placeholderTextColor={theme.muted} style={[styles.input, styles.multilineInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} multiline />
+              </>
+            ) : formType === "note" ? (
+              <>
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Текст заметки</Text>
+                <TextInput value={formBody} onChangeText={setFormBody} placeholder="Запиши мысль, идею или важную информацию" placeholderTextColor={theme.muted} style={[styles.input, styles.multilineInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} multiline />
+              </>
+            ) : (
+              <>
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Срок (ГГГГ-ММ-ДД)</Text>
+                <TextInput value={formDate} onChangeText={setFormDate} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+              </>
+            )}
+            <ActionButton label="Сохранить" onPress={saveForm} theme={theme} />
+            <ActionButton label="Отмена" onPress={closeForm} theme={theme} secondary />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal visible={Boolean(selectedMeeting)} transparent animationType="fade" onRequestClose={() => setSelectedMeeting(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalEyebrow}>ВАША ВСТРЕЧА</Text>
-            <Text style={styles.modalTitle}>{selectedMeeting?.title}</Text>
-            <Text style={styles.detailLine}>{selectedMeeting?.date} · {selectedMeeting?.time}</Text>
-            <Text style={styles.detailLine}>{selectedMeeting?.place}</Text>
-            <Text style={styles.detailLine}>{selectedMeeting?.people} участника</Text>
-            <ActionButton secondary onPress={() => setSelectedMeeting(null)}>Закрыть</ActionButton>
+        <View style={[styles.detailBackdrop]}>
+          <View style={[styles.detailCard, { backgroundColor: theme.background }]}>
+            <Text style={[styles.eyebrow, { color: theme.primary }]}>ВАША ВСТРЕЧА</Text>
+            <Text style={[styles.modalTitle, { color: theme.ink }]}>{selectedMeeting?.title}</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.date} · {selectedMeeting?.time}</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.place}</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
+            {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
+            <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary />
           </View>
         </View>
       </Modal>
+
+      {!hydrated ? (
+        <View style={[styles.loadingOverlay, { backgroundColor: theme.background }]}>
+          <BrandMark theme={theme} />
+          <Text style={[styles.loadingText, { color: theme.ink }]}>Открываем MAVIKA…</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function TabButton({ label, active, onPress, symbol }) {
-  return (
-    <Pressable onPress={onPress} style={styles.tabItem} accessibilityRole="button" accessibilityState={{ selected: active }}>
-      <Text style={[styles.tabSymbol, active && styles.tabActive]}>{symbol}</Text>
-      <Text style={[styles.tabLabel, active && styles.tabActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.paper },
-  header: { height: 62, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: COLORS.line, backgroundColor: COLORS.paper },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandMark: { width: 27, height: 27, borderRadius: 9, backgroundColor: COLORS.ink, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-12deg" }] },
-  brandFeather: { width: 9, height: 18, borderRadius: 9, backgroundColor: "#39C7AE", transform: [{ rotate: "28deg" }] },
-  brand: { color: COLORS.ink, fontSize: 17, fontWeight: "800", letterSpacing: 2.2 },
-  demoBadge: { backgroundColor: COLORS.emeraldSoft, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 6 },
-  demoBadgeText: { color: COLORS.emerald, fontSize: 10, fontWeight: "800", letterSpacing: 1.2 },
-  content: { padding: 22, paddingBottom: 34 },
-  hero: { backgroundColor: COLORS.ink, borderRadius: 24, padding: 24, marginBottom: 30, overflow: "hidden" },
-  eyebrow: { color: "#8AD9C6", fontSize: 10, fontWeight: "800", letterSpacing: 1.3, marginBottom: 15 },
-  heroTitle: { color: COLORS.white, fontSize: 29, lineHeight: 35, fontWeight: "700", letterSpacing: -0.8 },
-  heroCopy: { color: "#C1D2D0", fontSize: 14, lineHeight: 21, marginTop: 13, marginBottom: 22, maxWidth: 280 },
-  actionButton: { backgroundColor: COLORS.emerald, minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, marginBottom: 10 },
-  actionButtonText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
-  secondaryButton: { backgroundColor: COLORS.emeraldSoft },
-  secondaryButtonText: { color: COLORS.emerald },
-  pressed: { opacity: 0.78 },
-  sectionHeading: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 15 },
-  sectionEyebrow: { color: COLORS.emerald, fontSize: 10, fontWeight: "800", letterSpacing: 1.3, marginBottom: 7 },
-  sectionTitle: { color: COLORS.ink, fontSize: 23, fontWeight: "700" },
-  textLink: { color: COLORS.emerald, fontWeight: "700", paddingBottom: 4 },
-  meetingCard: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 18, padding: 17, marginBottom: 12 },
-  meetingTopline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 13 },
-  datePill: { backgroundColor: COLORS.emeraldSoft, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
-  datePillText: { color: COLORS.emerald, fontSize: 11, fontWeight: "800" },
-  meetingTime: { color: COLORS.muted, fontSize: 12, fontWeight: "600" },
-  meetingTitle: { color: COLORS.ink, fontSize: 17, fontWeight: "700", marginBottom: 5 },
-  meetingPlace: { color: COLORS.muted, fontSize: 13 },
-  meetingFooter: { flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: COLORS.line, marginTop: 14, paddingTop: 12 },
-  peopleText: { color: COLORS.muted, fontSize: 11 },
-  openDetails: { color: COLORS.emerald, fontSize: 11, fontWeight: "700" },
-  infoCard: { backgroundColor: "#EAF0EB", borderRadius: 18, padding: 18, marginTop: 10 },
-  infoTitle: { color: COLORS.ink, fontSize: 15, fontWeight: "700", marginBottom: 7 },
-  infoCopy: { color: COLORS.muted, fontSize: 13, lineHeight: 19 },
-  pageTitle: { color: COLORS.ink, fontSize: 28, fontWeight: "700", marginBottom: 7 },
-  pageSubtitle: { color: COLORS.muted, fontSize: 13, marginBottom: 20 },
-  tabBar: { minHeight: 70, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.line, flexDirection: "row", justifyContent: "space-around", alignItems: "center", paddingBottom: 6 },
-  tabItem: { alignItems: "center", justifyContent: "center", minWidth: 76, paddingVertical: 7 },
-  tabSymbol: { color: "#9AA8A6", fontSize: 20, marginBottom: 2 },
-  tabLabel: { color: "#9AA8A6", fontSize: 10, fontWeight: "600" },
-  tabActive: { color: COLORS.emerald },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(8, 28, 33, 0.48)", justifyContent: "flex-end" },
-  modalCard: { backgroundColor: COLORS.paper, borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 24, paddingBottom: 30 },
-  modalHandle: { width: 38, height: 4, backgroundColor: "#CFD8D2", borderRadius: 4, alignSelf: "center", marginBottom: 20 },
-  modalEyebrow: { color: COLORS.emerald, fontSize: 10, fontWeight: "800", letterSpacing: 1.2, marginBottom: 8 },
-  modalTitle: { color: COLORS.ink, fontSize: 24, fontWeight: "700", marginBottom: 19 },
-  inputLabel: { color: COLORS.ink, fontSize: 12, fontWeight: "700", marginBottom: 7 },
-  input: { minHeight: 48, backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, color: COLORS.ink, marginBottom: 14, fontSize: 14 },
-  detailLine: { color: COLORS.muted, fontSize: 14, marginBottom: 10 }
+  screen: { flex: 1 },
+  header: { minHeight: 68, paddingHorizontal: 20, paddingTop: Platform.OS === "android" ? 8 : 0, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1 },
+  headerBrand: { flexDirection: "row", alignItems: "center", gap: 10 },
+  brandMark: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-10deg" }] },
+  brandMarkSmall: { width: 32, height: 32, borderRadius: 11 },
+  brandFeather: { position: "absolute", width: 11, height: 29, borderRadius: 10, transform: [{ rotate: "24deg" }, { translateX: -5 }] },
+  brandWing: { position: "absolute", width: 19, height: 11, borderRadius: 10, transform: [{ rotate: "-35deg" }, { translateX: 4 }, { translateY: 3 }] },
+  brandEye: { position: "absolute", width: 4, height: 4, borderRadius: 3, top: 10, right: 9 },
+  brandName: { fontSize: 15, fontWeight: "900", letterSpacing: 2 },
+  brandCaption: { fontSize: 9, letterSpacing: 1, marginTop: 2 },
+  demoBadge: { borderRadius: 20, paddingHorizontal: 11, paddingVertical: 6 },
+  demoBadgeText: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
+  content: { padding: 18, paddingBottom: 26 },
+  hero: { borderRadius: 24, padding: 23, marginBottom: 28, overflow: "hidden" },
+  heroBrandRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 20 },
+  heroBrandText: { gap: 2 },
+  heroBrandName: { fontSize: 12, fontWeight: "900", letterSpacing: 2 },
+  heroBrandCaption: { fontSize: 8, letterSpacing: 1.2 },
+  heroTitle: { fontSize: 29, lineHeight: 35, fontWeight: "800", letterSpacing: -0.8, marginBottom: 12 },
+  heroCopy: { fontSize: 13, lineHeight: 20, marginBottom: 20, maxWidth: 310 },
+  heroDecoration: { position: "absolute", width: 160, height: 160, borderWidth: 1, borderColor: "#55BFAF55", borderRadius: 100, right: -78, top: -50 },
+  actionButton: { minHeight: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, marginBottom: 10 },
+  actionButtonCompact: { minHeight: 40, alignSelf: "flex-start", marginTop: 10 },
+  actionButtonText: { fontSize: 13, fontWeight: "800" },
+  pressed: { opacity: 0.75 },
+  sectionHeading: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 14, marginTop: 8 },
+  sectionHeadingText: { flex: 1 },
+  eyebrow: { fontSize: 9, fontWeight: "900", letterSpacing: 1.3, marginBottom: 7 },
+  sectionTitle: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
+  textLink: { fontSize: 12, fontWeight: "800", paddingBottom: 2 },
+  card: { borderWidth: 1, borderRadius: 17, padding: 16, marginBottom: 11 },
+  cardTopline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  datePill: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
+  datePillText: { fontSize: 10, fontWeight: "900" },
+  cardTitle: { fontSize: 15, fontWeight: "800", marginBottom: 5 },
+  cardMeta: { fontSize: 11, lineHeight: 17 },
+  cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, marginTop: 13, paddingTop: 10 },
+  pikaCard: { borderWidth: 1, borderRadius: 18, padding: 15, flexDirection: "row", gap: 13, marginTop: 12, marginBottom: 8 },
+  pikaAvatar: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  pikaText: { flex: 1 },
+  pikaTitle: { fontSize: 15, fontWeight: "900", marginBottom: 2 },
+  pikaSubtitle: { fontSize: 8, fontWeight: "900", letterSpacing: 1.1, marginBottom: 7 },
+  bodyCopy: { fontSize: 12, lineHeight: 18, marginBottom: 8 },
+  pageSubtitle: { fontSize: 12, marginTop: -7, marginBottom: 17 },
+  emptyCard: { borderWidth: 1, borderRadius: 17, padding: 18, marginTop: 8 },
+  emptyTitle: { fontSize: 15, fontWeight: "800", marginBottom: 6 },
+  smallMeta: { fontSize: 10, marginTop: 8 },
+  taskCard: { borderWidth: 1, borderRadius: 15, padding: 15, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
+  taskCheck: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 7, alignItems: "center", justifyContent: "center" },
+  taskCheckMark: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" },
+  taskText: { flex: 1 },
+  doneText: { textDecorationLine: "line-through" },
+  profileCard: { borderWidth: 1, borderRadius: 20, padding: 20, alignItems: "center", marginBottom: 22 },
+  profileAvatar: { width: 68, height: 68, borderRadius: 23, alignItems: "center", justifyContent: "center", marginBottom: 12 },
+  profileName: { fontSize: 17, fontWeight: "900", marginBottom: 4 },
+  localStatus: { flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7, marginTop: 14 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  localStatusText: { fontSize: 10, fontWeight: "800" },
+  settingsLabel: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 8, marginTop: 3 },
+  settingCard: { borderWidth: 1, borderRadius: 17, padding: 16, marginBottom: 12 },
+  settingTitle: { fontSize: 14, fontWeight: "900", marginBottom: 6 },
+  themeChoices: { flexDirection: "row", gap: 10, marginTop: 10 },
+  themeChoice: { flex: 1, minHeight: 82, borderWidth: 2, borderRadius: 13, padding: 10, justifyContent: "space-between" },
+  lightSwatch: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#DDF2EB", borderWidth: 1, borderColor: "#087F79" },
+  emeraldSwatch: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#39C7A8", borderWidth: 1, borderColor: "#78E0C8" },
+  themeChoiceText: { color: "#12313A", fontSize: 11, fontWeight: "800" },
+  versionText: { textAlign: "center", fontSize: 9, marginTop: 8, marginBottom: 10 },
+  tabBar: { minHeight: 67, borderTopWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingBottom: Platform.OS === "android" ? 4 : 7 },
+  tabItem: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 7 },
+  tabSymbol: { fontSize: 18, marginBottom: 2 },
+  tabLabel: { fontSize: 9, fontWeight: "800" },
+  footer: { paddingTop: 18, flexDirection: "row", justifyContent: "space-between" },
+  footerText: { fontSize: 8 },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.42)", justifyContent: "flex-end" },
+  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 28, maxHeight: "92%" },
+  modalHandle: { width: 38, height: 4, borderRadius: 4, alignSelf: "center", marginBottom: 18 },
+  modalTitle: { fontSize: 23, fontWeight: "900", marginBottom: 17 },
+  inputLabel: { fontSize: 11, fontWeight: "800", marginBottom: 6 },
+  input: { minHeight: 45, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, marginBottom: 12, fontSize: 13 },
+  multilineInput: { minHeight: 82, paddingTop: 12, textAlignVertical: "top" },
+  detailBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "center", padding: 20 },
+  detailCard: { borderRadius: 22, padding: 22 },
+  loadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 12 },
+  loadingText: { fontSize: 12, fontWeight: "700" }
 });
