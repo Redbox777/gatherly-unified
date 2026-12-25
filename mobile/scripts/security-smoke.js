@@ -6,6 +6,18 @@ const svgCssSource = path.join(
   path.dirname(require.resolve('react-native-svg/package.json')),
   'src/css/css.tsx'
 );
+const backupPluginPath = path.join(__dirname, '..', 'withMavikaBackupRules.js');
+const backupPluginSource = fs.readFileSync(backupPluginPath, 'utf8');
+for (const requiredRule of [
+  'android:fullBackupContent',
+  'android:dataExtractionRules',
+  'domain="database" path="RKStorage"',
+  'domain="sharedpref" path="SecureStore"',
+  '<device-transfer>',
+]) {
+  assert(backupPluginSource.includes(requiredRule), `MAVIKA backup exclusion rule is missing: ${requiredRule}`);
+}
+
 const source = fs.readFileSync(svgCssSource, 'utf8');
 assert(
   source.includes('const unique = new Set(nodes)') &&
