@@ -2,16 +2,20 @@
   "expo": {
     "name": "MAVIKA",
     "slug": "mavika",
-    "version": "0.1.0",
-    "orientation": "portrait",
+    "version": "0.2.0",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "scheme": "mavika",
     "android": {
       "package": "com.mavika.app",
-      "versionCode": 1
+      "versionCode": 2
     },
     "ios": {
       "bundleIdentifier": "com.mavika.app"
+    },
+    "splash": {
+      "backgroundColor": "#F4F7FA",
+      "resizeMode": "contain"
     }
   }
 }
