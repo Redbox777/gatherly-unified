@@ -115,19 +115,25 @@ function BrandMark({ theme, small = false }) {
   );
 }
 
-function ActionButton({ label, onPress, theme, secondary = false, compact = false }) {
+function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
         styles.actionButton,
         { backgroundColor: secondary ? theme.primarySoft : theme.primary },
         compact && styles.actionButtonCompact,
+        grid && styles.actionButtonGrid,
         pressed && styles.pressed
       ]}
     >
-      <Text style={[styles.actionButtonText, { color: secondary ? theme.primary : (theme.name === "Изумрудная" ? "#062F2D" : "#FFFFFF") }]}>{label}</Text>
+      <Text style={[
+        styles.actionButtonText,
+        grid && styles.actionButtonTextGrid,
+        { color: secondary ? theme.primary : (theme.name === "Изумрудная" ? "#062F2D" : "#FFFFFF") }
+      ]}>{label}</Text>
     </Pressable>
   );
 }
@@ -830,24 +836,32 @@ export default function App() {
       </Modal>
 
       <Modal visible={Boolean(selectedMeeting)} transparent animationType="fade" onRequestClose={() => setSelectedMeeting(null)}>
-        <View style={[styles.detailBackdrop]}>
+        <View style={styles.detailBackdrop}>
           <View style={[styles.detailCard, { backgroundColor: theme.background }]}>
-            <Text style={[styles.eyebrow, { color: theme.primary }]}>ВАША ВСТРЕЧА</Text>
-            <Text style={[styles.modalTitle, { color: theme.ink }]}>{selectedMeeting?.title}</Text>
-            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.date} · {selectedMeeting?.time}</Text>
-            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.place}</Text>
-            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
-            {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
-            {getRelatedTitles(selectedMeeting || {}).length ? <Text style={[styles.bodyCopy, { color: theme.primary }]}>Связанные записи: {getRelatedTitles(selectedMeeting || {}).join(" · ")}</Text> : null}
-            <View style={styles.inlineActions}>
-              <ActionButton label="Связать заметку" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "note")} theme={theme} secondary />
-              <ActionButton label="Связать задачу" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "task")} theme={theme} secondary />
+            <ScrollView
+              style={styles.detailScroll}
+              contentContainerStyle={styles.detailScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={[styles.eyebrow, { color: theme.primary }]}>ВАША ВСТРЕЧА</Text>
+              <Text style={[styles.modalTitle, { color: theme.ink }]}>{selectedMeeting?.title}</Text>
+              <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.date} · {selectedMeeting?.time}</Text>
+              <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.place}</Text>
+              <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
+              {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
+              {getRelatedTitles(selectedMeeting || {}).length ? <Text style={[styles.bodyCopy, { color: theme.primary }]}>Связанные записи: {getRelatedTitles(selectedMeeting || {}).join(" · ")}</Text> : null}
+            </ScrollView>
+            <View style={[styles.detailActions, { borderTopColor: theme.line }]}>
+              <View style={styles.inlineActions}>
+                <ActionButton label="Связать заметку" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "note")} theme={theme} secondary grid />
+                <ActionButton label="Связать задачу" onPress={() => openLinkPicker("meeting", selectedMeeting.id, "task")} theme={theme} secondary grid />
+              </View>
+              <View style={styles.inlineActions}>
+                <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary grid />
+                <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary grid />
+              </View>
+              <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary />
             </View>
-            <View style={styles.inlineActions}>
-              <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary />
-              <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary />
-            </View>
-            <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary />
           </View>
         </View>
       </Modal>
@@ -867,7 +881,10 @@ const styles = StyleSheet.create({
   workspace: { flex: 1, flexDirection: "row" },
   mainScroll: { flex: 1 },
   tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
-  inlineActions: { flexDirection: "row", justifyContent: "flex-end", gap: 18, marginTop: 8 },
+  inlineActions: { flexDirection: "row", alignItems: "stretch", width: "100%", gap: 10, marginTop: 8 },
+  detailScroll: { flexShrink: 1 },
+  detailScrollContent: { paddingBottom: 8 },
+  detailActions: { width: "100%", borderTopWidth: 1, paddingTop: 12, marginTop: 4 },
   calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   calendarArrow: { fontSize: 30, fontWeight: "700", paddingHorizontal: 12 },
   calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
@@ -909,7 +926,9 @@ const styles = StyleSheet.create({
   heroDecoration: { position: "absolute", width: 160, height: 160, borderWidth: 1, borderColor: "#55BFAF55", borderRadius: 100, right: -78, top: -50 },
   actionButton: { minHeight: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, marginBottom: 10 },
   actionButtonCompact: { minHeight: 40, alignSelf: "flex-start", marginTop: 10 },
+  actionButtonGrid: { flex: 1, minWidth: 0, minHeight: 48, marginBottom: 0, paddingHorizontal: 8 },
   actionButtonText: { fontSize: 13, fontWeight: "800" },
+  actionButtonTextGrid: { flexShrink: 1, textAlign: "center", fontSize: 12, lineHeight: 16 },
   pressed: { opacity: 0.75 },
   sectionHeading: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 14, marginTop: 8 },
   sectionHeadingText: { flex: 1 },
@@ -971,8 +990,8 @@ const styles = StyleSheet.create({
   inputLabel: { fontSize: 11, fontWeight: "800", marginBottom: 6 },
   input: { minHeight: 45, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, marginBottom: 12, fontSize: 13 },
   multilineInput: { minHeight: 82, paddingTop: 12, textAlignVertical: "top" },
-  detailBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "center", padding: 20 },
-  detailCard: { borderRadius: 22, padding: 22 },
+  detailBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "center", alignItems: "center", padding: 16 },
+  detailCard: { width: "100%", maxWidth: 520, maxHeight: "86%", borderRadius: 22, padding: 20, alignSelf: "center" },
   loadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 12 },
   loadingText: { fontSize: 12, fontWeight: "700" }
 });
