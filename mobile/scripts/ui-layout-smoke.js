@@ -17,7 +17,10 @@ assert(source.includes('calendarDay: { width: "14.2857%", minHeight: 44'), "Cale
 assert(source.includes("people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1)"), "Editing a meeting must preserve its participant count.");
 assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must safely format missing or invalid dates.");
 assert(source.includes("taskCheckTouch: { width: 44, height: 44"), "Task checkboxes must have an accessible touch target.");
-assert(source.includes("persistenceQueue.current = persistenceQueue.current"), "Encrypted writes must be serialized to prevent stale writes overwriting newer state.");
+assert(source.includes("pendingSnapshot = useRef(null)"), "Persistence must retain a pending latest snapshot.");
+assert(source.includes("persistenceRunning = useRef(false)"), "Persistence must allow only one active encrypted writer.");
+assert(source.includes("Keep only the newest pending snapshot"), "Rapid edits must coalesce instead of building an unbounded write queue.");
+assert(!source.includes("AsyncStorage.removeItem(LEGACY_STORAGE_KEY),\n          AsyncStorage.removeItem(OLDER_STORAGE_KEY)"), "Legacy keys must not be removed on every normal save.");
 
 const start = source.indexOf('<Modal visible={Boolean(selectedMeeting)}');
 const end = source.indexOf('</Modal>', start);
