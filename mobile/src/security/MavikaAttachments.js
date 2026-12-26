@@ -25,7 +25,9 @@ function getAttachmentDirectory() {
 }
 function isManagedAttachmentUri(uri) {
   const prefix = getAttachmentDirectory().uri.replace(/\/?$/, "/");
-  return typeof uri === "string" && uri.startsWith(prefix);
+  if (typeof uri !== "string" || !uri.startsWith(prefix)) return false;
+  const name = uri.slice(prefix.length);
+  return Boolean(name) && !/[\\/]/.test(name) && !/%(?:2f|5c|00)/i.test(name);
 }
 
 export async function pickBackupFile() {
