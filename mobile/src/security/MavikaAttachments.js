@@ -75,6 +75,14 @@ export async function openEncryptedAttachment(attachment) {
   await previewFile.preview({ title: attachment.name, mimeType: attachment.mimeType || previewFile.type });
 }
 
+export function cleanupAttachmentPreviews() {
+  try {
+    for (const entry of Paths.cache.list()) {
+      if (entry instanceof File && entry.name.startsWith("mavika-preview-")) entry.delete();
+    }
+  } catch {}
+}
+
 export function deleteEncryptedAttachment(attachment) {
   try {
     if (isManagedAttachmentUri(attachment?.uri)) {
