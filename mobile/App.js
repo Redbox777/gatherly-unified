@@ -302,7 +302,7 @@ export default function App() {
   const [editingItemId, setEditingItemId] = useState(null);
   const [formTitle, setFormTitle] = useState("");
   const [formBody, setFormBody] = useState("");
-  const [formDate, setFormDate] = useState("2026-12-30");
+  const [formDate, setFormDate] = useState(localDateKey());
   const [formTime, setFormTime] = useState("12:00");
   const [formPlace, setFormPlace] = useState("");
   const [formCategory, setFormCategory] = useState("");
@@ -310,6 +310,7 @@ export default function App() {
   const [formPriority, setFormPriority] = useState("Обычный");
   const [formPeople, setFormPeople] = useState("1");
   const [formAttachments, setFormAttachments] = useState([]);
+  const formOriginalAttachmentIds = useRef(new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -507,7 +508,9 @@ export default function App() {
     setFormRepeat(item?.repeatRule || "none");
     setFormPriority(item?.priority || "Обычный");
     setFormPeople(String(item?.people ?? 1));
-    setFormAttachments(Array.isArray(item?.attachments) ? item.attachments : []);
+    const initialAttachments = Array.isArray(item?.attachments) ? item.attachments : [];
+    formOriginalAttachmentIds.current = new Set(initialAttachments.map(attachment => attachment.id));
+    setFormAttachments(initialAttachments);
   };
 
   const recordHistory = (action, type, item) => {
@@ -522,7 +525,17 @@ export default function App() {
       if (attachment?.uri) pendingAttachmentCleanup.current.add(attachment.uri);
     });
   };
-  const closeForm = () => { setFormType(null); setEditingItemId(null); };
+  const closeForm = (discard = true) => {
+    if (discard !== false) {
+      formAttachments
+        .filter(attachment => !formOriginalAttachmentIds.current.has(attachment.id))
+        .forEach(deleteEncryptedAttachment);
+    }
+    formOriginalAttachmentIds.current = new Set();
+    setFormAttachments([]);
+    setFormType(null);
+    setEditingItemId(null);
+  };
   const pickAttachments = async () => {
     try { setFormAttachments(await pickEncryptedAttachments(formAttachments)); }
     catch (error) { Alert.alert("Не удалось добавить файл", error.message || "Проверь размер файла и свободное место."); }
@@ -619,7 +632,7 @@ export default function App() {
     recordHistory(editingItemId ? "Изменено" : "Создано", formType, { id, title: cleanTitle });
     const retainedAttachmentIds = new Set(formAttachments.map(item => item.id));
     queueAttachmentCleanup(previousAttachments.filter(item => !retainedAttachmentIds.has(item.id)));
-    closeForm();
+    closeForm(false);
   };
 
   const toggleTask = async id => {
@@ -789,7 +802,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.3.0-build-11",
+      appVersion: "0.3.0-build-12",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
@@ -1142,7 +1155,7 @@ export default function App() {
           <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
         </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 11 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 12 · локальная версия</Text>
     </>
   );
 
@@ -1214,7 +1227,7 @@ export default function App() {
       ) : null}
 
       <Modal visible={Boolean(formType)} transparent animationType={Platform.OS === "android" ? "fade" : "slide"} statusBarTranslucent={false} hardwareAccelerated onRequestClose={closeForm}>
-        <StatusBar barStyle={theme.statusBarStyle} backgroundColor={theme.background} animated={false} />
+        <StatusBar barStyle={data.theme === "emerald" ? "light-content" : "dark-content"} backgroundColor={theme.background} animated={false} />
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <View style={[styles.modalHandle, { backgroundColor: theme.line }]} />
