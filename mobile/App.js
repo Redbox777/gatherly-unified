@@ -502,14 +502,17 @@ export default function App() {
     closeForm();
   };
 
-  const toggleTask = id => setData(current => {
-    const task = current.tasks.find(item => item.id === id);
-    if (!task) return current;
+  const toggleTask = async id => {
+    const task = data.tasks.find(item => item.id === id);
+    if (!task) return;
+    if (task.notificationId) await Notifications.cancelScheduledNotificationAsync(task.notificationId).catch(() => {});
     const done = !task.done;
-    if (task.notificationId) Notifications.cancelScheduledNotificationAsync(task.notificationId).catch(() => {});
-    const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
-    return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationId: null } : item), history };
-  });
+    const notificationId = !done && data.settings.notifications ? await scheduleRecordReminder(task, "task") : null;
+    setData(current => {
+      const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+      return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationId } : item), history };
+    });
+  };
 
   const deleteItem = (type, id) => {
     const labels = { meeting: "встречу", note: "заметку", task: "задачу" };
@@ -843,12 +846,17 @@ export default function App() {
               Alert.alert("Нет разрешения", "Разреши MAVIKA показывать уведомления в настройках Android.");
               return;
             }
-            updateData({ settings: { ...data.settings, notifications: true } });
-            const scheduled = await Promise.all([
-              ...data.meetings.filter(item => !item.archived).map(item => scheduleRecordReminder(item, "meeting")),
-              ...data.tasks.filter(item => !item.done && !item.archived).map(item => scheduleRecordReminder(item, "task"))
-            ]);
-            Alert.alert("Напоминания включены", `Запланировано уведомлений: ${scheduled.filter(Boolean).length}. Новые встречи и задачи также будут получать напоминания.`);
+            const meetingResults = await Promise.all(data.meetings.filter(item => !item.archived).map(async item => ({ id: item.id, notificationId: await scheduleRecordReminder(item, "meeting") })));
+            const taskResults = await Promise.all(data.tasks.filter(item => !item.done && !item.archived).map(async item => ({ id: item.id, notificationId: await scheduleRecordReminder(item, "task") })));
+            const meetingIds = new Map(meetingResults.map(item => [item.id, item.notificationId]));
+            const taskIds = new Map(taskResults.map(item => [item.id, item.notificationId]));
+            setData(current => ({
+              ...current,
+              settings: { ...current.settings, notifications: true },
+              meetings: current.meetings.map(item => meetingIds.has(item.id) ? { ...item, notificationId: meetingIds.get(item.id) } : item),
+              tasks: current.tasks.map(item => taskIds.has(item.id) ? { ...item, notificationId: taskIds.get(item.id) } : item)
+            }));
+            Alert.alert("Напоминания включены", `Запланировано уведомлений: ${[...meetingResults, ...taskResults].filter(item => item.notificationId).length}. Новые встречи и задачи также будут получать напоминания.`);
           } catch (error) {
             Alert.alert("Не удалось включить", "Проверь разрешения уведомлений в настройках Android и попробуй снова.");
           }
