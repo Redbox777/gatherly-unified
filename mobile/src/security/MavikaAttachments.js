@@ -129,7 +129,8 @@ export async function restoreAttachmentPayload(data) {
   const createdUris = [];
   try {
     for (const key of ["meetings", "notes", "tasks"]) {
-      result[key] = await Promise.all((data[key] || []).map(async item => {
+      result[key] = [];
+      for (const item of data[key] || []) {
         const attachments = [];
         for (const attachment of item.attachments || []) {
           if (typeof attachment.backupBase64 === "string") {
@@ -144,8 +145,8 @@ export async function restoreAttachmentPayload(data) {
             attachments.push(attachment);
           }
         }
-        return { ...item, attachments };
-      }));
+        result[key].push({ ...item, attachments });
+      }
     }
     return result;
   } catch (error) {
