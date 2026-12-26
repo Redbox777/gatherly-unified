@@ -489,6 +489,25 @@ export default function App() {
     try { await openEncryptedAttachment(attachment); }
     catch (error) { Alert.alert("Не удалось открыть вложение", error.message || "Файл недоступен или повреждён."); }
   };
+  const unlinkAllRelations = (type, id) => {
+    const key = collectionKey(type);
+    setData(current => {
+      const item = current[key].find(entry => entry.id === id);
+      if (!item || !Array.isArray(item.relatedIds) || !item.relatedIds.length) return current;
+      const linked = new Set(item.relatedIds);
+      const next = { ...current };
+      for (const collection of ["meetings","notes","tasks"]) {
+        next[collection] = current[collection].map(entry => {
+          if (entry.id === id || !linked.has(entry.id)) return entry;
+          return { ...entry, relatedIds: (entry.relatedIds || []).filter(linkedId => linkedId !== id) };
+        });
+      }
+      next[key] = next[key].map(entry => entry.id === id ? { ...entry, relatedIds: [] } : entry);
+      next.history = [{ id: "history-" + Date.now(), action: "Связи удалены", type, title: item.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0,100);
+      return next;
+    });
+  };
+
   const archiveItem = async (type, id) => {
     const key = collectionKey(type);
     const item = data[key].find(entry => entry.id === id);
@@ -830,7 +849,7 @@ export default function App() {
             {(note.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
             {(note.attachments || []).length ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Вложений: {note.attachments.length}</Text> : null}
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
-            {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
+            {related.length ? <><Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text><Pressable onPress={() => unlinkAllRelations("note",note.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable></> : null}
             <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
             <View style={styles.inlineActions}>
               <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
@@ -868,7 +887,7 @@ export default function App() {
               {task.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{task.category}</Text> : null}
               {(task.attachments || []).length ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Вложений: {task.attachments.length}</Text> : null}
               <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
-              {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
+              {related.length ? <><Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text><Pressable onPress={() => unlinkAllRelations("task",task.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable></> : null}
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><Text style={[styles.textLink,{color:theme.primary}]}>⌑</Text></Pressable>
