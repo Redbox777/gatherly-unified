@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
+import { decryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
 import { requestLocalNotificationPermission, scheduleRecordReminder } from "./src/services/MavikaNotifications";
@@ -16,19 +16,18 @@ import {
   ScrollView,
   Share,
   StatusBar,
-  StyleSheet,
   Text,
   TextInput,
   View,
   useWindowDimensions
 } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
-
-const STORAGE_KEY = "@mavika/local-space/encrypted/v1";
-const LEGACY_STORAGE_KEY = "@mavika/local-space/v2";
-const OLDER_STORAGE_KEY = "@mavika/local-space/v1";
+import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton } from "./src/components/MavikaUI";
+import { styles } from "./src/theme/MavikaStyles";
+import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/storage/MavikaLocalRepository";
+import { migrateSnapshot } from "./src/domain/MavikaMigrations";
+import { createMavikaId } from "./src/domain/MavikaIds";
+import { MAVIKA_TABS } from "./src/navigation/MavikaNavigation";
 
 const THEMES = {
   light: {
@@ -66,7 +65,8 @@ const THEMES = {
 };
 
 const makeInitialData = () => ({
-  version: 2,
+  version: 3,
+  spaces: { personal: { id: "space-personal-local", type: "personal", ownerId: "local-user" }, shared: [] },
   theme: "light",
   profile: { displayName: "Моё пространство", mavikaId: "DEMO-0001" },
   settings: { notifications: false },
@@ -271,51 +271,26 @@ export default function App() {
     let mounted = true;
     (async () => {
       try {
-        const [encryptedRaw, currentRaw, olderRaw] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEY),
-          AsyncStorage.getItem(LEGACY_STORAGE_KEY),
-          AsyncStorage.getItem(OLDER_STORAGE_KEY)
-        ]);
+        const loaded = await loadLocalData({ defaults: makeInitialData, normalize: normalizeData });
         if (!mounted) return;
-        const legacyRaw = currentRaw || olderRaw;
-        let parsed = null;
-        if (encryptedRaw) {
-          parsed = JSON.parse(await decryptPrivateText(encryptedRaw));
-        } else if (legacyRaw) {
-          parsed = JSON.parse(legacyRaw);
-        }
-        if (!mounted) return;
-        if (parsed && (parsed.version === 1 || parsed.version === 2)) {
-          const normalized = normalizeData(parsed, makeInitialData());
-          setData(normalized);
-          if (!encryptedRaw) {
-            const sealed = await encryptPrivateText(JSON.stringify(normalized));
-            await AsyncStorage.setItem(STORAGE_KEY, sealed);
-            if (currentRaw) await AsyncStorage.removeItem(LEGACY_STORAGE_KEY);
-            if (olderRaw) await AsyncStorage.removeItem(OLDER_STORAGE_KEY);
-          }
-        }
-        if (mounted) setStorageReady(true);
+        setData(loaded);
+        setStorageReady(true);
       } catch (error) {
         if (mounted) {
-          Alert.alert("Защита локальных данных", "Не удалось открыть зашифрованное хранилище. Данные не будут перезаписаны демонстрационными значениями. Проверь резервную копию или сообщи об ошибке.");
+          const message = error?.code === "MAVIKA_SCHEMA_NEWER"
+            ? "Эта база создана более новой версией MAVIKA. Данные сохранены без изменений. Установи совместимую версию приложения."
+            : "Не удалось безопасно открыть локальную базу. Исходные данные не будут перезаписаны демонстрационными значениями. Проверь резервную копию.";
+          Alert.alert("Защита локальных данных", message);
         }
-      } finally {
-        if (mounted) setHydrated(true);
-      }
+      } finally { if (mounted) setHydrated(true); }
     })();
     return () => { mounted = false; };
   }, []);
 
   useEffect(() => {
     if (!hydrated || !storageReady) return;
-
-    // Keep only the newest pending snapshot while a write is in progress.
-    // This prevents rapid edits (for example, typing) from building an
-    // unbounded queue of full JSON serialization and encryption operations.
-    pendingSnapshot.current = JSON.stringify({ ...data, version: 2 });
+    pendingSnapshot.current = JSON.stringify({ ...data, version: 3 });
     if (persistenceRunning.current) return;
-
     persistenceRunning.current = true;
     const persistPendingSnapshot = async () => {
       try {
@@ -323,50 +298,35 @@ export default function App() {
           const snapshot = pendingSnapshot.current;
           pendingSnapshot.current = null;
           try {
-            const encrypted = await encryptPrivateText(snapshot);
-            await AsyncStorage.setItem(STORAGE_KEY, encrypted);
+            await saveLocalData(JSON.parse(snapshot), { normalize: normalizeData, defaults: makeInitialData });
             if (pendingAttachmentCleanup.current.size) {
               const protectedUris = new Set();
-              const addSnapshotUris = snapshotText => {
-                if (!snapshotText) return;
-                try {
-                  const parsedSnapshot = JSON.parse(snapshotText);
-                  for (const collection of ["meetings","notes","tasks"]) {
-                    for (const item of parsedSnapshot[collection] || []) {
-                      for (const attachment of item.attachments || []) if (attachment.uri) protectedUris.add(attachment.uri);
-                    }
-                  }
-                } catch {}
-              };
-              addSnapshotUris(snapshot);
-              addSnapshotUris(pendingSnapshot.current);
-              for (const uri of [...pendingAttachmentCleanup.current]) {
-                if (!protectedUris.has(uri)) {
-                  deleteEncryptedAttachment({ uri });
-                  pendingAttachmentCleanup.current.delete(uri);
+              const collectUris = text => {
+                if (!text) return;
+                const parsed = JSON.parse(text);
+                for (const collection of ["meetings", "notes", "tasks"]) {
+                  for (const item of parsed[collection] || []) for (const attachment of item.attachments || []) if (attachment.uri) protectedUris.add(attachment.uri);
                 }
+              };
+              collectUris(snapshot);
+              collectUris(pendingSnapshot.current);
+              for (const uri of [...pendingAttachmentCleanup.current]) {
+                if (!protectedUris.has(uri)) { deleteEncryptedAttachment({ uri }); pendingAttachmentCleanup.current.delete(uri); }
               }
             }
-          } catch (error) {
-            // Preserve the failed snapshot unless a newer one is already waiting.
-            if (pendingSnapshot.current === null) pendingSnapshot.current = snapshot;
-            throw error;
-          }
+          } catch (error) { if (pendingSnapshot.current === null) pendingSnapshot.current = snapshot; throw error; }
         }
       } catch (error) {
         persistenceRetryCount.current += 1;
         if (persistenceRetryCount.current <= 5) {
           const delay = Math.min(30000, 1000 * (2 ** (persistenceRetryCount.current - 1)));
           setTimeout(() => setPersistenceRetry(value => value + 1), delay);
-        } else {
-          Alert.alert("Не удалось сохранить", "MAVIKA не смогла записать последние изменения после нескольких попыток. Они пока остаются в памяти приложения. Проверь свободное место и доступ к защищённому хранилищу.");
-        }
+        } else Alert.alert("Не удалось сохранить", "MAVIKA не смогла записать последние изменения в локальную базу после нескольких попыток. Проверь свободное место и доступ к хранилищу.");
       } finally {
         persistenceRunning.current = false;
         if (pendingSnapshot.current === null) persistenceRetryCount.current = 0;
       }
     };
-
     persistPendingSnapshot();
   }, [data, hydrated, storageReady, persistenceRetry]);
 
@@ -417,7 +377,7 @@ export default function App() {
         ...current,
         [sourceKey]: current[sourceKey].map(item => item.id === sourceId ? addLink(item) : item),
         [targetKey]: current[targetKey].map(item => item.id === targetId ? addReverseLink(item) : item),
-        history: [{ id: "history-" + Date.now(), action: "Связаны записи", type: sourceType, title: current[sourceKey].find(item => item.id === sourceId)?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
+        history: [{ id: createMavikaId("history"), action: "Связаны записи", type: sourceType, title: current[sourceKey].find(item => item.id === sourceId)?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
       };
     });
     setLinkPicker(null);
@@ -450,7 +410,7 @@ export default function App() {
   const recordHistory = (action, type, item) => {
     setData(current => ({
       ...current,
-      history: [{ id: "history-" + Date.now(), action, type, title: item?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
+      history: [{ id: createMavikaId("history"), action, type, title: item?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
     }));
   };
 
@@ -493,7 +453,7 @@ export default function App() {
         });
       }
       next[key] = next[key].map(entry => entry.id === id ? { ...entry, relatedIds: [] } : entry);
-      next.history = [{ id: "history-" + Date.now(), action: "Связи удалены", type, title: item.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0,100);
+      next.history = [{ id: createMavikaId("history"), action: "Связи удалены", type, title: item.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0,100);
       return next;
     });
   };
@@ -516,7 +476,7 @@ export default function App() {
         catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
       }
       setData(current => {
-        const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+        const history = [{ id: createMavikaId("history"), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
         return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived, notificationIds } : entry), history };
       });
     } finally {
@@ -539,7 +499,7 @@ export default function App() {
       Alert.alert("Проверь срок", "Укажи существующую дату в формате ГГГГ-ММ-ДД.");
       return;
     }
-    const id = editingItemId || formType + "-" + Date.now();
+    const id = editingItemId || createMavikaId(formType);
     const previousAttachments = editingItemId ? (data[collectionKey(formType)].find(entry => entry.id === editingItemId)?.attachments || []) : [];
     if (formType === "meeting") {
       let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: Number(formPeople), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
@@ -583,7 +543,7 @@ export default function App() {
         catch { Alert.alert("Напоминание не создано", "Задача сохранена, но уведомление не удалось запланировать."); }
       }
       setData(current => {
-        const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+        const history = [{ id: createMavikaId("history"), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
         return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationIds } : item), history };
       });
     } finally {
@@ -602,7 +562,7 @@ export default function App() {
         queueAttachmentCleanup(removedItem?.attachments || []);
         setData(current => {
           const next = removeRecordAndRelations(current, type, id);
-          next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removedItem?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+          next.history = [{ id: createMavikaId("history"), action: "Удалено", type, title: removedItem?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
           return next;
         });
         if (type === "meeting") setSelectedMeeting(null);
@@ -627,7 +587,7 @@ export default function App() {
     }
     try {
       const backupData = await addAttachmentPayloadForBackup(data);
-      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
+      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 3, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
       const portableBackup = await encryptPortableBackup(payload, backupPassword);
       const backupFile = new File(Paths.cache, `MAVIKA-backup-${Date.now()}.mavika`);
       backupFile.create({ overwrite: true });
@@ -660,15 +620,14 @@ export default function App() {
       const parsedInput = JSON.parse(restoreText);
       const parsed = isPortableBackup(parsedInput) ? JSON.parse(await decryptPortableBackup(parsedInput, restorePassword)) : isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
-      const safeRestored = normalizeData(restored, makeInitialData(), { forRestore: true });
+      const safeRestored = normalizeData(migrateSnapshot(restored), makeInitialData(), { forRestore: true });
       Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
         { text: "Восстановить", onPress: async () => {
           try {
             const restoredWithFiles = await restoreAttachmentPayload(safeRestored);
             await Notifications.cancelAllScheduledNotificationsAsync();
-            const sealed = await encryptPrivateText(JSON.stringify(restoredWithFiles));
-            await AsyncStorage.setItem(STORAGE_KEY, sealed);
+            await saveLocalData(restoredWithFiles, { normalize: normalizeData, defaults: makeInitialData });
             queueAttachmentCleanup(["meetings","notes","tasks"].flatMap(key => data[key].flatMap(item => item.attachments || [])));
             setData(restoredWithFiles);
             setShowRestore(false);
@@ -687,21 +646,12 @@ export default function App() {
 
   const runDiagnostics = async () => {
     const checks = [];
-    let raw = null;
     try {
-      raw = await AsyncStorage.getItem(STORAGE_KEY);
-      const decrypted = raw ? JSON.parse(await decryptPrivateText(raw)) : data;
-      checks.push({ name: "Зашифрованное локальное хранилище", ok: !raw || isEncryptedPrivateText(raw), detail: raw ? "AES-256-GCM: чтение и проверка целостности успешны" : "Хранилище ещё не создано" });
-      const probeKey = STORAGE_KEY + "/diagnostic-probe";
-      await AsyncStorage.setItem(probeKey, "ok");
-      const probe = await AsyncStorage.getItem(probeKey);
-      await AsyncStorage.removeItem(probeKey);
-      checks.push({ name: "Запись и удаление", ok: probe === "ok", detail: probe === "ok" ? "Тестовая запись успешно прочитана и удалена" : "Не удалось подтвердить полный цикл записи" });
-      const parsed = decrypted;
-      checks.push({ name: "Структура данных", ok: Boolean(parsed && Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: "Проверены основные коллекции после расшифровки" });
-    } catch (error) {
-      checks.push({ name: "Доступ к хранилищу", ok: false, detail: String(error.message || error) });
-    }
+      const storage = await diagnoseLocalRepository();
+      checks.push({ name: "Локальная база SQLite", ok: storage.ok, detail: storage.detail });
+      checks.push({ name: "Шифрование записей", ok: storage.encrypted, detail: storage.encrypted ? "Проверенные записи и метаданные хранятся в AES-256-GCM envelope." : "Обнаружена запись без ожидаемого шифрования." });
+      checks.push({ name: "Версия схемы", ok: storage.schemaVersion === 3, detail: "SQLite schema " + storage.schemaVersion + " / supported 3" });
+    } catch (error) { checks.push({ name: "Локальная база", ok: false, detail: String(error.message || error) }); }
 
     const collections = [
       ...(data.meetings || []).map(item => ({ ...item, entityType: "встреча" })),
@@ -724,7 +674,7 @@ export default function App() {
     checks.push({ name: "Профиль и настройки", ok: profileOk && ["light", "emerald"].includes(data.theme), detail: profileOk ? "Локальный профиль и тема заданы" : "Проверь имя профиля или тему" });
 
     try {
-      const backupText = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, data });
+      const backupText = JSON.stringify({ app: "MAVIKA", schemaVersion: 3, data });
       const backupParsed = JSON.parse(backupText);
       checks.push({ name: "Формирование резервной копии", ok: Boolean(backupParsed.data && backupParsed.data.meetings), detail: `JSON сформирован; размер около ${Math.round(backupText.length / 1024)} КБ` });
     } catch (error) {
@@ -736,7 +686,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.3.0-build-12",
+      appVersion: "0.4.0-build-13",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
@@ -1115,14 +1065,7 @@ export default function App() {
         {isTablet ? (
           <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
             <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
-            {[
-              ["home", "⌂", "Главная"],
-              ["meetings", "◷", "Встречи"],
-              ["calendar", "▦", "Календарь"],
-              ["notes", "▤", "Заметки"],
-              ["tasks", "✓", "Задачи"],
-              ["profile", "◉", "Профиль"]
-            ].map(([key, symbol, label]) => (
+            {MAVIKA_TABS.map(({ key, symbol, label }) => (
               <Pressable key={key} onPress={() => setActiveTab(key)} style={[styles.sideNavItem, activeTab === key && { backgroundColor: theme.primarySoft }]}>
                 <Text style={[styles.sideNavSymbol, { color: activeTab === key ? theme.primary : theme.muted }]}>{symbol}</Text>
                 <Text style={[styles.sideNavLabel, { color: activeTab === key ? theme.primary : theme.ink }]}>{label}</Text>
@@ -1150,12 +1093,7 @@ export default function App() {
       {!isTablet ? (
         <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
           <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
-            <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
-            <TabButton label="Встречи" symbol="◷" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
-            <TabButton label="Календарь" symbol="▦" active={activeTab === "calendar"} onPress={() => setActiveTab("calendar")} theme={theme} />
-            <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
-            <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
-            <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
+            {MAVIKA_TABS.map(({ key, symbol, label }) => <TabButton key={key} label={label} symbol={symbol} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
           </View>
         </View>
       ) : null}
