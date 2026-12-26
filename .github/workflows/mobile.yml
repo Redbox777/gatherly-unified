@@ -73,6 +73,9 @@ jobs:
       - name: Verify encrypted attachment lifecycle
         run: npm run attachments:smoke
 
+      - name: Verify widget snapshot contract
+        run: npm run widget:smoke
+
       - name: Audit production dependencies
         run: npm audit --audit-level=low
 
