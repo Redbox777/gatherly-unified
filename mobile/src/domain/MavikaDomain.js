@@ -75,9 +75,29 @@ export function searchRecords(data, query, collection) {
     .map(item => ({ ...item, collection: key })));
 }
 
-export function upcomingMeetings(meetings, today = localDateKey()) {
-  return meetings.filter(item => !item.archived && isValidDateKey(item.date) && item.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || "")));
+export function meetingOccursOnDate(meeting, dateKey) {
+  if (!meeting || meeting.archived || !isValidDateKey(meeting.date) || !isValidDateKey(dateKey) || dateKey < meeting.date) return false;
+  const rule = meeting.repeatRule || "none";
+  if (rule === "daily") return true;
+  const base = new Date(Number(meeting.date.slice(0,4)), Number(meeting.date.slice(5,7)) - 1, Number(meeting.date.slice(8,10)));
+  const target = new Date(Number(dateKey.slice(0,4)), Number(dateKey.slice(5,7)) - 1, Number(dateKey.slice(8,10)));
+  if (rule === "weekly") return base.getDay() === target.getDay();
+  if (rule === "monthly") return base.getDate() === target.getDate();
+  return dateKey === meeting.date;
+}
+
+export function upcomingMeetings(meetings, today = localDateKey(), horizonDays = 90) {
+  const [year, month, day] = today.split("-").map(Number);
+  const occurrences = [];
+  for (let offset = 0; offset <= horizonDays; offset += 1) {
+    const dateKey = localDateKey(new Date(year, month - 1, day + offset));
+    for (const meeting of meetings) {
+      if (meetingOccursOnDate(meeting, dateKey)) {
+        occurrences.push({ ...meeting, date: dateKey, seriesId: meeting.id, occurrenceKey: meeting.id + "@" + dateKey });
+      }
+    }
+  }
+  return occurrences.sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || "")));
 }
 
 export function validateDataIntegrity(data) {
