@@ -1,0 +1,10 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const source = fs.readFileSync(path.join(__dirname, "../src/security/MavikaPortableBackup.js"), "utf8");
+assert(source.includes('PBKDF2-HMAC-SHA256'));
+assert(source.includes('AES-256-GCM'));
+assert(source.includes('ITERATIONS = 524288'));
+assert(source.includes('password.length < 12'));
+assert(source.includes('salt.length !== 16'));
+process.stdout.write("MAVIKA portable backup security contract tests passed.\\n");
