@@ -55,12 +55,12 @@ export function normalizeData(input, defaults, options = {}) {
       if (item[field] !== undefined && (typeof item[field] !== "string" || item[field].length > 50000)) throw new Error(`Некорректное поле: ${field}.`);
     }
     if (key === "meetings") {
-      if (item.date && item.date !== "Без даты" && !isValidDateKey(item.date)) throw new Error("В резервной копии найдена некорректная дата встречи.");
-      if (item.time && item.time !== "Без времени" && !isValidTime(item.time)) throw new Error("В резервной копии найдено некорректное время встречи.");
-      if (item.repeatRule && !["none","daily","weekly","monthly"].includes(item.repeatRule)) throw new Error("Неизвестное правило повторения встречи.");
-      if (item.people !== undefined && (!Number.isInteger(Number(item.people)) || Number(item.people) < 1 || Number(item.people) > 50)) throw new Error("Некорректное количество участников.");
+      if (options.forRestore && item.date && item.date !== "Без даты" && !isValidDateKey(item.date)) throw new Error("В резервной копии найдена некорректная дата встречи.");
+      if (options.forRestore && item.time && item.time !== "Без времени" && !isValidTime(item.time)) throw new Error("В резервной копии найдено некорректное время встречи.");
+      if (options.forRestore && item.repeatRule && !["none","daily","weekly","monthly"].includes(item.repeatRule)) throw new Error("Неизвестное правило повторения встречи.");
+      if (options.forRestore && item.people !== undefined && (!Number.isInteger(Number(item.people)) || Number(item.people) < 1 || Number(item.people) > 50)) throw new Error("Некорректное количество участников.");
     }
-    if (key === "tasks" && item.due && item.due !== "Без срока" && !isValidDateKey(item.due)) throw new Error("В резервной копии найден некорректный срок задачи.");
+    if (options.forRestore && key === "tasks" && item.due && item.due !== "Без срока" && !isValidDateKey(item.due)) throw new Error("В резервной копии найден некорректный срок задачи.");
     const relatedIds = Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => typeof id === "string" && known.has(id) && id !== item.id) : [];
     const attachments = Array.isArray(item.attachments) ? item.attachments : [];
     if (attachments.length > 10) throw new Error("Слишком много вложений в одной записи.");
@@ -85,7 +85,7 @@ export function normalizeData(input, defaults, options = {}) {
       relatedIds: [...new Set(relatedIds)],
       attachments: safeAttachments,
       archived: item.archived === true,
-      ...(key === "meetings" ? { people: Number.isInteger(Number(item.people)) && Number(item.people) >= 1 && Number(item.people) <= 50 ? Number(item.people) : 1, repeatRule: item.repeatRule || "none" } : {}),
+      ...(key === "meetings" ? { people: Number.isInteger(Number(item.people)) && Number(item.people) >= 1 && Number(item.people) <= 50 ? Number(item.people) : 1, repeatRule: ["none","daily","weekly","monthly"].includes(item.repeatRule) ? item.repeatRule : "none" } : {}),
       ...(key === "tasks" ? { done: item.done === true, priority: ["Низкий","Обычный","Высокий"].includes(item.priority) ? item.priority : "Обычный" } : {}),
       ...(["meetings","tasks"].includes(key) ? { notificationIds: options.forRestore ? [] : (Array.isArray(item.notificationIds) ? item.notificationIds.filter(id => typeof id === "string").slice(0,12) : []) } : {})
     };
