@@ -1167,8 +1167,8 @@ export default function App() {
           <View style={[styles.modalCard,{backgroundColor:theme.background}]}>
             <Text style={[styles.modalTitle,{color:theme.ink}]}>Защищённая резервная копия</Text>
             <Text style={[styles.bodyCopy,{color:theme.muted}]}>Придумай пароль длиной от 12 символов. Используется PBKDF2-SHA256 и AES-256-GCM. Пароль потребуется при восстановлении на любом устройстве.</Text>
-            <TextInput value={backupPassword} onChangeText={setBackupPassword} secureTextEntry placeholder="Пароль копии" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
-            <TextInput value={backupPasswordConfirm} onChangeText={setBackupPasswordConfirm} secureTextEntry placeholder="Повтори пароль" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+            <TextInput value={backupPassword} onChangeText={setBackupPassword} secureTextEntry maxLength={256} placeholder="Пароль копии" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+            <TextInput value={backupPasswordConfirm} onChangeText={setBackupPasswordConfirm} secureTextEntry maxLength={256} placeholder="Повтори пароль" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
             <ActionButton label="Создать и поделиться" onPress={performBackupExport} theme={theme} />
             <ActionButton label="Отмена" onPress={() => setShowBackupExport(false)} theme={theme} secondary />
           </View>
@@ -1181,7 +1181,7 @@ export default function App() {
             <Text style={[styles.modalTitle, { color: theme.ink }]}>Восстановление данных</Text>
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>Выбери файл или вставь содержимое резервной копии. Для переносимой копии введи пароль, заданный при экспорте.</Text>
             <ActionButton label="Выбрать файл резервной копии" onPress={chooseBackupFile} theme={theme} secondary />
-            <TextInput value={restorePassword} onChangeText={setRestorePassword} secureTextEntry placeholder="Пароль копии (если требуется)" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+            <TextInput value={restorePassword} onChangeText={setRestorePassword} secureTextEntry maxLength={256} placeholder="Пароль копии (если требуется)" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
             <TextInput value={restoreText} onChangeText={setRestoreText} multiline textAlignVertical="top" style={[styles.input, styles.restoreInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} placeholder="Вставь JSON сюда" placeholderTextColor={theme.muted} />
             <ActionButton label="Проверить и восстановить" onPress={restoreBackup} theme={theme} />
             <ActionButton label="Отмена" onPress={() => setShowRestore(false)} theme={theme} secondary />
