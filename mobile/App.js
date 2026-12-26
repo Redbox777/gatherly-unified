@@ -655,6 +655,7 @@ export default function App() {
             const restoredWithFiles = await restoreAttachmentPayload(safeRestored);
             const sealed = await encryptPrivateText(JSON.stringify(restoredWithFiles));
             await AsyncStorage.setItem(STORAGE_KEY, sealed);
+            queueAttachmentCleanup(["meetings","notes","tasks"].flatMap(key => data[key].flatMap(item => item.attachments || [])));
             setData(restoredWithFiles);
             setShowRestore(false);
             setRestoreText("");
