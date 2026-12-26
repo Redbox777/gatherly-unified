@@ -15,6 +15,9 @@ function getAttachmentDirectory() {
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   return directory;
 }
+function isManagedAttachmentUri(uri) {
+  return typeof uri === "string" && uri.startsWith(getAttachmentDirectory().uri);
+}
 
 export async function pickBackupFile() {
   const result = await DocumentPicker.getDocumentAsync({ type: ["application/json", "text/plain", "application/octet-stream"], copyToCacheDirectory: true });
@@ -52,7 +55,7 @@ export async function pickEncryptedAttachments(existing = []) {
 }
 
 export async function openEncryptedAttachment(attachment) {
-  if (!attachment || typeof attachment.uri !== "string") throw new Error("Файл вложения не найден.");
+  if (!attachment || !isManagedAttachmentUri(attachment.uri)) throw new Error("Файл вложения не найден или путь недопустим.");
   const encryptedFile = new File(attachment.uri);
   if (!encryptedFile.exists) throw new Error("Файл вложения отсутствует на устройстве.");
   const base64 = await decryptPrivateText(await encryptedFile.text());
@@ -63,7 +66,7 @@ export async function openEncryptedAttachment(attachment) {
 
 export function deleteEncryptedAttachment(attachment) {
   try {
-    if (attachment?.uri) {
+    if (isManagedAttachmentUri(attachment?.uri)) {
       const file = new File(attachment.uri);
       if (file.exists) file.delete();
     }
@@ -77,6 +80,7 @@ export async function addAttachmentPayloadForBackup(data) {
     result[key] = await Promise.all((data[key] || []).map(async item => {
       const attachments = [];
       for (const attachment of item.attachments || []) {
+        if (!isManagedAttachmentUri(attachment.uri)) throw new Error("Вложение ссылается на недопустимый путь.");
         const file = new File(attachment.uri);
         if (!file.exists) throw new Error(`Вложение «${attachment.name}» не найдено. Резервная копия не создана.`);
         total += Number(attachment.size) || file.size || 0;
@@ -103,7 +107,7 @@ export async function restoreAttachmentPayload(data) {
           await destination.write(encrypted);
           const { backupBase64, ...metadata } = attachment;
           attachments.push({ ...metadata, uri: destination.uri, encrypted: true });
-        } else if (attachment.encrypted && typeof attachment.uri === "string" && new File(attachment.uri).exists) {
+        } else if (attachment.encrypted && isManagedAttachmentUri(attachment.uri) && new File(attachment.uri).exists) {
           attachments.push(attachment);
         }
       }
