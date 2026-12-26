@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
-import { addAttachmentPayloadForBackup, deleteEncryptedAttachment, openEncryptedAttachment, pickEncryptedAttachments, restoreAttachmentPayload } from "./src/security/MavikaAttachments";
+import { addAttachmentPayloadForBackup, deleteEncryptedAttachment, openEncryptedAttachment, pickBackupFile, pickEncryptedAttachments, restoreAttachmentPayload } from "./src/security/MavikaAttachments";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import {
   Alert,
   AppState,
@@ -12,7 +14,6 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -591,12 +592,27 @@ export default function App() {
       const backupData = await addAttachmentPayloadForBackup(data);
       const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
       const portableBackup = await encryptPortableBackup(payload, backupPassword);
-      await Share.share({ title: "Переносимая резервная копия MAVIKA", message: portableBackup });
+      const backupFile = new File(Paths.cache, `MAVIKA-backup-${Date.now()}.mavika`);
+      await backupFile.write(portableBackup);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(backupFile.uri, { mimeType: "application/json", dialogTitle: "Сохранить резервную копию MAVIKA" });
+      } else {
+        Alert.alert("Файл создан", "Резервная копия создана во временном хранилище, но системное меню передачи недоступно.");
+      }
       setShowBackupExport(false);
       setBackupPassword("");
       setBackupPasswordConfirm("");
     } catch (error) {
       Alert.alert("Экспорт не выполнен", "Не удалось создать защищённую копию. Данные приложения не изменены.");
+    }
+  };
+
+  const chooseBackupFile = async () => {
+    try {
+      const uri = await pickBackupFile();
+      if (uri) setRestoreText(await new File(uri).text());
+    } catch (error) {
+      Alert.alert("Не удалось открыть файл", "Выбери корректный файл резервной копии MAVIKA.");
     }
   };
 
@@ -1109,7 +1125,8 @@ export default function App() {
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <Text style={[styles.modalTitle, { color: theme.ink }]}>Восстановление данных</Text>
-            <Text style={[styles.bodyCopy, { color: theme.muted }]}>Вставь содержимое резервной копии. Для переносимой копии введи пароль, заданный при экспорте.</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>Выбери файл или вставь содержимое резервной копии. Для переносимой копии введи пароль, заданный при экспорте.</Text>
+            <ActionButton label="Выбрать файл резервной копии" onPress={chooseBackupFile} theme={theme} secondary />
             <TextInput value={restorePassword} onChangeText={setRestorePassword} secureTextEntry placeholder="Пароль копии (если требуется)" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
             <TextInput value={restoreText} onChangeText={setRestoreText} multiline textAlignVertical="top" style={[styles.input, styles.restoreInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} placeholder="Вставь JSON сюда" placeholderTextColor={theme.muted} />
             <ActionButton label="Проверить и восстановить" onPress={restoreBackup} theme={theme} />
