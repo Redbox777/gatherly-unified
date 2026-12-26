@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
-import { addAttachmentPayloadForBackup, deleteEncryptedAttachment, openEncryptedAttachment, pickBackupFile, pickEncryptedAttachments, restoreAttachmentPayload } from "./src/security/MavikaAttachments";
+import { addAttachmentPayloadForBackup, cleanupAttachmentPreviews, deleteEncryptedAttachment, openEncryptedAttachment, pickBackupFile, pickEncryptedAttachments, restoreAttachmentPayload } from "./src/security/MavikaAttachments";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import {
@@ -431,6 +431,8 @@ export default function App() {
 
     persistPendingSnapshot();
   }, [data, hydrated, storageReady, persistenceRetry]);
+
+  useEffect(() => { cleanupAttachmentPreviews(); }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => {
