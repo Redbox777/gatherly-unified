@@ -572,7 +572,19 @@ export default function App() {
       const safeRestored = normalizeData(restored, makeInitialData());
       Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
-        { text: "Восстановить", onPress: () => { setData(safeRestored); setShowRestore(false); setRestoreText(""); setRestorePassword(""); Alert.alert("Готово", "Данные восстановлены. Проверь связанные записи."); } }
+        { text: "Восстановить", onPress: async () => {
+          try {
+            const sealed = await encryptPrivateText(JSON.stringify(safeRestored));
+            await AsyncStorage.setItem(STORAGE_KEY, sealed);
+            setData(safeRestored);
+            setShowRestore(false);
+            setRestoreText("");
+            setRestorePassword("");
+            Alert.alert("Готово", "Данные записаны в защищённое хранилище и восстановлены.");
+          } catch (error) {
+            Alert.alert("Восстановление не выполнено", "Не удалось безопасно записать резервную копию. Текущие данные не заменены.");
+          }
+        } }
       ]);
     } catch (error) {
       Alert.alert("Резервная копия не распознана", "Проверь структуру, обязательные поля, идентификаторы и размер копии. Текущие данные не были заменены.");
