@@ -29,7 +29,7 @@ function bytesToUtf8(bytes) {
 }
 
 export async function encryptPortableBackup(plaintext, password) {
-  if (typeof password !== "string" || password.length < 12) {
+  if (typeof password !== "string" || password.length < 12 || password.length > 256) {
     throw new Error("Пароль резервной копии должен содержать не менее 12 символов.");
   }
   const salt = await getRandomBytesAsync(16);
@@ -51,6 +51,7 @@ export async function decryptPortableBackup(envelopeText, password) {
   if (typeof password !== "string" || password.length < 12) {
     throw new Error("Укажи пароль резервной копии (не менее 12 символов).");
   }
+  if (typeof envelopeText === "string" && envelopeText.length > 30 * 1024 * 1024) throw new Error("Файл резервной копии слишком большой.");
   const envelope = typeof envelopeText === "string" ? JSON.parse(envelopeText) : envelopeText;
   if (!isPortableBackup(envelope) || envelope.kdf !== "PBKDF2-HMAC-SHA256" ||
       envelope.cipher !== "AES-256-GCM" || typeof envelope.salt !== "string" ||
