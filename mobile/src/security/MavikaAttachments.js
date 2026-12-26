@@ -6,6 +6,14 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_BACKUP_BYTES = 15 * 1024 * 1024;
 const ATTACHMENT_DIRECTORY = "mavika-attachments";
 
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  return btoa(binary);
+}
+
 function safeFileName(name) {
   return String(name || "attachment").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90) || "attachment";
 }
@@ -37,10 +45,11 @@ export async function pickEncryptedAttachments(existing = []) {
     throw new Error("Файл слишком большой. Ограничение — 5 МБ на файл и 15 МБ на одну запись.");
   }
   for (const { asset, source, size } of prepared) {
-    const base64 = await source.base64();
+    const base64 = bytesToBase64(await source.bytes());
     const encrypted = await encryptPrivateText(base64);
     const name = safeFileName(asset.name || source.name);
     const destination = new File(directory, `${Date.now()}-${next.length}-${name}.mavika`);
+    destination.create({ overwrite: true });
     await destination.write(encrypted);
     next.push({
       id: `attachment-${Date.now()}-${next.length}`,
@@ -61,6 +70,7 @@ export async function openEncryptedAttachment(attachment) {
   if (!encryptedFile.exists) throw new Error("Файл вложения отсутствует на устройстве.");
   const base64 = await decryptPrivateText(await encryptedFile.text());
   const previewFile = new File(Paths.cache, `mavika-preview-${Date.now()}-${safeFileName(attachment.name)}`);
+  previewFile.create({ overwrite: true });
   await previewFile.write(base64, { encoding: "base64" });
   await previewFile.preview({ title: attachment.name, mimeType: attachment.mimeType || previewFile.type });
 }
@@ -105,6 +115,7 @@ export async function restoreAttachmentPayload(data) {
         if (typeof attachment.backupBase64 === "string") {
           const encrypted = await encryptPrivateText(attachment.backupBase64);
           const destination = new File(directory, `restored-${Date.now()}-${safeFileName(attachment.id || "item")}-${safeFileName(attachment.name)}.mavika`);
+          destination.create({ overwrite: true });
           await destination.write(encrypted);
           const { backupBase64, ...metadata } = attachment;
           attachments.push({ ...metadata, uri: destination.uri, encrypted: true });
