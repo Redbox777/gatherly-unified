@@ -118,7 +118,7 @@ export function meetingOccursOnDate(meeting, dateKey) {
   const base = new Date(Number(meeting.date.slice(0,4)), Number(meeting.date.slice(5,7)) - 1, Number(meeting.date.slice(8,10)));
   const target = new Date(Number(dateKey.slice(0,4)), Number(dateKey.slice(5,7)) - 1, Number(dateKey.slice(8,10)));
   if (rule === "weekly") return base.getDay() === target.getDay();
-  if (rule === "monthly") return base.getDate() === target.getDate();
+  if (rule === "monthly") { const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate(); return Math.min(base.getDate(), lastDay) === target.getDate(); }
   return dateKey === meeting.date;
 }
 
