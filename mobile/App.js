@@ -769,7 +769,7 @@ export default function App() {
     checks.push({ name: "Связи между записями", ok: brokenLinks === 0, detail: brokenLinks === 0 ? "Ссылки существуют и взаимны" : `Проблемных связей: ${brokenLinks} (битых: ${integrity.dangling}, невзаимных: ${integrity.asymmetric})` });
 
     const datedItems = [...data.meetings.map(item => item.date), ...data.tasks.map(item => item.due)].filter(value => value && value !== "Без даты" && value !== "Без срока");
-    const invalidDates = datedItems.filter(value => !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)));
+    const invalidDates = datedItems.filter(value => !isValidDateKey(value));
     checks.push({ name: "Формат дат", ok: invalidDates.length === 0, detail: invalidDates.length ? `Некорректных дат: ${invalidDates.length}` : `Проверено дат: ${datedItems.length}` });
 
     const profileOk = Boolean(data.profile && typeof data.profile.displayName === "string" && data.profile.displayName.trim());
@@ -804,7 +804,16 @@ export default function App() {
   const resetDemo = () => {
     Alert.alert("Сбросить демо-данные?", "Локальные изменения будут заменены исходным демонстрационным пространством.", [
       { text: "Отмена", style: "cancel" },
-      { text: "Сбросить", style: "destructive", onPress: () => setData(makeInitialData()) }
+      { text: "Сбросить", style: "destructive", onPress: async () => {
+        try {
+          await Notifications.cancelAllScheduledNotificationsAsync();
+          queueAttachmentCleanup(["meetings","notes","tasks"].flatMap(key => data[key].flatMap(item => item.attachments || [])));
+          setSelectedMeeting(null);
+          setData(makeInitialData());
+        } catch {
+          Alert.alert("Сброс не выполнен", "Не удалось отменить локальные уведомления. Данные не были сброшены.");
+        }
+      } }
     ]);
   };
 
