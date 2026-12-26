@@ -19,7 +19,7 @@ assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must
 assert(source.includes("taskCheckTouch: { width: 44, height: 44"), "Task checkboxes must have an accessible touch target.");
 assert(source.includes("pendingSnapshot = useRef(null)"), "Persistence must retain a pending latest snapshot.");
 assert(source.includes("persistenceRunning = useRef(false)"), "Persistence must allow only one active encrypted writer.");
-assert(source.includes("Keep only the newest pending snapshot"), "Rapid edits must coalesce instead of building an unbounded write queue.");
+assert(source.includes("pendingSnapshot.current = JSON.stringify") && source.includes("await saveLocalData("), "Rapid edits must coalesce before transactional SQLite persistence.");
 assert(!source.includes("AsyncStorage.removeItem(LEGACY_STORAGE_KEY),\n          AsyncStorage.removeItem(OLDER_STORAGE_KEY)"), "Legacy keys must not be removed on every normal save.");
 
 const start = source.indexOf('<Modal visible={Boolean(selectedMeeting)}');
