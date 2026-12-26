@@ -9,6 +9,7 @@ on:
     branches:
       - feature/mavika-mobile-first-app
       - feature/mavika-build-11
+      - feature/mavika-build-12
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
@@ -41,15 +42,15 @@ jobs:
       - name: Resolve lockfile for pinned Expo SDK dependencies
         run: npm install --package-lock-only --ignore-scripts
 
-      - name: Commit generated lockfile on Build 11 branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/mavika-build-11'
+      - name: Commit generated lockfile on Build 12 branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/mavika-build-12'
         run: |
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
-            git commit -m "chore(mavika): lock Build 11 dependencies [skip ci]"
-            git push origin HEAD:feature/mavika-build-11
+            git commit -m "chore(mavika): lock Build 12 dependencies [skip ci]"
+            git push origin HEAD:feature/mavika-build-12
           fi
 
       - name: Install dependencies from regenerated lockfile
@@ -111,7 +112,7 @@ jobs:
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAVIKA-0.3.0-build-11-android
+          name: MAVIKA-0.3.0-build-12-android
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
