@@ -6,6 +6,18 @@ MAVIKA is a mobile-first, offline-first personal space. The app opens directly i
 
 ### Included in this build
 
+### Build 11 — stability and offline workflow upgrade
+
+- Strict local date/time validation, local-time defaults, linked-record cleanup and integrity repair during backup restore.
+- Bounded retry for encrypted local persistence and Android modal transition adjustment.
+- On-device reminders for meetings and task due dates; recurring meeting occurrences are expanded in the calendar and next 12 reminders are scheduled.
+- Search, category filters, deterministic sorting, archive views and local change history.
+- Encrypted local attachments (5 MB per file) with protected portable-backup inclusion (15 MB total).
+- Password-protected portable backups using PBKDF2-HMAC-SHA256 (524,288 iterations) and AES-256-GCM; restore by file selection.
+- Expanded domain, attachment and backup regression smoke tests.
+
+Native Android home-screen widgets are not yet shipped; Build 11 prepares a stable summary contract for the later widget provider.
+
 - Light and Emerald themes; responsive phone and tablet navigation.
 - Home dashboard and local Pika-Pika guidance.
 - Meetings: create, view, edit and delete; date, time, place and description.
