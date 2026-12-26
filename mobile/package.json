@@ -14,7 +14,8 @@
     "security:smoke": "node scripts/security-smoke.js",
     "ui:smoke": "node scripts/ui-layout-smoke.js",
     "domain:smoke": "node scripts/domain-smoke.js",
-    "portable:smoke": "node scripts/portable-backup-smoke.js"
+    "portable:smoke": "node scripts/portable-backup-smoke.js",
+    "attachments:smoke": "node scripts/portable-backup-smoke.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -25,7 +26,9 @@
     "expo-crypto": "~58.0.9",
     "expo-secure-store": "~58.0.4",
     "expo-notifications": "~58.1.12",
-    "@noble/hashes": "2.0.1"
+    "@noble/hashes": "2.0.1",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18"
   },
   "overrides": {
     "css-select": "^7.0.0",
