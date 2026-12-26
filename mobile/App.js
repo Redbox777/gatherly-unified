@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
+import { addAttachmentPayloadForBackup, deleteEncryptedAttachment, openEncryptedAttachment, pickEncryptedAttachments, restoreAttachmentPayload } from "./src/security/MavikaAttachments";
 import {
   Alert,
   AppState,
@@ -286,6 +287,7 @@ export default function App() {
   const [formPlace, setFormPlace] = useState("");
   const [formCategory, setFormCategory] = useState("");
   const [formRepeat, setFormRepeat] = useState("none");
+  const [formAttachments, setFormAttachments] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
@@ -457,6 +459,7 @@ export default function App() {
     setFormPlace(item?.place || "");
     setFormCategory(item?.category || "");
     setFormRepeat(item?.repeatRule || "none");
+    setFormAttachments(Array.isArray(item?.attachments) ? item.attachments : []);
   };
 
   const recordHistory = (action, type, item) => {
@@ -467,6 +470,15 @@ export default function App() {
   };
 
   const closeForm = () => { setFormType(null); setEditingItemId(null); };
+  const pickAttachments = async () => {
+    try { setFormAttachments(await pickEncryptedAttachments(formAttachments)); }
+    catch (error) { Alert.alert("Не удалось добавить файл", error.message || "Проверь размер файла и свободное место."); }
+  };
+  const removeFormAttachment = id => setFormAttachments(current => current.filter(item => item.id !== id));
+  const previewAttachment = async attachment => {
+    try { await openEncryptedAttachment(attachment); }
+    catch (error) { Alert.alert("Не удалось открыть вложение", error.message || "Файл недоступен или повреждён."); }
+  };
   const archiveItem = async (type, id) => {
     const key = collectionKey(type);
     const item = data[key].find(entry => entry.id === id);
@@ -497,23 +509,26 @@ export default function App() {
       return;
     }
     const id = editingItemId || formType + "-" + Date.now();
+    const previousAttachments = editingItemId ? (data[collectionKey(formType)].find(entry => entry.id === editingItemId)?.attachments || []) : [];
     if (formType === "meeting") {
-      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications) item = { ...item, notificationIds: await scheduleRecordReminder(item, "meeting") };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
     } else if (formType === "note") {
-      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(), updatedAt: new Date().toLocaleString("ru-RU"), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(), attachments: formAttachments, updatedAt: new Date().toLocaleString("ru-RU"), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", category: formCategory.trim(), relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", category: formCategory.trim(), attachments: formAttachments, relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications && !item.done) item = { ...item, notificationIds: await scheduleRecordReminder(item, "task") };
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
     recordHistory(editingItemId ? "Изменено" : "Создано", formType, { id, title: cleanTitle });
+    const retainedAttachmentIds = new Set(formAttachments.map(item => item.id));
+    previousAttachments.filter(item => !retainedAttachmentIds.has(item.id)).forEach(deleteEncryptedAttachment);
     closeForm();
   };
 
@@ -538,6 +553,7 @@ export default function App() {
         setData(current => {
           const removed = current[collectionKey(type)].find(item => item.id === id);
           if (Array.isArray(removed?.notificationIds)) removed.notificationIds.forEach(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}));
+          (removed?.attachments || []).forEach(deleteEncryptedAttachment);
           const next = removeRecordAndRelations(current, type, id);
           next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removed?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
           return next;
@@ -563,7 +579,8 @@ export default function App() {
       return;
     }
     try {
-      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
+      const backupData = await addAttachmentPayloadForBackup(data);
+      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
       const portableBackup = await encryptPortableBackup(payload, backupPassword);
       await Share.share({ title: "Переносимая резервная копия MAVIKA", message: portableBackup });
       setShowBackupExport(false);
@@ -584,9 +601,10 @@ export default function App() {
         { text: "Отмена", style: "cancel" },
         { text: "Восстановить", onPress: async () => {
           try {
-            const sealed = await encryptPrivateText(JSON.stringify(safeRestored));
+            const restoredWithFiles = await restoreAttachmentPayload(safeRestored);
+            const sealed = await encryptPrivateText(JSON.stringify(restoredWithFiles));
             await AsyncStorage.setItem(STORAGE_KEY, sealed);
-            setData(safeRestored);
+            setData(restoredWithFiles);
             setShowRestore(false);
             setRestoreText("");
             setRestorePassword("");
@@ -781,6 +799,7 @@ export default function App() {
           <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
             <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
             {note.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{note.category}</Text> : null}
+            {(note.attachments || []).length ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Вложений: {note.attachments.length}</Text> : null}
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
             {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
             <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
@@ -1048,6 +1067,11 @@ export default function App() {
             )}
             <Text style={[styles.inputLabel,{color:theme.ink}]}>Категория (необязательно)</Text>
             <TextInput value={formCategory} onChangeText={setFormCategory} placeholder="Например, работа, личное, идеи" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} maxLength={40} />
+            <ActionButton label="Добавить вложение" onPress={pickAttachments} theme={theme} secondary />
+            {formAttachments.map(attachment => <View key={attachment.id} style={styles.inlineActions}>
+              <Pressable onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>
+              <Pressable onPress={() => removeFormAttachment(attachment.id)}><Text style={[styles.textLink,{color:theme.danger}]}>Убрать</Text></Pressable>
+            </View>)}
             <ActionButton label="Сохранить" onPress={saveForm} theme={theme} />
             <ActionButton label="Отмена" onPress={closeForm} theme={theme} secondary />
           </View>
@@ -1113,6 +1137,7 @@ export default function App() {
               <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
               {selectedMeeting?.repeatRule && selectedMeeting.repeatRule !== "none" ? <Text style={[styles.bodyCopy,{color:theme.primary}]}>Повторяется: {({daily:"каждый день",weekly:"каждую неделю",monthly:"каждый месяц"})[selectedMeeting.repeatRule]}</Text> : null}
               {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
+              {(selectedMeeting?.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
               {getRelatedTitles(selectedMeeting || {}).length ? <Text style={[styles.bodyCopy, { color: theme.primary }]}>Связанные записи: {getRelatedTitles(selectedMeeting || {}).join(" · ")}</Text> : null}
             </ScrollView>
             <View style={[styles.detailActions, { borderTopColor: theme.line }]}>
