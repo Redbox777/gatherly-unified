@@ -331,16 +331,7 @@ export default function App() {
         }
         if (!mounted) return;
         if (parsed && (parsed.version === 1 || parsed.version === 2)) {
-          const normalized = {
-            ...makeInitialData(),
-            ...parsed,
-            version: 2,
-            settings: { ...makeInitialData().settings, ...(parsed.settings || {}) },
-            profile: { ...makeInitialData().profile, ...(parsed.profile || {}) },
-            meetings: Array.isArray(parsed.meetings) ? parsed.meetings.map(item => ({ archived: false, ...item })) : [],
-            notes: Array.isArray(parsed.notes) ? parsed.notes.map(item => ({ archived: false, ...item })) : [],
-            tasks: Array.isArray(parsed.tasks) ? parsed.tasks.map(task => ({ priority: "Обычный", archived: false, ...task })) : []
-          };
+          const normalized = normalizeData(parsed, makeInitialData());
           setData(normalized);
           if (!encryptedRaw) {
             const sealed = await encryptPrivateText(JSON.stringify(normalized));
@@ -379,6 +370,28 @@ export default function App() {
           try {
             const encrypted = await encryptPrivateText(snapshot);
             await AsyncStorage.setItem(STORAGE_KEY, encrypted);
+            if (pendingAttachmentCleanup.current.size) {
+              const protectedUris = new Set();
+              const addSnapshotUris = snapshotText => {
+                if (!snapshotText) return;
+                try {
+                  const parsedSnapshot = JSON.parse(snapshotText);
+                  for (const collection of ["meetings","notes","tasks"]) {
+                    for (const item of parsedSnapshot[collection] || []) {
+                      for (const attachment of item.attachments || []) if (attachment.uri) protectedUris.add(attachment.uri);
+                    }
+                  }
+                } catch {}
+              };
+              addSnapshotUris(snapshot);
+              addSnapshotUris(pendingSnapshot.current);
+              for (const uri of [...pendingAttachmentCleanup.current]) {
+                if (!protectedUris.has(uri)) {
+                  deleteEncryptedAttachment({ uri });
+                  pendingAttachmentCleanup.current.delete(uri);
+                }
+              }
+            }
           } catch (error) {
             // Preserve the failed snapshot unless a newer one is already waiting.
             if (pendingSnapshot.current === null) pendingSnapshot.current = snapshot;
