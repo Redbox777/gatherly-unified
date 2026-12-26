@@ -39,3 +39,10 @@ assert(source.includes('active && { backgroundColor: theme.primarySoft }'), "The
 assert(source.includes('minHeight: 58, borderRadius: 17'), "Navigation destinations must have consistent touch areas.");
 assert(source.includes('accessibilityState={{ selected: active }}'), "Navigation selection must be exposed to accessibility services.");
 assert(source.includes('<View style={[styles.tabBarDock, { backgroundColor: theme.background }]}'), "The floating navigation dock must be separated from the screen edge.");
+
+assert(source.includes('isValidDateKey(formDate.trim())'), "Meeting and task forms must validate real calendar dates.");
+assert(source.includes('isValidTime(formTime.trim())'), "Meeting forms must validate time values.");
+assert(source.includes('removeRecordAndRelations(current, type, id)'), "Deleting a record must remove reverse references.");
+assert(source.includes('animationType={Platform.OS === "android" ? "fade" : "slide"}'), "Android form modal must avoid the status-bar-sensitive slide transition.");
+assert(source.includes('scheduleRecordReminder(item, "meeting")'), "Meeting reminders must be scheduled when enabled.");
+assert(source.includes('scheduleRecordReminder(item, "task")'), "Task reminders must be scheduled when enabled.");
