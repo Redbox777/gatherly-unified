@@ -55,12 +55,12 @@ export function normalizeData(input, defaults, options = {}) {
       if (item[field] !== undefined && (typeof item[field] !== "string" || item[field].length > 50000)) throw new Error(`Некорректное поле: ${field}.`);
     }
     if (key === "meetings") {
-      if (options.forRestore && item.date && item.date !== "Без даты" && !isValidDateKey(item.date)) throw new Error("В резервной копии найдена некорректная дата встречи.");
-      if (options.forRestore && item.time && item.time !== "Без времени" && !isValidTime(item.time)) throw new Error("В резервной копии найдено некорректное время встречи.");
+      if (item.date !== undefined && (typeof item.date !== "string" || item.date.length > 40)) throw new Error("Некорректное поле даты встречи.");
+      if (item.time !== undefined && (typeof item.time !== "string" || item.time.length > 20)) throw new Error("Некорректное поле времени встречи.");
       if (options.forRestore && item.repeatRule && !["none","daily","weekly","monthly"].includes(item.repeatRule)) throw new Error("Неизвестное правило повторения встречи.");
       if (options.forRestore && item.people !== undefined && (!Number.isInteger(Number(item.people)) || Number(item.people) < 1 || Number(item.people) > 50)) throw new Error("Некорректное количество участников.");
     }
-    if (options.forRestore && key === "tasks" && item.due && item.due !== "Без срока" && !isValidDateKey(item.due)) throw new Error("В резервной копии найден некорректный срок задачи.");
+    if (key === "tasks" && item.due !== undefined && (typeof item.due !== "string" || item.due.length > 40)) throw new Error("Некорректное поле срока задачи.");
     const relatedIds = Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => typeof id === "string" && known.has(id) && id !== item.id) : [];
     const attachments = Array.isArray(item.attachments) ? item.attachments : [];
     if (attachments.length > 10) throw new Error("Слишком много вложений в одной записи.");
