@@ -43,7 +43,8 @@ const legacyDates = normalizeData({
 },{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}});
 assert.equal(legacyDates.meetings[0].date,"date not parsed", "Build 10 local records must retain their original text during migration.");
 assert.equal(legacyDates.tasks[0].due,"tomorrow", "Build 10 task due text must survive migration.");
-assert.throws(()=>normalizeData({
+const importedLegacyDates = normalizeData({
   meetings:[{id:"import-meeting",title:"Imported",date:"not-a-date",time:"later"}],
   notes:[],tasks:[]
-},{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}},{forRestore:true}));
+},{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}},{forRestore:true});
+assert.equal(importedLegacyDates.meetings[0].date,"not-a-date", "Older backup date text must remain importable.");
