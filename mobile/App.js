@@ -289,6 +289,8 @@ export default function App() {
   const [formPlace, setFormPlace] = useState("");
   const [formCategory, setFormCategory] = useState("");
   const [formRepeat, setFormRepeat] = useState("none");
+  const [formPriority, setFormPriority] = useState("Обычный");
+  const [formPeople, setFormPeople] = useState("1");
   const [formAttachments, setFormAttachments] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -483,6 +485,8 @@ export default function App() {
     setFormPlace(item?.place || "");
     setFormCategory(item?.category || "");
     setFormRepeat(item?.repeatRule || "none");
+    setFormPriority(item?.priority || "Обычный");
+    setFormPeople(String(item?.people ?? 1));
     setFormAttachments(Array.isArray(item?.attachments) ? item.attachments : []);
   };
 
@@ -552,6 +556,7 @@ export default function App() {
       Alert.alert("Проверь дату и время", "Укажи существующую дату в формате ГГГГ-ММ-ДД и время в формате ЧЧ:ММ (00:00–23:59).");
       return;
     }
+    if (formType === "meeting" && (!/^\\d+$/.test(formPeople) || Number(formPeople) < 1 || Number(formPeople) > 50)) { Alert.alert("Проверь участников", "Укажи число от 1 до 50."); return; }
     if (formType === "task" && formDate.trim() && formDate.trim() !== "Без срока" && !isValidDateKey(formDate.trim())) {
       Alert.alert("Проверь срок", "Укажи существующую дату в формате ГГГГ-ММ-ДД.");
       return;
@@ -559,7 +564,7 @@ export default function App() {
     const id = editingItemId || formType + "-" + Date.now();
     const previousAttachments = editingItemId ? (data[collectionKey(formType)].find(entry => entry.id === editingItemId)?.attachments || []) : [];
     if (formType === "meeting") {
-      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: Number(formPeople), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications) item = { ...item, notificationIds: await scheduleRecordReminder(item, "meeting") };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
@@ -569,7 +574,7 @@ export default function App() {
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", category: formCategory.trim(), attachments: formAttachments, relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: formPriority, category: formCategory.trim(), attachments: formAttachments, relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications && !item.done) item = { ...item, notificationIds: await scheduleRecordReminder(item, "task") };
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
@@ -1129,6 +1134,8 @@ export default function App() {
                 <TextInput value={formTime} onChangeText={setFormTime} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
                 <Text style={[styles.inputLabel, { color: theme.ink }]}>Место</Text>
                 <TextInput value={formPlace} onChangeText={setFormPlace} placeholder="Где встретимся?" placeholderTextColor={theme.muted} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+                <Text style={[styles.inputLabel,{color:theme.ink}]}>Участники</Text>
+                <TextInput value={formPeople} onChangeText={value => setFormPeople(value.replace(/[^0-9]/g,"").slice(0,2))} keyboardType="number-pad" maxLength={2} placeholder="1" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
                 <Text style={[styles.inputLabel,{color:theme.ink}]}>Повторение</Text>
                 <View style={styles.themeChoices}>
                   {[
@@ -1137,7 +1144,15 @@ export default function App() {
                     <Text style={[styles.themeChoiceText,{color:theme.ink}]}>{label}</Text>
                   </Pressable>)}
                 </View>
-                <Text style={[styles.inputLabel, { color: theme.ink }]}>Описание (необязательно)</Text>
+                {formType === "task" ? <>
+                <Text style={[styles.inputLabel,{color:theme.ink}]}>Приоритет</Text>
+                <View style={styles.themeChoices}>
+                  {["Низкий","Обычный","Высокий"].map(value => <Pressable key={value} onPress={() => setFormPriority(value)} style={[styles.themeChoice,{minHeight:44,backgroundColor:formPriority===value?theme.primarySoft:theme.surface,borderColor:formPriority===value?theme.primary:theme.line}]}>
+                    <Text style={[styles.themeChoiceText,{color:theme.ink}]}>{value}</Text>
+                  </Pressable>)}
+                </View>
+              </> : null}
+              <Text style={[styles.inputLabel, { color: theme.ink }]}>Описание (необязательно)</Text>
                 <TextInput value={formBody} onChangeText={setFormBody} placeholder="Детали встречи" placeholderTextColor={theme.muted} style={[styles.input, styles.multilineInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} multiline />
               </>
             ) : formType === "note" ? (
