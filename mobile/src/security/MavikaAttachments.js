@@ -16,7 +16,7 @@ function getAttachmentDirectory() {
   return directory;
 }
 function isManagedAttachmentUri(uri) {
-  const prefix = getAttachmentDirectory().uri.replace(/\\/?$/, "/");
+  const prefix = getAttachmentDirectory().uri.replace(/\/?$/, "/");
   return typeof uri === "string" && uri.startsWith(prefix);
 }
 
