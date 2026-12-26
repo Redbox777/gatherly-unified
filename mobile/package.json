@@ -34,7 +34,8 @@
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.18",
     "expo-sharing": "~58.0.8",
-    "expo-sqlite": "~58.0.0"
+    "expo-sqlite": "~58.0.0",
+    "lucide-react-native": "^1.96.0"
   },
   "overrides": {
     "css-select": "^7.0.0",

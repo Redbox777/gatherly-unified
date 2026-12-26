@@ -11,8 +11,10 @@ assert(source.includes('meetingActionGrid: { flexDirection: "row", alignItems: "
 assert(source.includes('detailCard: { width: "100%", maxWidth: 540, maxHeight: "86%"'), "Meeting details must be bounded by the viewport.");
 assert(source.includes('<ScrollView\n              style={styles.detailScroll}'), "Long meeting details must scroll.");
 assert(source.includes('detailActions: { width: "100%"'), "Actions must stay in a separate full-width footer.");
-assert(source.includes('meetingCloseRow: { width: "100%", marginTop: 12'), "Close action must have a dedicated lower row with clear separation.");
-assert(source.includes('meetingCloseButton: { width: "100%", minHeight: 48'), "Close action must remain full-width and have a stable touch target.");
+assert(source.includes('detailBackdropTap: { position: "absolute"'), "Meeting details must have a dedicated backdrop dismissal target.");
+assert(source.includes('onPress={() => setSelectedMeeting(null)}'), "Tapping outside meeting details must close the modal.");
+assert(!source.includes('label="Закрыть"'), "Meeting details must not include a separate close button.");
+assert(source.includes('icon={icon}') && source.includes('lucide-react-native'), "Navigation must use a consistent vector icon library.");
 assert(source.includes('calendarDay: { width: "14.2857%", minHeight: 44'), "Calendar days must occupy equal seven-column cells with adequate touch targets.");
 assert(source.includes("people: Number(formPeople)"), "Meeting participant count must be editable and validated.");
 assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must safely format missing or invalid dates.");
@@ -27,16 +29,16 @@ const end = source.indexOf('</Modal>', start);
 assert(start >= 0 && end > start, "Meeting details modal could not be located.");
 const modal = source.slice(start, end);
 assert.equal((modal.match(/grid\s*\/>/g) || []).length, 4, "The four secondary actions must occupy exactly four grid cells.");
-for (const label of ["Связать заметку", "Связать задачу", "Изменить", "Удалить", "Закрыть"]) {
+for (const label of ["Связать заметку", "Связать задачу", "Изменить", "Удалить"]) {
   assert(modal.includes('label="' + label + '"'), "Missing meeting action: " + label);
 }
 process.stdout.write("MAVIKA meeting modal layout smoke test passed.\n");
 
 assert(source.includes('tabBarDock: { paddingHorizontal: 12'), "Mobile navigation must sit in an inset floating dock.");
-assert(source.includes('tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 23'), "Mobile navigation must use a raised capsule surface.");
+assert(source.includes('tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 16'), "Mobile navigation must use a raised capsule surface.");
 assert(source.includes('elevation: 8, shadowOffset: { width: 0, height: 4 }'), "Mobile navigation must have a subtle elevation and shadow.");
 assert(source.includes('active && { backgroundColor: theme.primarySoft }'), "The active navigation destination must have a soft theme-aware highlight.");
-assert(source.includes('minHeight: 58, borderRadius: 17'), "Navigation destinations must have consistent touch areas.");
+assert(source.includes('minHeight: 58, borderRadius: 11'), "Navigation destinations must have consistent touch areas.");
 assert(source.includes('accessibilityState={{ selected: active }}'), "Navigation selection must be exposed to accessibility services.");
 assert(source.includes('<View style={[styles.tabBarDock, { backgroundColor: theme.background }]}'), "The floating navigation dock must be separated from the screen edge.");
 
@@ -65,4 +67,4 @@ assert(source.includes("useState(localDateKey())"), "New forms must default to t
 assert(source.includes("formOriginalAttachmentIds"), "The form must track attachments already persisted on the record.");
 assert(source.includes("closeForm(false)"), "Saving a form must retain newly attached encrypted files.");
 assert(source.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove newly picked orphaned encrypted files.");
-assert(source.includes('appVersion: "0.4.0-build-13"'), "Diagnostics must report the current Build 12 version.");
+assert(source.includes('appVersion: "0.4.0-build-14"'), "Diagnostics must report the current Build 12 version.");

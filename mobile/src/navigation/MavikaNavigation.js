@@ -1,8 +1,8 @@
 export const MAVIKA_TABS = Object.freeze([
-  { key: "home", symbol: "⌂", label: "Главная" },
-  { key: "meetings", symbol: "◷", label: "Встречи" },
-  { key: "calendar", symbol: "▦", label: "Календарь" },
-  { key: "notes", symbol: "▤", label: "Заметки" },
-  { key: "tasks", symbol: "✓", label: "Задачи" },
-  { key: "profile", symbol: "◉", label: "Профиль" }
+  { key: "home", icon: "home", label: "Главная" },
+  { key: "meetings", icon: "meetings", label: "Встречи" },
+  { key: "calendar", icon: "calendar", label: "Календарь" },
+  { key: "notes", icon: "notes", label: "Заметки" },
+  { key: "tasks", icon: "tasks", label: "Задачи" },
+  { key: "profile", icon: "profile", label: "Профиль" }
 ]);
