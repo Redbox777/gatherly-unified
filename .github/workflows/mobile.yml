@@ -101,6 +101,7 @@ jobs:
           grep -q 'android:fullBackupContent="@xml/mavika_backup_rules"' android/app/src/main/AndroidManifest.xml
           grep -q 'domain="database" path="RKStorage"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
           grep -q 'domain="sharedpref" path="SecureStore"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
+          grep -q 'domain="file" path="mavika-attachments"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
           grep -q '<device-transfer>' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
 
       - name: Assemble standalone release APK (bundled JavaScript)
