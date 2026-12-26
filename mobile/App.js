@@ -584,11 +584,11 @@ export default function App() {
     Alert.alert("Удалить запись?", `Удалить ${labels[type]}? Это действие нельзя отменить.`, [
       { text: "Отмена", style: "cancel" },
       { text: "Удалить", style: "destructive", onPress: () => {
-        const key = type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
+        const key = collectionKey(type);
+        const removedItem = data[key].find(item => item.id === id);
+        if (Array.isArray(removedItem?.notificationIds)) removedItem.notificationIds.forEach(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {}));
+        queueAttachmentCleanup(removedItem?.attachments || []);
         setData(current => {
-          const removed = current[collectionKey(type)].find(item => item.id === id);
-          if (Array.isArray(removed?.notificationIds)) removed.notificationIds.forEach(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}));
-          queueAttachmentCleanup(removed?.attachments || []);
           const next = removeRecordAndRelations(current, type, id);
           next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removed?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
           return next;
