@@ -18,10 +18,64 @@ import {
 } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 
 const STORAGE_KEY = "@mavika/local-space/encrypted/v1";
 const LEGACY_STORAGE_KEY = "@mavika/local-space/v2";
 const OLDER_STORAGE_KEY = "@mavika/local-space/v1";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true
+  })
+});
+
+async function requestLocalNotificationPermission() {
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("mavika-reminders", {
+      name: "Напоминания MAVIKA",
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 180, 120, 180]
+    });
+  }
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted || current.status === "granted") return true;
+  const requested = await Notifications.requestPermissionsAsync();
+  return requested.granted || requested.status === "granted";
+}
+
+async function scheduleRecordReminder(record, type) {
+  const now = new Date();
+  let fireAt = null;
+  if (type === "meeting" && isValidDateKey(record.date) && isValidTime(record.time)) {
+    const [year, month, day] = record.date.split("-").map(Number);
+    const [hour, minute] = record.time.split(":").map(Number);
+    fireAt = new Date(year, month - 1, day, hour, minute - 30, 0, 0);
+  } else if (type === "task" && isValidDateKey(record.due)) {
+    const [year, month, day] = record.due.split("-").map(Number);
+    fireAt = new Date(year, month - 1, day, 9, 0, 0, 0);
+  }
+  if (!fireAt || fireAt <= now) return null;
+  if (record.notificationId) {
+    try { await Notifications.cancelScheduledNotificationAsync(record.notificationId); } catch {}
+  }
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: type === "meeting" ? "Скоро встреча" : "Напоминание о задаче",
+      body: record.title,
+      data: { recordId: record.id, recordType: type },
+      sound: true
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: fireAt,
+      ...(Platform.OS === "android" ? { channelId: "mavika-reminders" } : {})
+    }
+  });
+}
 
 const THEMES = {
   light: {
@@ -372,7 +426,7 @@ export default function App() {
 
   const closeForm = () => { setFormType(null); setEditingItemId(null); };
 
-  const saveForm = () => {
+  const saveForm = async () => {
     const cleanTitle = formTitle.trim();
     if (!cleanTitle) {
       Alert.alert("Нужно название", "Добавь короткое название, чтобы сохранить запись.");
@@ -388,7 +442,8 @@ export default function App() {
     }
     const id = editingItemId || formType + "-" + Date.now();
     if (formType === "meeting") {
-      const item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim() || "Без даты", time: formTime.trim() || "Без времени", place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []) };
+      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      if (data.settings.notifications) item = { ...item, notificationId: await scheduleRecordReminder(item, "meeting") };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
@@ -397,7 +452,8 @@ export default function App() {
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      const item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []) };
+      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      if (data.settings.notifications && !item.done) item = { ...item, notificationId: await scheduleRecordReminder(item, "task") };
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
@@ -503,7 +559,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.3.0",
+      appVersion: "0.3.0-build-11",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
@@ -703,8 +759,29 @@ export default function App() {
       <Text style={[styles.settingsLabel, { color: theme.muted }]}>УВЕДОМЛЕНИЯ</Text>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Напоминания</Text>
-        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Сохраняется предпочтение для будущей системы локальных уведомлений. Планировщик уведомлений в этой версии ещё не подключён.</Text>
-        <Pressable onPress={() => updateData({ settings: { ...data.settings, notifications: !data.settings.notifications } })} style={[styles.notificationToggle, { backgroundColor: data.settings.notifications ? theme.primarySoft : theme.surfaceSoft, borderColor: theme.line }]}>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Локальные уведомления: за 30 минут до встречи и в 09:00 в день срока задачи. Работают на устройстве без облака.</Text>
+        <Pressable onPress={async () => {
+          if (data.settings.notifications) {
+            await Notifications.cancelAllScheduledNotificationsAsync();
+            updateData({ settings: { ...data.settings, notifications: false } });
+            return;
+          }
+          try {
+            const granted = await requestLocalNotificationPermission();
+            if (!granted) {
+              Alert.alert("Нет разрешения", "Разреши MAVIKA показывать уведомления в настройках Android.");
+              return;
+            }
+            updateData({ settings: { ...data.settings, notifications: true } });
+            const scheduled = await Promise.all([
+              ...data.meetings.filter(item => !item.archived).map(item => scheduleRecordReminder(item, "meeting")),
+              ...data.tasks.filter(item => !item.done && !item.archived).map(item => scheduleRecordReminder(item, "task"))
+            ]);
+            Alert.alert("Напоминания включены", `Запланировано уведомлений: ${scheduled.filter(Boolean).length}. Новые встречи и задачи также будут получать напоминания.`);
+          } catch (error) {
+            Alert.alert("Не удалось включить", "Проверь разрешения уведомлений в настройках Android и попробуй снова.");
+          }
+        }} style={[styles.notificationToggle, { backgroundColor: data.settings.notifications ? theme.primarySoft : theme.surfaceSoft, borderColor: theme.line }]}>
           <Text style={[styles.settingTitle, { color: data.settings.notifications ? theme.primary : theme.ink }]}>{data.settings.notifications ? "Включено" : "Выключено"}</Text>
           <Text style={[styles.smallMeta, { color: theme.muted }]}>Нажми, чтобы изменить</Text>
         </Pressable>
