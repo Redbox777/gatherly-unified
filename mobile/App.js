@@ -117,6 +117,7 @@ const makeInitialData = () => ({
   theme: "light",
   profile: { displayName: "Моё пространство", mavikaId: "DEMO-0001" },
   settings: { notifications: false },
+  history: [],
   meetings: [
     { id: "demo-meeting-1", title: "Прогулка в парке", date: "2026-12-27", time: "14:00", place: "Центральный парк", people: 3, description: "Неспешная прогулка и разговоры." },
     { id: "demo-meeting-2", title: "Вечер настольных игр", date: "2026-12-29", time: "18:30", place: "У друзей", people: 5, description: "Возьмём любимые игры и устроим уютный вечер." },
@@ -404,7 +405,8 @@ export default function App() {
       return {
         ...current,
         [sourceKey]: current[sourceKey].map(item => item.id === sourceId ? addLink(item) : item),
-        [targetKey]: current[targetKey].map(item => item.id === targetId ? addReverseLink(item) : item)
+        [targetKey]: current[targetKey].map(item => item.id === targetId ? addReverseLink(item) : item),
+        history: [{ id: "history-" + Date.now(), action: "Связаны записи", type: sourceType, title: current[sourceKey].find(item => item.id === sourceId)?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
       };
     });
     setLinkPicker(null);
@@ -426,6 +428,13 @@ export default function App() {
     setFormTime(item?.time || "12:00");
     setFormPlace(item?.place || "");
     setFormCategory(item?.category || "");
+  };
+
+  const recordHistory = (action, type, item) => {
+    setData(current => ({
+      ...current,
+      history: [{ id: "history-" + Date.now(), action, type, title: item?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
+    }));
   };
 
   const closeForm = () => { setFormType(null); setEditingItemId(null); };
@@ -471,10 +480,18 @@ export default function App() {
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
+    recordHistory(editingItemId ? "Изменено" : "Создано", formType, { id, title: cleanTitle });
     closeForm();
   };
 
-  const toggleTask = id => setData(current => ({ ...current, tasks: current.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) }));
+  const toggleTask = id => setData(current => {
+    const task = current.tasks.find(item => item.id === id);
+    if (!task) return current;
+    const done = !task.done;
+    if (task.notificationId) Notifications.cancelScheduledNotificationAsync(task.notificationId).catch(() => {});
+    const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+    return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationId: null } : item), history };
+  });
 
   const deleteItem = (type, id) => {
     const labels = { meeting: "встречу", note: "заметку", task: "задачу" };
@@ -482,7 +499,13 @@ export default function App() {
       { text: "Отмена", style: "cancel" },
       { text: "Удалить", style: "destructive", onPress: () => {
         const key = type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
-        setData(current => removeRecordAndRelations(current, type, id));
+        setData(current => {
+          const removed = current[collectionKey(type)].find(item => item.id === id);
+          if (removed?.notificationId) Notifications.cancelScheduledNotificationAsync(removed.notificationId).catch(() => {});
+          const next = removeRecordAndRelations(current, type, id);
+          next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removed?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+          return next;
+        });
         if (type === "meeting") setSelectedMeeting(null);
       } }
     ]);
@@ -845,6 +868,13 @@ export default function App() {
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Демо-данные</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
+      </View>
+      <View style={[styles.settingCard,{backgroundColor:theme.surface,borderColor:theme.line}]}>
+        <Text style={[styles.settingTitle,{color:theme.ink}]}>История изменений</Text>
+        {(data.history || []).length ? (data.history || []).slice(0,15).map(entry => <View key={entry.id} style={styles.diagnosticRow}>
+          <Text style={[styles.diagnosticTitle,{color:theme.ink}]}>{entry.action}: {entry.title}</Text>
+          <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
+        </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
       <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 11 · локальная версия</Text>
     </>
