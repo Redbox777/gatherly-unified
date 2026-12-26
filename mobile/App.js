@@ -70,19 +70,29 @@ async function scheduleRecordReminder(record, type) {
     const fireAt = new Date(year, month - 1, day, 9, 0, 0, 0);
     if (fireAt > now) candidates = [fireAt];
   }
-  return Promise.all(candidates.map(fireAt => Notifications.scheduleNotificationAsync({
-    content: {
-      title: type === "meeting" ? "Скоро встреча" : "Напоминание о задаче",
-      body: record.title,
-      data: { recordId: record.id, recordType: type },
-      sound: true
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: fireAt,
-      ...(Platform.OS === "android" ? { channelId: "mavika-reminders" } : {})
+  const scheduledIds = [];
+  try {
+    for (const fireAt of candidates) {
+      const id = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: type === "meeting" ? "Скоро встреча" : "Напоминание о задаче",
+          body: record.title,
+          data: { recordId: record.id, recordType: type },
+          sound: true
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: fireAt,
+          ...(Platform.OS === "android" ? { channelId: "mavika-reminders" } : {})
+        }
+      });
+      scheduledIds.push(id);
     }
-  })));
+    return scheduledIds;
+  } catch (error) {
+    await Promise.all(scheduledIds.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+    throw error;
+  }
 }
 
 const THEMES = {
@@ -544,7 +554,11 @@ export default function App() {
     if (archived && Array.isArray(item.notificationIds)) {
       await Promise.all(item.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
     }
-    const notificationIds = !archived && data.settings.notifications ? await scheduleRecordReminder(item, type) : [];
+    let notificationIds = [];
+    if (!archived && data.settings.notifications) {
+      try { notificationIds = await scheduleRecordReminder(item, type); }
+      catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
+    }
     setData(current => {
       const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
       return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived, notificationIds } : entry), history };
@@ -570,7 +584,10 @@ export default function App() {
     const previousAttachments = editingItemId ? (data[collectionKey(formType)].find(entry => entry.id === editingItemId)?.attachments || []) : [];
     if (formType === "meeting") {
       let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: Number(formPeople), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
-      if (data.settings.notifications) item = { ...item, notificationIds: await scheduleRecordReminder(item, "meeting") };
+      if (data.settings.notifications) {
+        try { item = { ...item, notificationIds: await scheduleRecordReminder(item, "meeting") }; }
+        catch { Alert.alert("Напоминание не создано", "Встреча будет сохранена, но Android не смог запланировать уведомление."); }
+      }
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
@@ -580,7 +597,10 @@ export default function App() {
       setActiveTab("notes");
     } else if (formType === "task") {
       let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: formPriority, category: formCategory.trim(), attachments: formAttachments, relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
-      if (data.settings.notifications && !item.done) item = { ...item, notificationIds: await scheduleRecordReminder(item, "task") };
+      if (data.settings.notifications && !item.done) {
+        try { item = { ...item, notificationIds: await scheduleRecordReminder(item, "task") }; }
+        catch { Alert.alert("Напоминание не создано", "Задача будет сохранена, но Android не смог запланировать уведомление."); }
+      }
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
@@ -595,7 +615,11 @@ export default function App() {
     if (!task) return;
     if (Array.isArray(task.notificationIds)) await Promise.all(task.notificationIds.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
     const done = !task.done;
-    const notificationIds = !done && data.settings.notifications ? await scheduleRecordReminder(task, "task") : [];
+    let notificationIds = [];
+    if (!done && data.settings.notifications) {
+      try { notificationIds = await scheduleRecordReminder(task, "task"); }
+      catch { Alert.alert("Напоминание не создано", "Задача сохранена, но уведомление не удалось запланировать."); }
+    }
     setData(current => {
       const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
       return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationIds } : item), history };
@@ -991,7 +1015,7 @@ export default function App() {
       <Text style={[styles.settingsLabel, { color: theme.muted }]}>УВЕДОМЛЕНИЯ</Text>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Напоминания</Text>
-        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Локальные уведомления: за 30 минут до встречи и в 09:00 в день срока задачи. Работают на устройстве без облака.</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Локальные уведомления планируются за 30 минут до встречи и на 09:00 в день срока задачи. Android может задержать доставку из-за энергосбережения и системных ограничений.</Text>
         <Pressable onPress={async () => {
           if (data.settings.notifications) {
             await Notifications.cancelAllScheduledNotificationsAsync();
