@@ -46,22 +46,29 @@ export async function pickEncryptedAttachments(existing = []) {
       total + prepared.reduce((sum, item) => sum + item.size, 0) > MAX_BACKUP_BYTES) {
     throw new Error("Файл слишком большой. Ограничение — 5 МБ на файл и 15 МБ на одну запись.");
   }
-  for (const { asset, source, size } of prepared) {
-    const base64 = bytesToBase64(new Uint8Array(await source.arrayBuffer()));
-    const encrypted = await encryptPrivateText(base64);
-    const name = safeFileName(asset.name || source.name);
-    const destination = new File(directory, `${Date.now()}-${next.length}-${name}.mavika`);
-    destination.create({ overwrite: true });
-    await destination.write(encrypted);
-    next.push({
-      id: `attachment-${Date.now()}-${next.length}`,
-      name,
-      uri: destination.uri,
-      mimeType: asset.mimeType || source.type || "application/octet-stream",
-      size,
-      encrypted: true
-    });
-    total += size;
+  const createdUris = [];
+  try {
+    for (const { asset, source, size } of prepared) {
+      const base64 = bytesToBase64(new Uint8Array(await source.arrayBuffer()));
+      const encrypted = await encryptPrivateText(base64);
+      const name = safeFileName(asset.name || source.name);
+      const destination = new File(directory, `${Date.now()}-${next.length}-${name}.mavika`);
+      destination.create({ overwrite: true });
+      createdUris.push(destination.uri);
+      await destination.write(encrypted);
+      next.push({
+        id: `attachment-${Date.now()}-${next.length}`,
+        name,
+        uri: destination.uri,
+        mimeType: asset.mimeType || source.type || "application/octet-stream",
+        size,
+        encrypted: true
+      });
+      total += size;
+    }
+  } catch (error) {
+    createdUris.forEach(uri => deleteEncryptedAttachment({ uri }));
+    throw error;
   }
   return next;
 }
@@ -119,23 +126,30 @@ export async function addAttachmentPayloadForBackup(data) {
 export async function restoreAttachmentPayload(data) {
   const directory = getAttachmentDirectory();
   const result = { ...data };
-  for (const key of ["meetings", "notes", "tasks"]) {
-    result[key] = await Promise.all((data[key] || []).map(async item => {
-      const attachments = [];
-      for (const attachment of item.attachments || []) {
-        if (typeof attachment.backupBase64 === "string") {
-          const encrypted = await encryptPrivateText(attachment.backupBase64);
-          const destination = new File(directory, `restored-${Date.now()}-${safeFileName(attachment.id || "item")}-${safeFileName(attachment.name)}.mavika`);
-          destination.create({ overwrite: true });
-          await destination.write(encrypted);
-          const { backupBase64, ...metadata } = attachment;
-          attachments.push({ ...metadata, uri: destination.uri, encrypted: true });
-        } else if (attachment.encrypted && isManagedAttachmentUri(attachment.uri) && new File(attachment.uri).exists) {
-          attachments.push(attachment);
+  const createdUris = [];
+  try {
+    for (const key of ["meetings", "notes", "tasks"]) {
+      result[key] = await Promise.all((data[key] || []).map(async item => {
+        const attachments = [];
+        for (const attachment of item.attachments || []) {
+          if (typeof attachment.backupBase64 === "string") {
+            const encrypted = await encryptPrivateText(attachment.backupBase64);
+            const destination = new File(directory, `restored-${Date.now()}-${safeFileName(attachment.id || "item")}-${safeFileName(attachment.name)}.mavika`);
+            destination.create({ overwrite: true });
+            createdUris.push(destination.uri);
+            await destination.write(encrypted);
+            const { backupBase64, ...metadata } = attachment;
+            attachments.push({ ...metadata, uri: destination.uri, encrypted: true });
+          } else if (attachment.encrypted && isManagedAttachmentUri(attachment.uri) && new File(attachment.uri).exists) {
+            attachments.push(attachment);
+          }
         }
-      }
-      return { ...item, attachments };
-    }));
+        return { ...item, attachments };
+      }));
+    }
+    return result;
+  } catch (error) {
+    createdUris.forEach(uri => deleteEncryptedAttachment({ uri }));
+    throw error;
   }
-  return result;
 }
