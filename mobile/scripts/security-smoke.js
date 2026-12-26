@@ -133,4 +133,4 @@ main().catch((error) => {
   process.exitCode = 1;
 });
 
-assert(source.includes('mavika-attachments'), "Android backup rules must exclude app-owned encrypted attachment files.");
+assert(backupPluginSource.includes('mavika-attachments'), "Android backup rules must exclude app-owned encrypted attachment files.");
