@@ -26,10 +26,10 @@ function utf8ToBytes(value) {
 }
 
 function bytesToUtf8(bytes) {
-  let encoded = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    encoded += "%" + bytes[i].toString(16).padStart(2, "0");
-  }
+  const encoded = Array.from(
+    bytes,
+    byte => "%" + byte.toString(16).padStart(2, "0")
+  ).join("");
   return decodeURIComponent(encoded);
 }
 
