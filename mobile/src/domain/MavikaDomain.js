@@ -1,4 +1,18 @@
 export const COLLECTIONS = ["meetings", "notes", "tasks"];
+export const PERSONAL_SPACE_ID = "space-personal-local";
+export const LOCAL_OWNER_ID = "local-user";
+export const RECORD_VISIBILITY = ["private", "shared"];
+
+export function canReadRecord(record, context = {}) {
+  if (!record || typeof record !== "object") return false;
+  if (record.visibility !== "shared") return record.ownerId === (context.ownerId || LOCAL_OWNER_ID);
+  return Array.isArray(context.spaceIds) && context.spaceIds.includes(record.spaceId);
+}
+
+export function canWriteRecord(record, context = {}) {
+  if (!canReadRecord(record, context)) return false;
+  return record.ownerId === (context.ownerId || LOCAL_OWNER_ID) || context.role === "owner" || context.role === "editor";
+}
 
 export function localDateKey(date = new Date()) {
   const year = date.getFullYear();
@@ -80,6 +94,11 @@ export function normalizeData(input, defaults, options = {}) {
     });
     return {
       ...item,
+      spaceId: typeof item.spaceId === "string" && item.spaceId ? item.spaceId : PERSONAL_SPACE_ID,
+      ownerId: typeof item.ownerId === "string" && item.ownerId ? item.ownerId : LOCAL_OWNER_ID,
+      visibility: RECORD_VISIBILITY.includes(item.visibility) ? item.visibility : "private",
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+      updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : (typeof item.updatedAtISO === "string" ? item.updatedAtISO : new Date().toISOString()),
       title: item.title.trim(),
       category: typeof item.category === "string" ? item.category.trim() : "",
       relatedIds: [...new Set(relatedIds)],
@@ -93,8 +112,12 @@ export function normalizeData(input, defaults, options = {}) {
   const normalized = {
     ...defaults,
     ...input,
-    version: 2,
+    version: 3,
     theme: input.theme === "emerald" ? "emerald" : "light",
+    spaces: input.spaces && typeof input.spaces === "object" ? {
+      personal: { id: PERSONAL_SPACE_ID, type: "personal", ownerId: LOCAL_OWNER_ID, ...(input.spaces.personal || {}) },
+      shared: Array.isArray(input.spaces.shared) ? input.spaces.shared.filter(space => space && typeof space.id === "string" && space.id !== PERSONAL_SPACE_ID) : []
+    } : { personal: { id: PERSONAL_SPACE_ID, type: "personal", ownerId: LOCAL_OWNER_ID }, shared: [] },
     profile: {
       ...defaults.profile,
       ...(input.profile || {}),
