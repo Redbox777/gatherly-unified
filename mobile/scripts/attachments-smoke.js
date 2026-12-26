@@ -9,3 +9,9 @@ assert(source.includes("MAX_BACKUP_BYTES = 15 * 1024 * 1024"), "Backup attachmen
 assert(source.includes("backupBase64"), "Portable backups must embed attachment bytes, not local device paths only.");
 assert(source.includes("restoreAttachmentPayload"), "Restore must recreate encrypted local attachment files.");
 process.stdout.write("MAVIKA attachment security contract tests passed.\\n");
+
+const appSource = fs.readFileSync(path.join(__dirname, "..", "App.js"), "utf8");
+assert(source.includes("const createdUris = []"), "Attachment operations must track files created during a transaction.");
+assert(source.includes("createdUris.forEach(uri => deleteEncryptedAttachment({ uri }))"), "Partial attachment writes must be rolled back.");
+assert(source.includes("for (const item of data[key] || [])"), "Restore must process attachments sequentially so rollback cannot race unfinished writes.");
+assert(appSource.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove unsaved encrypted attachments.");
