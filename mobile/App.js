@@ -208,7 +208,8 @@ function TabButton({ label, symbol, active, onPress, theme }) {
 
 export default function App() {
   const [data, setData] = useState(makeInitialData);
-  const persistenceQueue = useRef(Promise.resolve());
+  const pendingSnapshot = useRef(null);
+  const persistenceRunning = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
@@ -285,20 +286,43 @@ export default function App() {
 
   useEffect(() => {
     if (!hydrated || !storageReady) return;
-    const snapshot = JSON.stringify({ ...data, version: 2 });
-    persistenceQueue.current = persistenceQueue.current
-      .catch(() => {})
-      .then(async () => {
-        const encrypted = await encryptPrivateText(snapshot);
-        await AsyncStorage.setItem(STORAGE_KEY, encrypted);
-        await Promise.all([
-          AsyncStorage.removeItem(LEGACY_STORAGE_KEY),
-          AsyncStorage.removeItem(OLDER_STORAGE_KEY)
-        ]);
-      })
-      .catch(() => {
+
+    // Keep only the newest pending snapshot while a write is in progress.
+    // This prevents rapid edits (for example, typing) from building an
+    // unbounded queue of full JSON serialization and encryption operations.
+    pendingSnapshot.current = JSON.stringify({ ...data, version: 2 });
+    if (persistenceRunning.current) return;
+
+    persistenceRunning.current = true;
+    const persistPendingSnapshot = async () => {
+      let failed = false;
+      try {
+        while (pendingSnapshot.current !== null) {
+          const snapshot = pendingSnapshot.current;
+          pendingSnapshot.current = null;
+          try {
+            const encrypted = await encryptPrivateText(snapshot);
+            await AsyncStorage.setItem(STORAGE_KEY, encrypted);
+          } catch (error) {
+            // Preserve the failed snapshot unless a newer one is already waiting.
+            if (pendingSnapshot.current === null) pendingSnapshot.current = snapshot;
+            throw error;
+          }
+        }
+      } catch (error) {
+        failed = true;
         Alert.alert("Не удалось сохранить", "Зашифрованные данные не удалось записать. Проверь свободное место на устройстве.");
-      });
+      } finally {
+        persistenceRunning.current = false;
+        // A failed snapshot remains pending and will be retried on the next
+        // data change; successful bursts are drained by the loop above.
+        if (!failed && pendingSnapshot.current !== null) {
+          persistPendingSnapshot();
+        }
+      }
+    };
+
+    persistPendingSnapshot();
   }, [data, hydrated, storageReady]);
 
   const updateData = patch => setData(current => ({ ...current, ...patch }));
@@ -729,7 +753,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 9 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 10 · локальная версия</Text>
     </>
   );
 
