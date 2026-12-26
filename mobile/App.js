@@ -1112,6 +1112,7 @@ export default function App() {
       ) : null}
 
       <Modal visible={Boolean(formType)} transparent animationType={Platform.OS === "android" ? "fade" : "slide"} statusBarTranslucent={false} hardwareAccelerated onRequestClose={closeForm}>
+        <StatusBar barStyle={theme.statusBarStyle} backgroundColor={theme.background} animated={false} />
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <View style={[styles.modalHandle, { backgroundColor: theme.line }]} />
