@@ -11,7 +11,7 @@ assert.equal(isValidDateKey("2025-02-29"), false);
 assert.equal(isValidTime("23:59"), true);
 assert.equal(isValidTime("24:00"), false);
 assert.equal(localDateKey(new Date(2026, 11, 26)), "2026-12-26");
-const sample = { meetings:[{id:"m1",title:"Meet",relatedIds:["n1"]}], notes:[{id:"n1",title:"Idea",body:"Secret idea",relatedIds:["m1"]}], tasks:[{id:"t1",title:"Task",relatedIds:["m1"]}] };
+const sample = { meetings:[{id:"m1",title:"Meet",relatedIds:["n1","t1"]}], notes:[{id:"n1",title:"Idea",body:"Secret idea",relatedIds:["m1"]}], tasks:[{id:"t1",title:"Task",relatedIds:["m1"]}] };
 const deleted = removeRecordAndRelations(sample,"meeting","m1");
 assert.equal(deleted.meetings.length,0);
 assert.deepEqual(Array.from(deleted.notes[0].relatedIds),[]);
