@@ -16,7 +16,8 @@ function getAttachmentDirectory() {
   return directory;
 }
 function isManagedAttachmentUri(uri) {
-  return typeof uri === "string" && uri.startsWith(getAttachmentDirectory().uri);
+  const prefix = getAttachmentDirectory().uri.replace(/\\/?$/, "/");
+  return typeof uri === "string" && uri.startsWith(prefix);
 }
 
 export async function pickBackupFile() {
