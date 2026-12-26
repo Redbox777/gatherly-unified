@@ -46,3 +46,12 @@ assert(source.includes('removeRecordAndRelations(current, type, id)'), "Deleting
 assert(source.includes('animationType={Platform.OS === "android" ? "fade" : "slide"}'), "Android form modal must avoid the status-bar-sensitive slide transition.");
 assert(source.includes('scheduleRecordReminder(item, "meeting")'), "Meeting reminders must be scheduled when enabled.");
 assert(source.includes('scheduleRecordReminder(item, "task")'), "Task reminders must be scheduled when enabled.");
+
+assert(source.includes('requestLocalNotificationPermission'), "Local notification permission flow must be available.");
+assert(source.includes('Notifications.scheduleNotificationAsync'), "Local reminders must use the OS scheduler.");
+assert(source.includes('PBKDF2-HMAC-SHA256'), "Portable backup must use a password KDF.");
+assert(source.includes('pickEncryptedAttachments'), "Encrypted file attachments must be selectable.");
+assert(source.includes('animationType={Platform.OS === "android" ? "fade" : "slide"}'), "Android modal transition must remain fade-based.");
+assert(source.includes('persistenceRetryCount.current <= 5'), "Persistence retry must be bounded.");
+assert(source.includes('repeatRule: formRepeat'), "Recurring meeting rule must be persisted.");
+assert(source.includes('renderCategoryFilters'), "Category filters must be rendered.");
