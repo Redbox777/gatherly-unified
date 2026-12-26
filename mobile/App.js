@@ -28,45 +28,9 @@ import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/sto
 import { migrateSnapshot } from "./src/domain/MavikaMigrations";
 import { createMavikaId } from "./src/domain/MavikaIds";
 import { MAVIKA_TABS } from "./src/navigation/MavikaNavigation";
+import { MAVIKA_LIGHT_THEME, MAVIKA_DARK_THEME } from "./src/theme/MavikaDesignSystem";
 
-const THEMES = {
-  light: {
-    name: "Светлая",
-    background: "#F5F7F9",
-    surface: "#FFFFFF",
-    surfaceSoft: "#EEF2F4",
-    ink: "#10263B",
-    muted: "#66798B",
-    line: "#DCE4E9",
-    primary: "#087F6E",
-    primaryText: "#FFFFFF",
-    primarySoft: "#E3F1EC",
-    accent: "#159F9A",
-    hero: "#102B40",
-    heroInk: "#F6FAFC",
-    heroMuted: "#C2D0D9",
-    danger: "#B44752",
-    shadow: "#071D2F"
-  },
-  emerald: {
-    name: "Тёмная",
-    background: "#0B1724",
-    surface: "#122334",
-    surfaceSoft: "#1A3042",
-    ink: "#EDF3F7",
-    muted: "#9BAAB6",
-    line: "#294052",
-    primary: "#36B995",
-    primaryText: "#062A27",
-    primarySoft: "#183D3B",
-    accent: "#48BDB6",
-    hero: "#0F2B3C",
-    heroInk: "#F4FAFA",
-    heroMuted: "#AFC4CB",
-    danger: "#F08B8F",
-    shadow: "#020B12"
-  }
-};
+const THEMES = { light: MAVIKA_LIGHT_THEME, emerald: MAVIKA_DARK_THEME };
 
 const makeInitialData = () => ({
   version: 3,
@@ -571,7 +535,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.4.0-build-14",
+      appVersion: "0.4.0-build-15",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
