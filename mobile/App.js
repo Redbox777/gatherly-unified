@@ -1018,8 +1018,16 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Локальные уведомления планируются за 30 минут до встречи и на 09:00 в день срока задачи. Android может задержать доставку из-за энергосбережения и системных ограничений.</Text>
         <Pressable onPress={async () => {
           if (data.settings.notifications) {
-            await Notifications.cancelAllScheduledNotificationsAsync();
-            updateData({ settings: { ...data.settings, notifications: false } });
+            try {
+              await Notifications.cancelAllScheduledNotificationsAsync();
+              updateData({
+                settings: { ...data.settings, notifications: false },
+                meetings: data.meetings.map(item => ({ ...item, notificationIds: [] })),
+                tasks: data.tasks.map(item => ({ ...item, notificationIds: [] }))
+              });
+            } catch {
+              Alert.alert("Не удалось отключить", "Android не подтвердил отмену всех запланированных уведомлений. Попробуй ещё раз.");
+            }
             return;
           }
           try {
@@ -1028,8 +1036,19 @@ export default function App() {
               Alert.alert("Нет разрешения", "Разреши MAVIKA показывать уведомления в настройках Android.");
               return;
             }
-            const meetingResults = await Promise.all(data.meetings.filter(item => !item.archived).map(async item => ({ id: item.id, notificationIds: await scheduleRecordReminder(item, "meeting") })));
-            const taskResults = await Promise.all(data.tasks.filter(item => !item.done && !item.archived).map(async item => ({ id: item.id, notificationIds: await scheduleRecordReminder(item, "task") })));
+            const meetingResults = [];
+            const taskResults = [];
+            try {
+              for (const item of data.meetings.filter(item => !item.archived)) {
+                meetingResults.push({ id: item.id, notificationIds: await scheduleRecordReminder(item, "meeting") });
+              }
+              for (const item of data.tasks.filter(item => !item.done && !item.archived)) {
+                taskResults.push({ id: item.id, notificationIds: await scheduleRecordReminder(item, "task") });
+              }
+            } catch (error) {
+              await Promise.all([...meetingResults, ...taskResults].flatMap(item => item.notificationIds || []).map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+              throw error;
+            }
             const meetingIds = new Map(meetingResults.map(item => [item.id, item.notificationIds]));
             const taskIds = new Map(taskResults.map(item => [item.id, item.notificationIds]));
             setData(current => ({
