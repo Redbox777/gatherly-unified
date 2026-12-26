@@ -44,6 +44,7 @@ const THEMES = {
     accent: "#159F9A",
     hero: "#102B40",
     heroInk: "#F6FAFC",
+    heroMuted: "#C2D0D9",
     danger: "#B44752",
     shadow: "#071D2F"
   },
@@ -61,6 +62,7 @@ const THEMES = {
     accent: "#48BDB6",
     hero: "#0F2B3C",
     heroInk: "#F4FAFA",
+    heroMuted: "#AFC4CB",
     danger: "#F08B8F",
     shadow: "#020B12"
   }
@@ -607,11 +609,11 @@ export default function App() {
           <BrandMark theme={theme} />
           <View style={styles.heroBrandText}>
             <Text style={[styles.heroBrandName, { color: theme.heroInk }]}>MAVIKA</Text>
-            <Text style={[styles.heroBrandCaption, { color: theme.muted }]}>МОЁ ПРОСТРАНСТВО</Text>
+            <Text style={[styles.heroBrandCaption, { color: theme.heroMuted }]}>МОЁ ПРОСТРАНСТВО</Text>
           </View>
         </View>
         <Text style={[styles.heroTitle, { color: theme.heroInk }]}>Твоя жизнь —{ "\n" }в одном пространстве.</Text>
-        <Text style={[styles.heroCopy, { color: theme.muted }]}>Планы, заметки, встречи и важные моменты. Личное пространство доступно и без интернета.</Text>
+        <Text style={[styles.heroCopy, { color: theme.heroMuted }]}>Планы, заметки, встречи и важные моменты. Личное пространство доступно и без интернета.</Text>
         <ActionButton label="＋ Создать встречу" onPress={() => openForm("meeting")} theme={theme} />
         <View style={styles.heroDecoration} />
       </View>
