@@ -27,3 +27,11 @@ process.stdout.write("MAVIKA domain regression tests passed.\\n");
 assert.equal(meetingOccursOnDate({id:"r",date:"2026-01-31",repeatRule:"monthly"},"2026-02-28"),true);
 assert.equal(meetingOccursOnDate({id:"r",date:"2026-01-31",repeatRule:"monthly"},"2026-03-30"),false);
 assert.equal(upcomingMeetings([{id:"r",title:"Monthly",date:"2026-01-31",repeatRule:"monthly"}],"2026-02-01",30)[0].date,"2026-02-28");
+
+const asymmetric = normalizeData({
+  meetings:[{id:"m2",title:"Meeting",relatedIds:["n2"]}],
+  notes:[{id:"n2",title:"Note",relatedIds:[]}],
+  tasks:[]
+},{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}});
+assert(asymmetric.notes[0].relatedIds.includes("m2"), "Restore must repair reverse links.");
+assert.equal(validateDataIntegrity(asymmetric).asymmetric,0);
