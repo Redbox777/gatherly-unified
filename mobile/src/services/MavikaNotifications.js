@@ -11,7 +11,7 @@ Notifications.setNotificationHandler({
   })
 });
 
-async function requestLocalNotificationPermission() {
+export async function requestLocalNotificationPermission() {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("mavika-reminders", {
       name: "Напоминания MAVIKA",
@@ -25,7 +25,7 @@ async function requestLocalNotificationPermission() {
   return requested.granted || requested.status === "granted";
 }
 
-async function scheduleRecordReminder(record, type) {
+export async function scheduleRecordReminder(record, type) {
   const now = new Date();
   const oldIds = Array.isArray(record.notificationIds) ? record.notificationIds : record.notificationId ? [record.notificationId] : [];
   await Promise.all(oldIds.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
