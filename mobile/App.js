@@ -618,6 +618,7 @@ export default function App() {
 
   const restoreBackup = async () => {
     try {
+      if (typeof restoreText !== "string" || restoreText.length > 30 * 1024 * 1024) throw new Error("Файл резервной копии слишком большой.");
       const parsedInput = JSON.parse(restoreText);
       const parsed = isPortableBackup(parsedInput) ? JSON.parse(await decryptPortableBackup(parsedInput, restorePassword)) : isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
