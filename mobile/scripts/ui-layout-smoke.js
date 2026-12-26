@@ -54,8 +54,14 @@ const attachmentSource = fs.readFileSync(path.join(__dirname, "..", "src", "secu
 assert(portableSource.includes('PBKDF2-HMAC-SHA256'), "Portable backup must use a password KDF.");
 assert(attachmentSource.includes('encryptPrivateText(base64)'), "File attachments must be encrypted before storage.");
 assert(source.includes('pickEncryptedAttachments'), "Encrypted file attachments must be selectable.");
-assert(source.includes('<StatusBar barStyle={theme.statusBarStyle} backgroundColor={theme.background} animated={false} />'), "The form modal must set a stable Android status bar style.");
+assert(source.includes('<StatusBar barStyle={data.theme === "emerald" ? "light-content" : "dark-content"} backgroundColor={theme.background} animated={false} />'), "The form modal must use an explicit theme-aware status bar style.");
 assert(source.includes('animationType={Platform.OS === "android" ? "fade" : "slide"}'), "Android modal transition must remain fade-based.");
 assert(source.includes('persistenceRetryCount.current <= 5'), "Persistence retry must be bounded.");
 assert(source.includes('repeatRule: formRepeat'), "Recurring meeting rule must be persisted.");
 assert(source.includes('renderCategoryFilters'), "Category filters must be rendered.");
+
+assert(source.includes("useState(localDateKey())"), "New forms must default to the current local date, not a hard-coded date.");
+assert(source.includes("formOriginalAttachmentIds"), "The form must track attachments already persisted on the record.");
+assert(source.includes("closeForm(false)"), "Saving a form must retain newly attached encrypted files.");
+assert(source.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove newly picked orphaned encrypted files.");
+assert(source.includes('appVersion: "0.3.0-build-12"'), "Diagnostics must report the current Build 12 version.");
