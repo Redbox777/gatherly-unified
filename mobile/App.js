@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
+import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -223,7 +224,7 @@ export default function App() {
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [pikaTipIndex, setPikaTipIndex] = useState(0);
   const [calendarDate, setCalendarDate] = useState(new Date());
-  const [selectedCalendarDay, setSelectedCalendarDay] = useState(new Date().toISOString().slice(0, 10));
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState(localDateKey());
   const [showRestore, setShowRestore] = useState(false);
   const [restoreText, setRestoreText] = useState("");
   const [diagnosticReport, setDiagnosticReport] = useState(null);
@@ -232,7 +233,7 @@ export default function App() {
   const isTablet = windowWidth >= 700;
 
   const theme = THEMES[data.theme] || THEMES.light;
-  const upcomingCount = data.meetings.length;
+  const upcomingCount = upcomingMeetings(data.meetings).length;
   const completedTasks = useMemo(() => data.tasks.filter(task => task.done).length, [data.tasks]);
 
   useEffect(() => {
@@ -260,9 +261,9 @@ export default function App() {
             version: 2,
             settings: { ...makeInitialData().settings, ...(parsed.settings || {}) },
             profile: { ...makeInitialData().profile, ...(parsed.profile || {}) },
-            meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
-            notes: Array.isArray(parsed.notes) ? parsed.notes : [],
-            tasks: Array.isArray(parsed.tasks) ? parsed.tasks.map(task => ({ priority: "Обычный", ...task })) : []
+            meetings: Array.isArray(parsed.meetings) ? parsed.meetings.map(item => ({ archived: false, ...item })) : [],
+            notes: Array.isArray(parsed.notes) ? parsed.notes.map(item => ({ archived: false, ...item })) : [],
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks.map(task => ({ priority: "Обычный", archived: false, ...task })) : []
           };
           setData(normalized);
           if (!encryptedRaw) {
@@ -364,7 +365,7 @@ export default function App() {
     setEditingItemId(item?.id || null);
     setFormTitle(item?.title || "");
     setFormBody(item?.description || item?.body || "");
-    setFormDate(item?.date || item?.due || new Date().toISOString().slice(0, 10));
+    setFormDate(item?.date || item?.due || localDateKey());
     setFormTime(item?.time || "12:00");
     setFormPlace(item?.place || "");
   };
@@ -375,6 +376,14 @@ export default function App() {
     const cleanTitle = formTitle.trim();
     if (!cleanTitle) {
       Alert.alert("Нужно название", "Добавь короткое название, чтобы сохранить запись.");
+      return;
+    }
+    if (formType === "meeting" && (!isValidDateKey(formDate.trim()) || !isValidTime(formTime.trim()))) {
+      Alert.alert("Проверь дату и время", "Укажи существующую дату в формате ГГГГ-ММ-ДД и время в формате ЧЧ:ММ (00:00–23:59).");
+      return;
+    }
+    if (formType === "task" && formDate.trim() && formDate.trim() !== "Без срока" && !isValidDateKey(formDate.trim())) {
+      Alert.alert("Проверь срок", "Укажи существующую дату в формате ГГГГ-ММ-ДД.");
       return;
     }
     const id = editingItemId || formType + "-" + Date.now();
@@ -395,7 +404,7 @@ export default function App() {
     closeForm();
   };
 
-  const toggleTask = id => updateData({ tasks: data.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) });
+  const toggleTask = id => setData(current => ({ ...current, tasks: current.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) }));
 
   const deleteItem = (type, id) => {
     const labels = { meeting: "встречу", note: "заметку", task: "задачу" };
@@ -403,7 +412,7 @@ export default function App() {
       { text: "Отмена", style: "cancel" },
       { text: "Удалить", style: "destructive", onPress: () => {
         const key = type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
-        updateData({ [key]: data[key].filter(item => item.id !== id) });
+        setData(current => removeRecordAndRelations(current, type, id));
         if (type === "meeting") setSelectedMeeting(null);
       } }
     ]);
@@ -433,32 +442,13 @@ export default function App() {
       const parsedInput = JSON.parse(restoreText);
       const parsed = isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
-      if (!restored || !Array.isArray(restored.meetings) || !Array.isArray(restored.notes) || !Array.isArray(restored.tasks)) throw new Error("invalid backup");
-      const all = [...restored.meetings, ...restored.notes, ...restored.tasks];
-      const ids = all.map(item => item && item.id).filter(Boolean);
-      if (ids.length !== all.length || new Set(ids).size !== ids.length) throw new Error("duplicate or missing ids");
-      const knownIds = new Set(ids);
-      const normalize = items => items.map(item => ({
-        ...item,
-        relatedIds: [...new Set((Array.isArray(item.relatedIds) ? item.relatedIds : []).filter(id => knownIds.has(id)))]
-      }));
-      const safeRestored = {
-        ...makeInitialData(),
-        ...restored,
-        version: 2,
-        theme: restored.theme === "emerald" ? "emerald" : "light",
-        profile: { ...makeInitialData().profile, ...(restored.profile || {}) },
-        settings: { ...makeInitialData().settings, ...(restored.settings || {}) },
-        meetings: normalize(restored.meetings),
-        notes: normalize(restored.notes),
-        tasks: normalize(restored.tasks)
-      };
+      const safeRestored = normalizeData(restored, makeInitialData());
       Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
         { text: "Восстановить", onPress: () => { setData(safeRestored); setShowRestore(false); setRestoreText(""); Alert.alert("Готово", "Данные восстановлены. Проверь связанные записи."); } }
       ]);
     } catch (error) {
-      Alert.alert("Резервная копия не распознана", "Проверь JSON, наличие ID и отсутствие повторяющихся записей.");
+      Alert.alert("Резервная копия не распознана", "Проверь структуру, обязательные поля, идентификаторы и размер копии. Текущие данные не были заменены.");
     }
   };
 
@@ -489,8 +479,9 @@ export default function App() {
     checks.push({ name: "Уникальность идентификаторов", ok: ids.length === collections.length && new Set(ids).size === ids.length, detail: `${ids.length} записей; повторов: ${ids.length - new Set(ids).size}` });
 
     const knownIds = new Set(ids);
-    const brokenLinks = collections.reduce((count, item) => count + (Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => !knownIds.has(id)).length : 0), 0);
-    checks.push({ name: "Связи между записями", ok: brokenLinks === 0, detail: brokenLinks === 0 ? "Все ссылки ведут к существующим записям" : `Найдено ссылок на отсутствующие записи: ${brokenLinks}` });
+    const integrity = validateDataIntegrity(data);
+    const brokenLinks = integrity.dangling + integrity.asymmetric;
+    checks.push({ name: "Связи между записями", ok: brokenLinks === 0, detail: brokenLinks === 0 ? "Ссылки существуют и взаимны" : `Проблемных связей: ${brokenLinks} (битых: ${integrity.dangling}, невзаимных: ${integrity.asymmetric})` });
 
     const datedItems = [...data.meetings.map(item => item.date), ...data.tasks.map(item => item.due)].filter(value => value && value !== "Без даты" && value !== "Без срока");
     const invalidDates = datedItems.filter(value => !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)));
@@ -551,7 +542,7 @@ export default function App() {
       </View>
 
       <SectionTitle eyebrow="ВАШ РИТМ" title="Ближайшие встречи" theme={theme} action="Все ›" onAction={() => setActiveTab("meetings")} />
-      {data.meetings.length ? data.meetings.slice(0, 2).map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
+      {data.meetings.length ? upcomingMeetings(data.meetings).slice(0, 2).map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
 
       <View style={[styles.pikaCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <View style={[styles.pikaAvatar, { backgroundColor: theme.primarySoft }]}>
@@ -748,7 +739,7 @@ export default function App() {
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 10 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 11 · локальная версия</Text>
     </>
   );
 
@@ -819,7 +810,7 @@ export default function App() {
         </View>
       ) : null}
 
-      <Modal visible={Boolean(formType)} transparent animationType="slide" onRequestClose={closeForm}>
+      <Modal visible={Boolean(formType)} transparent animationType={Platform.OS === "android" ? "fade" : "slide"} statusBarTranslucent={false} hardwareAccelerated onRequestClose={closeForm}>
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <View style={[styles.modalHandle, { backgroundColor: theme.line }]} />
