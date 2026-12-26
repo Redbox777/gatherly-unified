@@ -16,6 +16,11 @@ function getAttachmentDirectory() {
   return directory;
 }
 
+export async function pickBackupFile() {
+  const result = await DocumentPicker.getDocumentAsync({ type: ["application/json", "text/plain", "application/octet-stream"], copyToCacheDirectory: true });
+  return result.canceled ? null : result.assets?.[0]?.uri || null;
+}
+
 export async function pickEncryptedAttachments(existing = []) {
   const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
   if (result.canceled) return existing;
@@ -98,7 +103,7 @@ export async function restoreAttachmentPayload(data) {
       for (const attachment of item.attachments || []) {
         if (typeof attachment.backupBase64 === "string") {
           const encrypted = await encryptPrivateText(attachment.backupBase64);
-          const destination = new File(directory, `restored-${Date.now()}-${safeFileName(attachment.name)}.mavika`);
+          const destination = new File(directory, `restored-${Date.now()}-${safeFileName(attachment.id || "item")}-${safeFileName(attachment.name)}.mavika`);
           await destination.write(encrypted);
           const { backupBase64, ...metadata } = attachment;
           attachments.push({ ...metadata, uri: destination.uri, encrypted: true });
