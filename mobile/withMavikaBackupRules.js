@@ -6,6 +6,7 @@ const LEGACY_RULES = `<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
   <exclude domain="database" path="RKStorage" />
   <exclude domain="sharedpref" path="SecureStore" />
+  <exclude domain="file" path="mavika-attachments" />
 </full-backup-content>
 `;
 
@@ -14,10 +15,12 @@ const ANDROID_12_RULES = `<?xml version="1.0" encoding="utf-8"?>
   <cloud-backup>
     <exclude domain="database" path="RKStorage" />
     <exclude domain="sharedpref" path="SecureStore" />
+    <exclude domain="file" path="mavika-attachments" />
   </cloud-backup>
   <device-transfer>
     <exclude domain="database" path="RKStorage" />
     <exclude domain="sharedpref" path="SecureStore" />
+    <exclude domain="file" path="mavika-attachments" />
   </device-transfer>
 </data-extraction-rules>
 `;
