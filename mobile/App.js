@@ -275,6 +275,9 @@ export default function App() {
   const [formDate, setFormDate] = useState("2026-12-30");
   const [formTime, setFormTime] = useState("12:00");
   const [formPlace, setFormPlace] = useState("");
+  const [formCategory, setFormCategory] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [pikaTipIndex, setPikaTipIndex] = useState(0);
   const [calendarDate, setCalendarDate] = useState(new Date());
@@ -422,9 +425,20 @@ export default function App() {
     setFormDate(item?.date || item?.due || localDateKey());
     setFormTime(item?.time || "12:00");
     setFormPlace(item?.place || "");
+    setFormCategory(item?.category || "");
   };
 
   const closeForm = () => { setFormType(null); setEditingItemId(null); };
+  const archiveItem = (type, id) => {
+    const key = collectionKey(type);
+    setData(current => {
+      const item = current[key].find(entry => entry.id === id);
+      if (!item) return current;
+      const archived = !item.archived;
+      const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+      return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived } : entry), history };
+    });
+  };
 
   const saveForm = async () => {
     const cleanTitle = formTitle.trim();
@@ -442,17 +456,17 @@ export default function App() {
     }
     const id = editingItemId || formType + "-" + Date.now();
     if (formType === "meeting") {
-      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), category: formCategory.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications) item = { ...item, notificationId: await scheduleRecordReminder(item, "meeting") };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
     } else if (formType === "note") {
-      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), updatedAt: new Date().toLocaleString("ru-RU"), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []) };
+      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(), updatedAt: new Date().toLocaleString("ru-RU"), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: data.tasks.find(entry => entry.id === editingItemId)?.priority || "Обычный", category: formCategory.trim(), relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications && !item.done) item = { ...item, notificationId: await scheduleRecordReminder(item, "task") };
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
@@ -660,46 +674,56 @@ export default function App() {
     );
   };
 
-  const renderMeetings = () => (
+  const renderMeetings = () => {
     <>
-      <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title="Мои встречи" theme={theme} />
+      <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title={showArchived ? "Архив встреч" : "Мои встречи"} theme={theme} />
+      <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по встречам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+      <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{upcomingCount} записей · сохраняются локально</Text>
       <ActionButton label="Открыть календарь" onPress={() => setActiveTab("calendar")} theme={theme} secondary />
       <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
-      {data.meetings.length ? data.meetings.map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Встреч пока нет" copy="Создай встречу, чтобы сохранить дату, время и место." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
+      {data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map(meeting => <View key={meeting.id}><MeetingCard meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} /><View style={styles.inlineActions}><Pressable onPress={() => archiveItem("meeting",meeting.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{meeting.archived ? "Вернуть" : "В архив"}</Text></Pressable></View></View>)}
     </>
   );
+  };
 
-  const renderNotes = () => (
+  const renderNotes = () => {
     <>
-      <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title="Заметки" theme={theme} />
+      <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title={showArchived ? "Архив заметок" : "Заметки"} theme={theme} />
+      <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по заметкам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+      <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве. Их можно связывать со встречами.</Text>
       <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
-      {data.notes.length ? data.notes.map(note => {
+      {data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.body,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map(note => {
         const related = getRelatedTitles(note);
         return (
           <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
             <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
+            {note.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{note.category}</Text> : null}
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
             {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
             <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
             <View style={styles.inlineActions}>
               <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
               <Pressable style={styles.inlineActionButton} onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
+              <Pressable style={styles.inlineActionButton} onPress={() => archiveItem("note",note.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{note.archived ? "Вернуть" : "В архив"}</Text></Pressable>
               <Pressable style={styles.inlineActionButton} onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
             </View>
           </View>
         );
-      }) : <EmptyState title="Заметок пока нет" copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action="Создать заметку" onAction={() => openForm("note")} />}
+      }) : <EmptyState title={showArchived ? "Архив пуст" : "Заметок пока нет"} copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action={!showArchived ? "Создать заметку" : undefined} onAction={() => openForm("note")} />}
     </>
   );
+  };
 
-  const renderTasks = () => (
+  const renderTasks = () => {
     <>
-      <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Мои задачи" theme={theme} />
+      <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title={showArchived ? "Архив задач" : "Мои задачи"} theme={theme} />
+      <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по задачам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+      <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
       <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
-      {data.tasks.length ? data.tasks.map(task => {
+      {data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map(task => {
         const related = getRelatedTitles(task);
         return (
           <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
@@ -710,16 +734,19 @@ export default function App() {
             </Pressable>
             <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
               <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
+              {task.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{task.category}</Text> : null}
               <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
               {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><Text style={[styles.textLink,{color:theme.primary}]}>⌑</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
           </View>
         );
-      }) : <EmptyState title="Список свободен" copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action="Добавить задачу" onAction={() => openForm("task")} />}
+      }) : <EmptyState title={showArchived ? "Архив пуст" : "Список свободен"} copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action={!showArchived ? "Добавить задачу" : undefined} onAction={() => openForm("task")} />}
     </>
   );
+  };
 
   const renderProfile = () => (
     <>
@@ -917,6 +944,8 @@ export default function App() {
                 <TextInput value={formDate} onChangeText={setFormDate} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
               </>
             )}
+            <Text style={[styles.inputLabel,{color:theme.ink}]}>Категория (необязательно)</Text>
+            <TextInput value={formCategory} onChangeText={setFormCategory} placeholder="Например, работа, личное, идеи" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} maxLength={40} />
             <ActionButton label="Сохранить" onPress={saveForm} theme={theme} />
             <ActionButton label="Отмена" onPress={closeForm} theme={theme} secondary />
           </View>
