@@ -6,8 +6,8 @@
 - The random data-encryption key is stored using expo-secure-store, backed by Android Keystore on Android and Keychain on Apple platforms. The key is never hard-coded or committed.
 - AsyncStorage stores only a versioned encrypted envelope (nonce + ciphertext + authentication tag), not the plaintext record JSON.
 - On first launch after this update, existing Build 6 / legacy plaintext records are read, normalized, encrypted, written to the new encrypted key, and only then are legacy plaintext keys removed. If decryption or migration fails, the app does not overwrite the existing data with demo values.
-- Backup export now produces an encrypted envelope. It is device-key-bound in this release; it can be restored on the same installation while its SecureStore key remains available. Cross-device portable backup with a user-controlled recovery secret is a separate future task.
-- Android backup rules explicitly exclude the AsyncStorage SQLite database (RKStorage) and SecureStore key material from both cloud backup and Android 12+ device-to-device transfer. This prevents restoring ciphertext without its device-bound key. The exported encrypted backup is also bound to the current installation key; it cannot be restored after uninstalling the app or on another device. A portable password-protected backup is a separate future task.
+- The local working dataset remains encrypted with the installation key. Portable export is separate: PBKDF2-HMAC-SHA256 (524,288 iterations) derives a key from a user password and a random 16-byte salt; AES-256-GCM encrypts the complete backup envelope. The password is not stored by the app and cannot be recovered. The portable file can be restored on another installation when the password is known.
+- Android backup rules explicitly exclude the AsyncStorage SQLite database (RKStorage) and SecureStore key material from both cloud backup and Android 12+ device-to-device transfer. This prevents restoring local ciphertext without its device-bound key. Use the separate password-protected portable backup file to move data between devices.
 
 ## Scope and limitations
 
@@ -27,3 +27,10 @@
 ## Required verification
 
 CI must run lockfile regeneration, npm ci, security smoke tests, npm audit, Expo Doctor, Android export, native prebuild, and Release APK assembly. Device testing must additionally verify first-run migration, subsequent encrypted reads/writes, backup export/restore, and behavior when the secure key is unavailable.
+
+## Build 11 additions
+
+- Meeting and task reminders are scheduled locally through the Android notification scheduler. No push token or server is used. Delivery timing remains subject to Android notification permission, battery optimization and OS scheduling policy.
+- Attachments are encrypted with the local AES-GCM key before being written to the app-owned document directory. The app allows files up to 5 MB each and 15 MB total per portable backup. Preview uses a temporary decrypted cache file; operating-system cache cleanup may remove that temporary preview.
+- Portable backup files contain the record data and attachment bytes inside the password-encrypted AES-GCM envelope. Keep the password separately from the backup file.
+- Do not share diagnostic reports or backup files publicly. Diagnostics must never include record text, file contents, keys or passwords.
