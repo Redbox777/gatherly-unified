@@ -14,7 +14,7 @@ assert(source.includes('detailActions: { width: "100%"'), "Actions must stay in 
 assert(source.includes('meetingCloseRow: { width: "100%", marginTop: 12'), "Close action must have a dedicated lower row with clear separation.");
 assert(source.includes('meetingCloseButton: { width: "100%", minHeight: 48'), "Close action must remain full-width and have a stable touch target.");
 assert(source.includes('calendarDay: { width: "14.2857%", minHeight: 44'), "Calendar days must occupy equal seven-column cells with adequate touch targets.");
-assert(source.includes("people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1)"), "Editing a meeting must preserve its participant count.");
+assert(source.includes("people: Number(formPeople)"), "Meeting participant count must be editable and validated.");
 assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must safely format missing or invalid dates.");
 assert(source.includes("taskCheckTouch: { width: 44, height: 44"), "Task checkboxes must have an accessible touch target.");
 assert(source.includes("pendingSnapshot = useRef(null)"), "Persistence must retain a pending latest snapshot.");
@@ -49,8 +49,12 @@ assert(source.includes('scheduleRecordReminder(item, "task")'), "Task reminders 
 
 assert(source.includes('requestLocalNotificationPermission'), "Local notification permission flow must be available.");
 assert(source.includes('Notifications.scheduleNotificationAsync'), "Local reminders must use the OS scheduler.");
-assert(source.includes('PBKDF2-HMAC-SHA256'), "Portable backup must use a password KDF.");
+const portableSource = fs.readFileSync(path.join(__dirname, "..", "src", "security", "MavikaPortableBackup.js"), "utf8");
+const attachmentSource = fs.readFileSync(path.join(__dirname, "..", "src", "security", "MavikaAttachments.js"), "utf8");
+assert(portableSource.includes('PBKDF2-HMAC-SHA256'), "Portable backup must use a password KDF.");
+assert(attachmentSource.includes('encryptPrivateText(base64)'), "File attachments must be encrypted before storage.");
 assert(source.includes('pickEncryptedAttachments'), "Encrypted file attachments must be selectable.");
+assert(source.includes('<StatusBar barStyle={theme.statusBarStyle} backgroundColor={theme.background} animated={false} />'), "The form modal must set a stable Android status bar style.");
 assert(source.includes('animationType={Platform.OS === "android" ? "fade" : "slide"}'), "Android modal transition must remain fade-based.");
 assert(source.includes('persistenceRetryCount.current <= 5'), "Persistence retry must be bounded.");
 assert(source.includes('repeatRule: formRepeat'), "Recurring meeting rule must be persisted.");
