@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
-import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
+import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
 import {
   Alert,
@@ -281,6 +281,7 @@ export default function App() {
   const [formTime, setFormTime] = useState("12:00");
   const [formPlace, setFormPlace] = useState("");
   const [formCategory, setFormCategory] = useState("");
+  const [formRepeat, setFormRepeat] = useState("none");
   const [searchQuery, setSearchQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
@@ -451,6 +452,7 @@ export default function App() {
     setFormTime(item?.time || "12:00");
     setFormPlace(item?.place || "");
     setFormCategory(item?.category || "");
+    setFormRepeat(item?.repeatRule || "none");
   };
 
   const recordHistory = (action, type, item) => {
@@ -488,7 +490,7 @@ export default function App() {
     }
     const id = editingItemId || formType + "-" + Date.now();
     if (formType === "meeting") {
-      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), category: formCategory.trim(), relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: (data.meetings.find(entry => entry.id === editingItemId)?.people ?? 1), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       if (data.settings.notifications) item = { ...item, notificationId: await scheduleRecordReminder(item, "meeting") };
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
@@ -681,7 +683,7 @@ export default function App() {
       </View>
 
       <SectionTitle eyebrow="ВАШ РИТМ" title="Ближайшие встречи" theme={theme} action="Все ›" onAction={() => setActiveTab("meetings")} />
-      {data.meetings.length ? upcomingMeetings(data.meetings).slice(0, 2).map(meeting => <MeetingCard key={meeting.id} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
+      {upcomingMeetings(data.meetings).length ? upcomingMeetings(data.meetings).slice(0, 2).map(meeting => <MeetingCard key={meeting.occurrenceKey} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(item => item.id === meeting.seriesId) || meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
 
       <View style={[styles.pikaCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <View style={[styles.pikaAvatar, { backgroundColor: theme.primarySoft }]}>
@@ -715,7 +717,7 @@ export default function App() {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
     while (cells.length % 7) cells.push(null);
-    const dayMeetings = data.meetings.filter(item => item.date === selectedCalendarDay);
+    const dayMeetings = data.meetings.filter(item => meetingOccursOnDate(item, selectedCalendarDay)).map(item => ({ ...item, date: selectedCalendarDay }));
     const monthName = calendarDate.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
     return (
       <>
@@ -729,7 +731,7 @@ export default function App() {
           <View style={styles.calendarGrid}>{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>)}</View>
           <View style={styles.calendarGrid}>{cells.map((day, index) => {
             const dateKey = day ? `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`;
-            const hasMeeting = day && data.meetings.some(item => item.date === dateKey);
+            const hasMeeting = day && data.meetings.some(item => meetingOccursOnDate(item, dateKey));
             const active = dateKey === selectedCalendarDay;
             return <Pressable key={dateKey} disabled={!day} onPress={() => setSelectedCalendarDay(dateKey)} style={[styles.calendarDay, active && { backgroundColor: theme.primarySoft }]}>
               <Text style={[styles.calendarDayText, { color: active ? theme.primary : theme.ink }]}>{day || ""}</Text>
@@ -1014,6 +1016,14 @@ export default function App() {
                 <TextInput value={formTime} onChangeText={setFormTime} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
                 <Text style={[styles.inputLabel, { color: theme.ink }]}>Место</Text>
                 <TextInput value={formPlace} onChangeText={setFormPlace} placeholder="Где встретимся?" placeholderTextColor={theme.muted} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+                <Text style={[styles.inputLabel,{color:theme.ink}]}>Повторение</Text>
+                <View style={styles.themeChoices}>
+                  {[
+                    ["none","Нет"],["daily","Каждый день"],["weekly","Каждую неделю"],["monthly","Каждый месяц"]
+                  ].map(([value,label]) => <Pressable key={value} onPress={() => setFormRepeat(value)} style={[styles.themeChoice,{minHeight:48,backgroundColor:formRepeat===value?theme.primarySoft:theme.surface,borderColor:formRepeat===value?theme.primary:theme.line}]}>
+                    <Text style={[styles.themeChoiceText,{color:theme.ink}]}>{label}</Text>
+                  </Pressable>)}
+                </View>
                 <Text style={[styles.inputLabel, { color: theme.ink }]}>Описание (необязательно)</Text>
                 <TextInput value={formBody} onChangeText={setFormBody} placeholder="Детали встречи" placeholderTextColor={theme.muted} style={[styles.input, styles.multilineInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} multiline />
               </>
@@ -1093,6 +1103,7 @@ export default function App() {
               <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.date} · {selectedMeeting?.time}</Text>
               <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.place}</Text>
               <Text style={[styles.bodyCopy, { color: theme.muted }]}>{selectedMeeting?.people} участника</Text>
+              {selectedMeeting?.repeatRule && selectedMeeting.repeatRule !== "none" ? <Text style={[styles.bodyCopy,{color:theme.primary}]}>Повторяется: {({daily:"каждый день",weekly:"каждую неделю",monthly:"каждый месяц"})[selectedMeeting.repeatRule]}</Text> : null}
               {selectedMeeting?.description ? <Text style={[styles.bodyCopy, { color: theme.ink, marginTop: 10 }]}>{selectedMeeting.description}</Text> : null}
               {getRelatedTitles(selectedMeeting || {}).length ? <Text style={[styles.bodyCopy, { color: theme.primary }]}>Связанные записи: {getRelatedTitles(selectedMeeting || {}).join(" · ")}</Text> : null}
             </ScrollView>
