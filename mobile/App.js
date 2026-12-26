@@ -3,6 +3,7 @@ import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -266,6 +267,8 @@ export default function App() {
   const [data, setData] = useState(makeInitialData);
   const pendingSnapshot = useRef(null);
   const persistenceRunning = useRef(false);
+  const persistenceRetryCount = useRef(0);
+  const [persistenceRetry, setPersistenceRetry] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
@@ -368,16 +371,31 @@ export default function App() {
           }
         }
       } catch (error) {
-        Alert.alert("Не удалось сохранить", "Зашифрованные данные не удалось записать. Проверь свободное место на устройстве.");
+        persistenceRetryCount.current += 1;
+        if (persistenceRetryCount.current <= 5) {
+          const delay = Math.min(30000, 1000 * (2 ** (persistenceRetryCount.current - 1)));
+          setTimeout(() => setPersistenceRetry(value => value + 1), delay);
+        } else {
+          Alert.alert("Не удалось сохранить", "MAVIKA не смогла записать последние изменения после нескольких попыток. Они пока остаются в памяти приложения. Проверь свободное место и доступ к защищённому хранилищу.");
+        }
       } finally {
         persistenceRunning.current = false;
-        // A failed snapshot remains pending and will be retried on the next
-        // data change; successful bursts are drained by the loop above.
+        if (pendingSnapshot.current === null) persistenceRetryCount.current = 0;
       }
     };
 
     persistPendingSnapshot();
-  }, [data, hydrated, storageReady]);
+  }, [data, hydrated, storageReady, persistenceRetry]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active" && pendingSnapshot.current !== null && !persistenceRunning.current) {
+        persistenceRetryCount.current = 0;
+        setPersistenceRetry(value => value + 1);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
 
   const updateData = patch => setData(current => ({ ...current, ...patch }));
 
