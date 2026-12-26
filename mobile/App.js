@@ -852,9 +852,9 @@ export default function App() {
         <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Календарь" theme={theme} />
         <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           <View style={styles.calendarHeader}>
-            <Pressable accessibilityRole="button" onPress={() => setCalendarDate(new Date(year, month - 1, 1))}><Text style={[styles.calendarArrow, { color: theme.primary }]}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month - 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}>‹</Text></Pressable>
             <Text style={[styles.settingTitle, { color: theme.ink, textTransform: "capitalize" }]}>{monthName}</Text>
-            <Pressable accessibilityRole="button" onPress={() => setCalendarDate(new Date(year, month + 1, 1))}><Text style={[styles.calendarArrow, { color: theme.primary }]}>›</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month + 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}>›</Text></Pressable>
           </View>
           <View style={styles.calendarGrid}>{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>)}</View>
           <View style={styles.calendarGrid}>{cells.map((day, index) => {
@@ -887,11 +887,12 @@ export default function App() {
   };
 
   const renderMeetings = () => {
+    const nextMeetingDates = new Map(data.meetings.map(item => [item.id, upcomingMeetings([item])[0]?.date || item.date || "9999-12-31"]));
     const visibleMeetings = data.meetings
       .filter(item => Boolean(item.archived) === showArchived)
       .filter(item => !categoryFilter || item.category === categoryFilter)
       .filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
-      .sort((a,b) => (upcomingMeetings([a])[0]?.date || a.date || "").localeCompare(upcomingMeetings([b])[0]?.date || b.date || "") || String(a.time || "").localeCompare(String(b.time || "")));
+      .sort((a,b) => String(nextMeetingDates.get(a.id)).localeCompare(String(nextMeetingDates.get(b.id))) || String(a.time || "").localeCompare(String(b.time || "")));
     return (
       <>
         <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title={showArchived ? "Архив встреч" : "Мои встречи"} theme={theme} />
