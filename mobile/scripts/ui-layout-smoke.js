@@ -11,8 +11,10 @@ assert(source.includes('meetingActionGrid: { flexDirection: "row", alignItems: "
 assert(source.includes('detailCard: { width: "100%", maxWidth: 540, maxHeight: "86%"'), "Meeting details must be bounded by the viewport.");
 assert(source.includes('<ScrollView\n              style={styles.detailScroll}'), "Long meeting details must scroll.");
 assert(source.includes('detailActions: { width: "100%"'), "Actions must stay in a separate full-width footer.");
-assert(source.includes('meetingCloseRow: { width: "100%", marginTop: 12'), "Close action must have a dedicated lower row with clear separation.");
-assert(source.includes('meetingCloseButton: { width: "100%", minHeight: 48'), "Close action must remain full-width and have a stable touch target.");
+assert(source.includes('detailBackdropTap: { position: "absolute"'), "Meeting details must have a dedicated backdrop dismissal target.");
+assert(source.includes('onPress={() => setSelectedMeeting(null)}'), "Tapping outside meeting details must close the modal.");
+assert(!source.includes('label="Закрыть"'), "Meeting details must not include a separate close button.");
+assert(source.includes('icon={icon}') && source.includes('lucide-react-native'), "Navigation must use a consistent vector icon library.");
 assert(source.includes('calendarDay: { width: "14.2857%", minHeight: 44'), "Calendar days must occupy equal seven-column cells with adequate touch targets.");
 assert(source.includes("people: Number(formPeople)"), "Meeting participant count must be editable and validated.");
 assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must safely format missing or invalid dates.");
