@@ -914,71 +914,81 @@ export default function App() {
   };
 
   const renderNotes = () => {
+    const visibleNotes = data.notes
+      .filter(item => Boolean(item.archived) === showArchived)
+      .filter(item => !categoryFilter || item.category === categoryFilter)
+      .filter(item => !searchQuery.trim() || [item.title,item.body,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
+      .sort((a,b) => String(b.updatedAtISO || "").localeCompare(String(a.updatedAtISO || "")));
     return (
-    <>
-      <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title={showArchived ? "Архив заметок" : "Заметки"} theme={theme} />
-      <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по заметкам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
-      {renderCategoryFilters("notes")}
-      <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
-      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве. Их можно связывать со встречами.</Text>
-      <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
-      {data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.body,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(b.updatedAtISO || "").localeCompare(String(a.updatedAtISO || ""))).length ? data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.body,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(b.updatedAtISO || "").localeCompare(String(a.updatedAtISO || ""))).map(note => {
-        const related = getRelatedTitles(note);
-        return (
-          <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-            <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
-            {note.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{note.category}</Text> : null}
-            {(note.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
-            {(note.attachments || []).length ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Вложений: {note.attachments.length}</Text> : null}
-            <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
-            {related.length ? <><Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text><Pressable onPress={() => unlinkAllRelations("note",note.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable></> : null}
-            <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
-            <View style={styles.inlineActions}>
-              <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
-              <Pressable style={styles.inlineActionButton} onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
-              <Pressable style={styles.inlineActionButton} onPress={() => archiveItem("note",note.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{note.archived ? "Вернуть" : "В архив"}</Text></Pressable>
-              <Pressable style={styles.inlineActionButton} onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
+      <>
+        <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title={showArchived ? "Архив заметок" : "Заметки"} theme={theme} />
+        <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по заметкам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+        {renderCategoryFilters("notes")}
+        <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
+        <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве. Их можно связывать со встречами.</Text>
+        <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
+        {visibleNotes.length ? visibleNotes.map(note => {
+          const related = getRelatedTitles(note);
+          return (
+            <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+              <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
+              {note.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{note.category}</Text> : null}
+              {(note.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
+              <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
+              {related.length ? <><Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text><Pressable onPress={() => unlinkAllRelations("note",note.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable></> : null}
+              <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
+              <View style={styles.inlineActions}>
+                <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
+                <Pressable style={styles.inlineActionButton} onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
+                <Pressable style={styles.inlineActionButton} onPress={() => archiveItem("note",note.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{note.archived ? "Вернуть" : "В архив"}</Text></Pressable>
+                <Pressable style={styles.inlineActionButton} onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
+              </View>
             </View>
-          </View>
-        );
-      }) : <EmptyState title={showArchived ? "Архив пуст" : "Заметок пока нет"} copy="Сохраняй идеи, мысли и важную информацию." theme={theme} action={!showArchived ? "Создать заметку" : undefined} onAction={() => openForm("note")} />}
-    </>
-  );
+          );
+        }) : <EmptyState title={showArchived ? "Архив пуст" : "Заметок не найдено"} copy="Попробуй изменить запрос или создай новую заметку." theme={theme} action={!showArchived ? "Создать заметку" : undefined} onAction={() => openForm("note")} />}
+      </>
+    );
   };
 
   const renderTasks = () => {
+    const visibleTasks = data.tasks
+      .filter(item => Boolean(item.archived) === showArchived)
+      .filter(item => !categoryFilter || item.category === categoryFilter)
+      .filter(item => !searchQuery.trim() || [item.title,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
+      .sort((a,b) => String(a.due || "9999-12-31").localeCompare(String(b.due || "9999-12-31")) || Number(a.done)-Number(b.done));
     return (
-    <>
-      <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title={showArchived ? "Архив задач" : "Мои задачи"} theme={theme} />
-      <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по задачам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
-      {renderCategoryFilters("tasks")}
-      <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
-      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
-      <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
-      {data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(a.due || "").localeCompare(String(b.due || "")) || Number(a.done)-Number(b.done)).length ? data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(a.due || "").localeCompare(String(b.due || "")) || Number(a.done)-Number(b.done)).map(task => {
-        const related = getRelatedTitles(task);
-        return (
-          <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-            <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
-              <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
-                {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
-              </View>
-            </Pressable>
-            <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
-              <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
-              {task.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{task.category}</Text> : null}
+      <>
+        <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title={showArchived ? "Архив задач" : "Мои задачи"} theme={theme} />
+        <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по задачам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+        {renderCategoryFilters("tasks")}
+        <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
+        <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
+        <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
+        {visibleTasks.length ? visibleTasks.map(task => {
+          const related = getRelatedTitles(task);
+          return (
+            <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+              <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
+                <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
+                  {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
+                </View>
+              </Pressable>
+              <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
+                <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
+                {task.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{task.category}</Text> : null}
+                <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
+                {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
+              </Pressable>
               {(task.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
-              <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
-              {related.length ? <><Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text><Pressable onPress={() => unlinkAllRelations("task",task.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable></> : null}
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><Text style={[styles.textLink,{color:theme.primary}]}>⌑</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
-          </View>
-        );
-      }) : <EmptyState title={showArchived ? "Архив пуст" : "Список свободен"} copy="Добавь задачу, чтобы ничего важного не потерялось." theme={theme} action={!showArchived ? "Добавить задачу" : undefined} onAction={() => openForm("task")} />}
-    </>
-  );
+              {related.length ? <Pressable onPress={() => unlinkAllRelations("task",task.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable> : null}
+              <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><Text style={[styles.textLink,{color:theme.primary}]}>⌑</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
+            </View>
+          );
+        }) : <EmptyState title={showArchived ? "Архив пуст" : "Задачи не найдены"} copy="Попробуй изменить запрос или добавь новую задачу." theme={theme} action={!showArchived ? "Добавить задачу" : undefined} onAction={() => openForm("task")} />}
+      </>
+    );
   };
 
   const renderProfile = () => (
