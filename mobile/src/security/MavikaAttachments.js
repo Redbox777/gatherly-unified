@@ -99,7 +99,8 @@ export async function addAttachmentPayloadForBackup(data) {
         const backupBase64 = await decryptPrivateText(await file.text());
         attachments.push({ ...attachment, backupBase64 });
       }
-      return { ...item, attachments };
+      const { notificationIds, notificationId, ...portableItem } = item;
+      return { ...portableItem, attachments };
     }));
   }
   return result;
