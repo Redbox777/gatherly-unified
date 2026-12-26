@@ -68,6 +68,9 @@ jobs:
       - name: Verify domain integrity and date regressions
         run: npm run domain:smoke
 
+      - name: Verify local notification scheduling contract
+        run: npm run notifications:smoke
+
       - name: Verify portable backup cryptography contract
         run: npm run portable:smoke
 
