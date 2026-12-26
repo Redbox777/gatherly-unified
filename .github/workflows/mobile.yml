@@ -10,6 +10,7 @@ on:
       - feature/mavika-mobile-first-app
       - feature/mavika-build-11
       - feature/mavika-build-12
+      - feature/mavika-0.4.0-architecture
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
@@ -42,15 +43,15 @@ jobs:
       - name: Resolve lockfile for pinned Expo SDK dependencies
         run: npm install --package-lock-only --ignore-scripts
 
-      - name: Commit generated lockfile on Build 12 branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/mavika-build-12'
+      - name: Commit generated lockfile on architecture branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/mavika-0.4.0-architecture'
         run: |
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
-            git commit -m "chore(mavika): lock Build 12 dependencies [skip ci]"
-            git push origin HEAD:feature/mavika-build-12
+            git commit -m "chore(mavika): lock MAVIKA 0.4.0 dependencies [skip ci]"
+            git push origin HEAD:feature/mavika-0.4.0-architecture
           fi
 
       - name: Install dependencies from regenerated lockfile
@@ -67,6 +68,12 @@ jobs:
 
       - name: Verify domain integrity and date regressions
         run: npm run domain:smoke
+
+      - name: Verify schema migration and forward-compatibility
+        run: npm run migrations:smoke
+
+      - name: Verify modular architecture contracts
+        run: npm run architecture:smoke
 
       - name: Verify local notification scheduling contract
         run: npm run notifications:smoke
@@ -106,6 +113,7 @@ jobs:
           grep -q 'domain="database" path="RKStorage"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
           grep -q 'domain="sharedpref" path="SecureStore"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
           grep -q 'domain="file" path="mavika-attachments"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
+          grep -q 'domain="file" path="SQLite"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
           grep -q '<device-transfer>' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
 
       - name: Assemble standalone release APK (bundled JavaScript)
@@ -115,7 +123,7 @@ jobs:
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAVIKA-0.3.0-build-12-android
+          name: MAVIKA-0.4.0-architecture-build-13-android
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
