@@ -1215,15 +1215,7 @@ export default function App() {
                     <Text style={[styles.themeChoiceText,{color:theme.ink}]}>{label}</Text>
                   </Pressable>)}
                 </View>
-                {formType === "task" ? <>
-                <Text style={[styles.inputLabel,{color:theme.ink}]}>Приоритет</Text>
-                <View style={styles.themeChoices}>
-                  {["Низкий","Обычный","Высокий"].map(value => <Pressable key={value} onPress={() => setFormPriority(value)} style={[styles.themeChoice,{minHeight:44,backgroundColor:formPriority===value?theme.primarySoft:theme.surface,borderColor:formPriority===value?theme.primary:theme.line}]}>
-                    <Text style={[styles.themeChoiceText,{color:theme.ink}]}>{value}</Text>
-                  </Pressable>)}
-                </View>
-              </> : null}
-              <Text style={[styles.inputLabel, { color: theme.ink }]}>Описание (необязательно)</Text>
+                <Text style={[styles.inputLabel, { color: theme.ink }]}>Описание (необязательно)</Text>
                 <TextInput value={formBody} onChangeText={setFormBody} placeholder="Детали встречи" placeholderTextColor={theme.muted} style={[styles.input, styles.multilineInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} multiline />
               </>
             ) : formType === "note" ? (
@@ -1235,6 +1227,12 @@ export default function App() {
               <>
                 <Text style={[styles.inputLabel, { color: theme.ink }]}>Срок (ГГГГ-ММ-ДД)</Text>
                 <TextInput value={formDate} onChangeText={setFormDate} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} />
+                <Text style={[styles.inputLabel,{color:theme.ink}]}>Приоритет</Text>
+                <View style={styles.themeChoices}>
+                  {["Низкий","Обычный","Высокий"].map(value => <Pressable key={value} onPress={() => setFormPriority(value)} style={[styles.themeChoice,{minHeight:44,backgroundColor:formPriority===value?theme.primarySoft:theme.surface,borderColor:formPriority===value?theme.primary:theme.line}]}>
+                    <Text style={[styles.themeChoiceText,{color:theme.ink}]}>{value}</Text>
+                  </Pressable>)}
+                </View>
               </>
             )}
             <Text style={[styles.inputLabel,{color:theme.ink}]}>Категория (необязательно)</Text>
