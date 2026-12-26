@@ -631,6 +631,7 @@ export default function App() {
       const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
       const portableBackup = await encryptPortableBackup(payload, backupPassword);
       const backupFile = new File(Paths.cache, `MAVIKA-backup-${Date.now()}.mavika`);
+      backupFile.create({ overwrite: true });
       await backupFile.write(portableBackup);
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(backupFile.uri, { mimeType: "application/json", dialogTitle: "Сохранить резервную копию MAVIKA" });
