@@ -295,7 +295,6 @@ export default function App() {
 
     persistenceRunning.current = true;
     const persistPendingSnapshot = async () => {
-      let failed = false;
       try {
         while (pendingSnapshot.current !== null) {
           const snapshot = pendingSnapshot.current;
@@ -310,15 +309,11 @@ export default function App() {
           }
         }
       } catch (error) {
-        failed = true;
         Alert.alert("Не удалось сохранить", "Зашифрованные данные не удалось записать. Проверь свободное место на устройстве.");
       } finally {
         persistenceRunning.current = false;
         // A failed snapshot remains pending and will be retried on the next
         // data change; successful bursts are drained by the loop above.
-        if (!failed && pendingSnapshot.current !== null) {
-          persistPendingSnapshot();
-        }
       }
     };
 
