@@ -1,6 +1,6 @@
 # MAVIKA mobile client
 
-## MAVIKA 0.3.0 — Build 3 (Offline Core Upgrade)
+## MAVIKA 0.3.0 — Build 11 (Stability and Offline Workflow Upgrade)
 
 MAVIKA is a mobile-first, offline-first personal space. The app opens directly into a local demo profile; no account, password, server or network connection is required.
 
@@ -25,7 +25,7 @@ Native Android home-screen widgets are not yet shipped; Build 11 prepares a stab
 - Notes: create, edit and delete.
 - Tasks: create, edit, complete and delete; due date and priority field.
 - Local persistence with AsyncStorage and migration from the 0.2.x storage key/schema.
-- JSON backup export through the Android share sheet and restore from pasted JSON.
+- Password-protected portable backup file export/import, including encrypted attachment payloads.
 - Local diagnostics for storage readability, data structure and duplicate record IDs; diagnostic report can be shared.
 
 ### Deliberately deferred
