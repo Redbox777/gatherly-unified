@@ -280,6 +280,11 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [activeTab, setActiveTab] = useState("home");
+  useEffect(() => {
+    setSearchQuery("");
+    setCategoryFilter("");
+    setShowArchived(false);
+  }, [activeTab]);
   const [formType, setFormType] = useState(null);
   const [editingItemId, setEditingItemId] = useState(null);
   const [formTitle, setFormTitle] = useState("");
