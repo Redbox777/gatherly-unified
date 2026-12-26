@@ -105,6 +105,7 @@ export default function App() {
   const [persistenceRetry, setPersistenceRetry] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
+  const [storageError, setStorageError] = useState(null);
   const [activeTab, setActiveTab] = useState("home");
   useEffect(() => {
     setSearchQuery("");
@@ -159,6 +160,7 @@ export default function App() {
           const message = error?.code === "MAVIKA_SCHEMA_NEWER"
             ? "Эта база создана более новой версией MAVIKA. Данные сохранены без изменений. Установи совместимую версию приложения."
             : "Не удалось безопасно открыть локальную базу. Исходные данные не будут перезаписаны демонстрационными значениями. Проверь резервную копию.";
+          setStorageError(message);
           Alert.alert("Защита локальных данных", message);
         }
       } finally { if (mounted) setHydrated(true); }
@@ -921,6 +923,16 @@ export default function App() {
       <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 13 · локальная версия</Text>
     </>
   );
+
+  if (hydrated && !storageReady) {
+    return (
+      <View style={[styles.loadingOverlay, { backgroundColor: THEMES.light.background, padding: 28 }]}>
+        <BrandMark theme={THEMES.light} />
+        <Text style={{ color: THEMES.light.ink, fontSize: 17, fontWeight: "800", textAlign: "center" }}>Локальные данные защищены</Text>
+        <Text style={{ color: THEMES.light.muted, fontSize: 13, lineHeight: 20, textAlign: "center" }}>{storageError || "Не удалось открыть базу данных. Приложение временно заблокировано, чтобы не перезаписать существующие данные."}</Text>
+      </View>
+    );
+  }
 
   const currentTitle = ({ home: "Обзор", meetings: "Встречи", calendar: "Календарь", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор";
 
