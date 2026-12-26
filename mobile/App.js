@@ -22,7 +22,7 @@ import {
   useWindowDimensions
 } from "react-native";
 import * as Notifications from "expo-notifications";
-import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton } from "./src/components/MavikaUI";
+import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, MavikaIcon } from "./src/components/MavikaUI";
 import { styles } from "./src/theme/MavikaStyles";
 import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/storage/MavikaLocalRepository";
 import { migrateSnapshot } from "./src/domain/MavikaMigrations";
@@ -32,35 +32,37 @@ import { MAVIKA_TABS } from "./src/navigation/MavikaNavigation";
 const THEMES = {
   light: {
     name: "Светлая",
-    background: "#F4F7FA",
+    background: "#F5F7F9",
     surface: "#FFFFFF",
-    surfaceSoft: "#EDF2F6",
-    ink: "#142B45",
-    muted: "#738296",
-    line: "#E1E8EF",
-    primary: "#087F79",
-    primarySoft: "#DDF2EC",
-    accent: "#23B7B0",
-    hero: "#EAF1F7",
-    heroInk: "#142B45",
-    danger: "#A64A5B",
-    shadow: "#12313A"
+    surfaceSoft: "#EEF2F4",
+    ink: "#10263B",
+    muted: "#66798B",
+    line: "#DCE4E9",
+    primary: "#087F6E",
+    primaryText: "#FFFFFF",
+    primarySoft: "#E3F1EC",
+    accent: "#159F9A",
+    hero: "#102B40",
+    heroInk: "#F6FAFC",
+    danger: "#B44752",
+    shadow: "#071D2F"
   },
   emerald: {
-    name: "Изумрудная",
-    background: "#092F32",
-    surface: "#104044",
-    surfaceSoft: "#174D4D",
-    ink: "#F1FBF7",
-    muted: "#A8C6BE",
-    line: "#24585A",
-    primary: "#39C7A8",
-    primarySoft: "#1B5B53",
-    accent: "#78E0C8",
-    hero: "#124B48",
-    heroInk: "#F1FBF7",
-    danger: "#F0A2A8",
-    shadow: "#001D20"
+    name: "Тёмная",
+    background: "#0B1724",
+    surface: "#122334",
+    surfaceSoft: "#1A3042",
+    ink: "#EDF3F7",
+    muted: "#9BAAB6",
+    line: "#294052",
+    primary: "#36B995",
+    primaryText: "#062A27",
+    primarySoft: "#183D3B",
+    accent: "#48BDB6",
+    hero: "#0F2B3C",
+    heroInk: "#F4FAFA",
+    danger: "#F08B8F",
+    shadow: "#020B12"
   }
 };
 
@@ -920,7 +922,7 @@ export default function App() {
           <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
         </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 13 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 14 · локальная версия</Text>
     </>
   );
 
@@ -956,9 +958,9 @@ export default function App() {
         {isTablet ? (
           <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
             <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
-            {MAVIKA_TABS.map(({ key, symbol, label }) => (
+            {MAVIKA_TABS.map(({ key, icon, label }) => (
               <Pressable key={key} onPress={() => setActiveTab(key)} style={[styles.sideNavItem, activeTab === key && { backgroundColor: theme.primarySoft }]}>
-                <Text style={[styles.sideNavSymbol, { color: activeTab === key ? theme.primary : theme.muted }]}>{symbol}</Text>
+                <MavikaIcon name={icon} size={19} color={activeTab === key ? theme.primary : theme.muted} />
                 <Text style={[styles.sideNavLabel, { color: activeTab === key ? theme.primary : theme.ink }]}>{label}</Text>
               </Pressable>
             ))}
@@ -984,7 +986,7 @@ export default function App() {
       {!isTablet ? (
         <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
           <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
-            {MAVIKA_TABS.map(({ key, symbol, label }) => <TabButton key={key} label={label} symbol={symbol} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
+            {MAVIKA_TABS.map(({ key, icon, label }) => <TabButton key={key} label={label} icon={icon} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
           </View>
         </View>
       ) : null}
@@ -1096,6 +1098,7 @@ export default function App() {
 
       <Modal visible={Boolean(selectedMeeting)} transparent animationType="fade" onRequestClose={() => setSelectedMeeting(null)}>
         <View style={styles.detailBackdrop}>
+          <Pressable style={styles.detailBackdropTap} onPress={() => setSelectedMeeting(null)} accessibilityRole="button" accessibilityLabel="Закрыть окно встречи" />
           <View style={[styles.detailCard, { backgroundColor: theme.background }]}>
             <ScrollView
               style={styles.detailScroll}
@@ -1121,9 +1124,6 @@ export default function App() {
                 <ActionButton label="Изменить" onPress={() => { const item = selectedMeeting; setSelectedMeeting(null); openForm("meeting", item); }} theme={theme} secondary grid />
                 <ActionButton label="Удалить" onPress={() => deleteItem("meeting", selectedMeeting.id)} theme={theme} secondary grid />
               </View>
-              <View style={styles.meetingCloseRow}>
-              <ActionButton label="Закрыть" onPress={() => setSelectedMeeting(null)} theme={theme} secondary meetingClose />
-            </View>
             </View>
           </View>
         </View>
@@ -1132,7 +1132,9 @@ export default function App() {
       {!hydrated ? (
         <View style={[styles.loadingOverlay, { backgroundColor: theme.background }]}>
           <BrandMark theme={theme} />
-          <Text style={[styles.loadingText, { color: theme.ink }]}>Открываем MAVIKA…</Text>
+          <Text style={styles.splashTitle}>MAVIKA</Text>
+          <Text style={styles.splashTagline}>Твоя жизнь — в одном пространстве.</Text>
+          <Text style={[styles.loadingText, { color: theme.muted, marginTop: 10 }]}>Открываем личное пространство…</Text>
         </View>
       ) : null}
     </View>
