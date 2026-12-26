@@ -556,7 +556,7 @@ export default function App() {
       Alert.alert("Проверь дату и время", "Укажи существующую дату в формате ГГГГ-ММ-ДД и время в формате ЧЧ:ММ (00:00–23:59).");
       return;
     }
-    if (formType === "meeting" && (!/^\\d+$/.test(formPeople) || Number(formPeople) < 1 || Number(formPeople) > 50)) { Alert.alert("Проверь участников", "Укажи число от 1 до 50."); return; }
+    if (formType === "meeting" && (!/^\d+$/.test(formPeople) || Number(formPeople) < 1 || Number(formPeople) > 50)) { Alert.alert("Проверь участников", "Укажи число от 1 до 50."); return; }
     if (formType === "task" && formDate.trim() && formDate.trim() !== "Без срока" && !isValidDateKey(formDate.trim())) {
       Alert.alert("Проверь срок", "Укажи существующую дату в формате ГГГГ-ММ-ДД.");
       return;
