@@ -48,8 +48,8 @@ export async function encryptPortableBackup(plaintext, password) {
 }
 
 export async function decryptPortableBackup(envelopeText, password) {
-  if (typeof password !== "string" || password.length < 12) {
-    throw new Error("Укажи пароль резервной копии (не менее 12 символов).");
+  if (typeof password !== "string" || password.length < 12 || password.length > 256) {
+    throw new Error("Укажи пароль резервной копии длиной от 12 до 256 символов.");
   }
   if (typeof envelopeText === "string" && envelopeText.length > 30 * 1024 * 1024) throw new Error("Файл резервной копии слишком большой.");
   const envelope = typeof envelopeText === "string" ? JSON.parse(envelopeText) : envelopeText;
