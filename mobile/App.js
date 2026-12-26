@@ -639,7 +639,7 @@ export default function App() {
         queueAttachmentCleanup(removedItem?.attachments || []);
         setData(current => {
           const next = removeRecordAndRelations(current, type, id);
-          next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removed?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+          next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removedItem?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
           return next;
         });
         if (type === "meeting") setSelectedMeeting(null);
