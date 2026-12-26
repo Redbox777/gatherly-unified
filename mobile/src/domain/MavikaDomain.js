@@ -38,29 +38,65 @@ export function normalizeData(input, defaults) {
     if (!Array.isArray(input[key])) throw new Error(`Коллекция ${key} отсутствует или повреждена.`);
     if (input[key].length > 10000) throw new Error("Слишком много записей в резервной копии.");
   }
+  if (input.profile !== undefined && (!input.profile || typeof input.profile !== "object" || Array.isArray(input.profile))) throw new Error("Некорректный профиль.");
+  if (input.settings !== undefined && (!input.settings || typeof input.settings !== "object" || Array.isArray(input.settings))) throw new Error("Некорректные настройки.");
   const all = COLLECTIONS.flatMap(key => input[key]);
   const ids = all.map(item => item && item.id);
-  if (ids.some(id => typeof id !== "string" || !id.trim()) || new Set(ids).size !== ids.length) {
+  if (ids.some(id => typeof id !== "string" || !id.trim() || id.length > 128) || new Set(ids).size !== ids.length) {
     throw new Error("Найдены пустые или повторяющиеся идентификаторы.");
   }
   const known = new Set(ids);
   const normalizeCollection = key => input[key].map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Повреждена запись.");
-    if (typeof item.title !== "string" || item.title.length > 500) throw new Error("Некорректное название записи.");
-    const relatedIds = Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => typeof id === "string" && known.has(id)) : [];
-    return { ...item, title: item.title.trim(), relatedIds: [...new Set(relatedIds)], archived: item.archived === true };
+    if (typeof item.title !== "string" || !item.title.trim() || item.title.length > 500) throw new Error("Некорректное название записи.");
+    if (item.category !== undefined && (typeof item.category !== "string" || item.category.length > 40)) throw new Error("Некорректная категория.");
+    if (key === "meetings") {
+      if (item.date && item.date !== "Без даты" && !isValidDateKey(item.date)) throw new Error("В резервной копии найдена некорректная дата встречи.");
+      if (item.time && item.time !== "Без времени" && !isValidTime(item.time)) throw new Error("В резервной копии найдено некорректное время встречи.");
+      if (item.repeatRule && !["none","daily","weekly","monthly"].includes(item.repeatRule)) throw new Error("Неизвестное правило повторения встречи.");
+    }
+    if (key === "tasks" && item.due && item.due !== "Без срока" && !isValidDateKey(item.due)) throw new Error("В резервной копии найден некорректный срок задачи.");
+    const relatedIds = Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => typeof id === "string" && known.has(id) && id !== item.id) : [];
+    const attachments = Array.isArray(item.attachments) ? item.attachments : [];
+    if (attachments.length > 10) throw new Error("Слишком много вложений в одной записи.");
+    const safeAttachments = attachments.map(attachment => {
+      if (!attachment || typeof attachment !== "object" || typeof attachment.name !== "string" ||
+          attachment.name.length > 180 || typeof attachment.uri !== "string" ||
+          !Number.isFinite(Number(attachment.size)) || Number(attachment.size) < 0 ||
+          Number(attachment.size) > 5 * 1024 * 1024) throw new Error("Повреждены метаданные вложения.");
+      if (attachment.backupBase64 !== undefined &&
+          (typeof attachment.backupBase64 !== "string" || attachment.backupBase64.length > 7 * 1024 * 1024)) {
+        throw new Error("Вложение в резервной копии превышает допустимый размер.");
+      }
+      return { ...attachment, size: Number(attachment.size) };
+    });
+    return { ...item, title: item.title.trim(), category: typeof item.category === "string" ? item.category.trim() : "", relatedIds: [...new Set(relatedIds)], attachments: safeAttachments, archived: item.archived === true };
   });
-  return {
+  const normalized = {
     ...defaults,
     ...input,
     version: 2,
     theme: input.theme === "emerald" ? "emerald" : "light",
     profile: { ...defaults.profile, ...(input.profile || {}) },
-    settings: { ...defaults.settings, ...(input.settings || {}) },
+    settings: { ...defaults.settings, ...(input.settings || {}), notifications: input.settings?.notifications === true },
     meetings: normalizeCollection("meetings"),
     notes: normalizeCollection("notes"),
-    tasks: normalizeCollection("tasks")
+    tasks: normalizeCollection("tasks"),
+    history: Array.isArray(input.history) ? input.history.filter(entry => entry && typeof entry.action === "string" && typeof entry.title === "string").slice(0, 100) : []
   };
+  const byId = new Map(COLLECTIONS.flatMap(key => normalized[key]).map(item => [item.id, item]));
+  for (const collection of COLLECTIONS) {
+    normalized[collection] = normalized[collection].map(item => ({
+      ...item,
+      relatedIds: item.relatedIds.reduce((idsForItem, relatedId) => {
+        const target = byId.get(relatedId);
+        if (target && !target.relatedIds.includes(item.id)) target.relatedIds.push(item.id);
+        idsForItem.push(relatedId);
+        return idsForItem;
+      }, [])
+    }));
+  }
+  return normalized;
 }
 
 export function searchRecords(data, query, collection) {
