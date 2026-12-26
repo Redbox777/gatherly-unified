@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
+import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
 import {
   Alert,
   AppState,
@@ -288,6 +289,10 @@ export default function App() {
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(localDateKey());
   const [showRestore, setShowRestore] = useState(false);
   const [restoreText, setRestoreText] = useState("");
+  const [restorePassword, setRestorePassword] = useState("");
+  const [showBackupExport, setShowBackupExport] = useState(false);
+  const [backupPassword, setBackupPassword] = useState("");
+  const [backupPasswordConfirm, setBackupPasswordConfirm] = useState("");
   const [diagnosticReport, setDiagnosticReport] = useState(null);
   const [linkPicker, setLinkPicker] = useState(null);
   const { width: windowWidth } = useWindowDimensions();
@@ -533,33 +538,41 @@ export default function App() {
   };
 
   const exportBackup = () => {
-    Alert.alert(
-      "Зашифрованная копия",
-      "Копия привязана к ключу этой установки MAVIKA. После удаления приложения или переноса на другое устройство восстановить её не получится. Переносимую копию с отдельным паролем добавим позже.",
-      [
-        { text: "Отмена", style: "cancel" },
-        { text: "Продолжить", onPress: async () => {
-          try {
-            const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
-            const encryptedBackup = await encryptPrivateText(payload);
-            await Share.share({ title: "Зашифрованная резервная копия MAVIKA", message: encryptedBackup });
-          } catch (error) {
-            Alert.alert("Экспорт не выполнен", "Не удалось подготовить зашифрованную резервную копию.");
-          }
-        } }
-      ]
-    );
+    setBackupPassword("");
+    setBackupPasswordConfirm("");
+    setShowBackupExport(true);
+  };
+
+  const performBackupExport = async () => {
+    if (backupPassword.length < 12) {
+      Alert.alert("Слабый пароль", "Используй не менее 12 символов.");
+      return;
+    }
+    if (backupPassword !== backupPasswordConfirm) {
+      Alert.alert("Пароли не совпадают", "Повтори пароль одинаково в обоих полях.");
+      return;
+    }
+    try {
+      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data }, null, 2);
+      const portableBackup = await encryptPortableBackup(payload, backupPassword);
+      await Share.share({ title: "Переносимая резервная копия MAVIKA", message: portableBackup });
+      setShowBackupExport(false);
+      setBackupPassword("");
+      setBackupPasswordConfirm("");
+    } catch (error) {
+      Alert.alert("Экспорт не выполнен", "Не удалось создать защищённую копию. Данные приложения не изменены.");
+    }
   };
 
   const restoreBackup = async () => {
     try {
       const parsedInput = JSON.parse(restoreText);
-      const parsed = isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
+      const parsed = isPortableBackup(parsedInput) ? JSON.parse(await decryptPortableBackup(parsedInput, restorePassword)) : isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
       const safeRestored = normalizeData(restored, makeInitialData());
       Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
-        { text: "Восстановить", onPress: () => { setData(safeRestored); setShowRestore(false); setRestoreText(""); Alert.alert("Готово", "Данные восстановлены. Проверь связанные записи."); } }
+        { text: "Восстановить", onPress: () => { setData(safeRestored); setShowRestore(false); setRestoreText(""); setRestorePassword(""); Alert.alert("Готово", "Данные восстановлены. Проверь связанные записи."); } }
       ]);
     } catch (error) {
       Alert.alert("Резервная копия не распознана", "Проверь структуру, обязательные поля, идентификаторы и размер копии. Текущие данные не были заменены.");
@@ -874,7 +887,7 @@ export default function App() {
       </View>
       <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Резервная копия</Text>
-        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Экспортируй личные данные в JSON и восстанови их из ранее сохранённой копии. Храни файл в безопасном месте.</Text>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Создавай переносимую зашифрованную копию с отдельным паролем. Она не привязана к ключу текущей установки. Пароль нельзя восстановить — сохрани его отдельно.</Text>
         <ActionButton label="Создать резервную копию" onPress={exportBackup} theme={theme} secondary />
         <ActionButton label="Восстановить из копии" onPress={() => setShowRestore(true)} theme={theme} secondary />
       </View>
@@ -1011,11 +1024,25 @@ export default function App() {
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal visible={showBackupExport} transparent animationType="fade" onRequestClose={() => setShowBackupExport(false)}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View style={[styles.modalCard,{backgroundColor:theme.background}]}>
+            <Text style={[styles.modalTitle,{color:theme.ink}]}>Защищённая резервная копия</Text>
+            <Text style={[styles.bodyCopy,{color:theme.muted}]}>Придумай пароль длиной от 12 символов. Используется PBKDF2-SHA256 и AES-256-GCM. Пароль потребуется при восстановлении на любом устройстве.</Text>
+            <TextInput value={backupPassword} onChangeText={setBackupPassword} secureTextEntry placeholder="Пароль копии" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+            <TextInput value={backupPasswordConfirm} onChangeText={setBackupPasswordConfirm} secureTextEntry placeholder="Повтори пароль" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+            <ActionButton label="Создать и поделиться" onPress={performBackupExport} theme={theme} />
+            <ActionButton label="Отмена" onPress={() => setShowBackupExport(false)} theme={theme} secondary />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <Modal visible={showRestore} transparent animationType="slide" onRequestClose={() => setShowRestore(false)}>
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <Text style={[styles.modalTitle, { color: theme.ink }]}>Восстановление данных</Text>
-            <Text style={[styles.bodyCopy, { color: theme.muted }]}>Вставь содержимое JSON-резервной копии MAVIKA.</Text>
+            <Text style={[styles.bodyCopy, { color: theme.muted }]}>Вставь содержимое резервной копии. Для переносимой копии введи пароль, заданный при экспорте.</Text>
+            <TextInput value={restorePassword} onChangeText={setRestorePassword} secureTextEntry placeholder="Пароль копии (если требуется)" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
             <TextInput value={restoreText} onChangeText={setRestoreText} multiline textAlignVertical="top" style={[styles.input, styles.restoreInput, { backgroundColor: theme.surface, borderColor: theme.line, color: theme.ink }]} placeholder="Вставь JSON сюда" placeholderTextColor={theme.muted} />
             <ActionButton label="Проверить и восстановить" onPress={restoreBackup} theme={theme} />
             <ActionButton label="Отмена" onPress={() => setShowRestore(false)} theme={theme} secondary />
