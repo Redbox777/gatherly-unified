@@ -467,14 +467,18 @@ export default function App() {
   };
 
   const closeForm = () => { setFormType(null); setEditingItemId(null); };
-  const archiveItem = (type, id) => {
+  const archiveItem = async (type, id) => {
     const key = collectionKey(type);
+    const item = data[key].find(entry => entry.id === id);
+    if (!item) return;
+    const archived = !item.archived;
+    if (archived && Array.isArray(item.notificationIds)) {
+      await Promise.all(item.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
+    }
+    const notificationIds = !archived && data.settings.notifications ? await scheduleRecordReminder(item, type) : [];
     setData(current => {
-      const item = current[key].find(entry => entry.id === id);
-      if (!item) return current;
-      const archived = !item.archived;
       const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
-      return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived } : entry), history };
+      return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived, notificationIds } : entry), history };
     });
   };
 
@@ -744,7 +748,7 @@ export default function App() {
           })}</View>
         </View>
         <SectionTitle eyebrow={selectedCalendarDay} title="Записи на день" theme={theme} />
-        {dayMeetings.length ? dayMeetings.map(item => <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(item)} />) : <EmptyState title="На этот день встреч нет" copy="Можно запланировать новую встречу на выбранную дату." theme={theme} action="Создать встречу" onAction={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} />}
+        {dayMeetings.length ? dayMeetings.map(item => <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(entry => entry.id === item.id) || item)} />) : <EmptyState title="На этот день встреч нет" copy="Можно запланировать новую встречу на выбранную дату." theme={theme} action="Создать встречу" onAction={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} />}
       </>
     );
   };
