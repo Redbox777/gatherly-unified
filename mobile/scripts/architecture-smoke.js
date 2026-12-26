@@ -1,0 +1,15 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const root = path.join(__dirname, "..");
+const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
+const repository = fs.readFileSync(path.join(root, "src/storage/MavikaLocalRepository.js"), "utf8");
+const migrations = fs.readFileSync(path.join(root, "src/domain/MavikaMigrations.js"), "utf8");
+assert(app.includes("loadLocalData") && app.includes("saveLocalData"));
+assert(!app.includes("AsyncStorage.getItem(STORAGE_KEY)"));
+assert(!app.includes("AsyncStorage.setItem(STORAGE_KEY"));
+assert(app.includes("MAVIKA_TABS.map") && app.includes("createMavikaId"));
+assert(app.includes("hydrated && !storageReady") && app.includes("Локальные данные защищены"), "Storage failures must block the demo UI to prevent misleading edits.");
+assert(repository.includes("expo-sqlite") && repository.includes("MAVIKA_SCHEMA_NEWER") && repository.includes("mavika_revisions"));
+assert(migrations.includes("MIGRATIONS"));
+process.stdout.write("MAVIKA architecture boundary smoke passed.\n");

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
+import { decryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
 import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
 import { requestLocalNotificationPermission, scheduleRecordReminder } from "./src/services/MavikaNotifications";
@@ -16,19 +16,18 @@ import {
   ScrollView,
   Share,
   StatusBar,
-  StyleSheet,
   Text,
   TextInput,
   View,
   useWindowDimensions
 } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
-
-const STORAGE_KEY = "@mavika/local-space/encrypted/v1";
-const LEGACY_STORAGE_KEY = "@mavika/local-space/v2";
-const OLDER_STORAGE_KEY = "@mavika/local-space/v1";
+import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton } from "./src/components/MavikaUI";
+import { styles } from "./src/theme/MavikaStyles";
+import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/storage/MavikaLocalRepository";
+import { migrateSnapshot } from "./src/domain/MavikaMigrations";
+import { createMavikaId } from "./src/domain/MavikaIds";
+import { MAVIKA_TABS } from "./src/navigation/MavikaNavigation";
 
 const THEMES = {
   light: {
@@ -66,7 +65,8 @@ const THEMES = {
 };
 
 const makeInitialData = () => ({
-  version: 2,
+  version: 3,
+  spaces: { personal: { id: "space-personal-local", type: "personal", ownerId: "local-user" }, shared: [] },
   theme: "light",
   profile: { displayName: "Моё пространство", mavikaId: "DEMO-0001" },
   settings: { notifications: false },
@@ -94,127 +94,6 @@ const PIKA_TIPS = [
   "Перед крупными изменениями полезно создать резервную копию."
 ];
 
-function BrandMark({ theme, small = false }) {
-  return (
-    <View style={[styles.brandMark, { backgroundColor: theme.ink }, small && styles.brandMarkSmall]}>
-      <Svg width="88%" height="88%" viewBox="0 0 160 160">
-        <Defs>
-          <LinearGradient id="mavika-feather" x1="18" y1="18" x2="138" y2="142" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#102F43" />
-            <Stop offset="0.48" stopColor="#087F91" />
-            <Stop offset="0.76" stopColor="#25C8BD" />
-            <Stop offset="1" stopColor="#07536A" />
-          </LinearGradient>
-          <LinearGradient id="mavika-wing" x1="42" y1="105" x2="126" y2="38" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#063C55" />
-            <Stop offset="0.55" stopColor="#0B9DA8" />
-            <Stop offset="1" stopColor="#69E1D0" />
-          </LinearGradient>
-        </Defs>
-        <Path d="M23 92c-8-30 11-61 42-70 21-6 43 0 57 15-15-7-31-8-46-2-25 10-38 36-31 61 5 19 21 32 42 36-29 8-56-8-64-40Z" fill="url(#mavika-feather)" />
-        <Path d="M54 88c11-23 29-39 53-47l31-10-20 19c-10 9-18 18-23 29 17 1 30 8 41 20-21-5-38-4-52 5-14 9-25 9-35-1 1-5 3-10 5-15Z" fill="#0B2634" />
-        <Path d="M70 91c17-18 35-29 57-34-11 11-19 21-23 34 12 3 23 9 33 18-19-4-34-3-47 5-12 7-23 6-31-2 2-8 5-15 11-21Z" fill="url(#mavika-wing)" />
-        <Path d="M54 112c19 9 37 8 55-4-8 17-23 27-42 26-9-5-14-12-13-22Z" fill="#F4FBF8" />
-        <Circle cx="108" cy="48" r="5.4" fill="#F4FBF8" />
-        <Circle cx="109" cy="48" r="2.8" fill="#092C3A" />
-        <Path d="m138 38 17-8-13 16" fill="#16B9B2" />
-        <Path d="M39 108c12 20 30 30 54 31" fill="none" stroke="#56D9CB" strokeWidth="3" strokeLinecap="round" opacity="0.8" />
-      </Svg>
-    </View>
-  );
-}
-
-function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false, meetingClose = false }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.actionButton,
-        { backgroundColor: secondary ? theme.primarySoft : theme.primary },
-        compact && styles.actionButtonCompact,
-        grid && styles.actionButtonGrid,
-        meetingClose && styles.meetingCloseButton,
-        pressed && styles.pressed
-      ]}
-    >
-      <Text style={[
-        styles.actionButtonText,
-        grid && styles.actionButtonTextGrid,
-        { color: secondary ? theme.primary : (theme.name === "Изумрудная" ? "#062F2D" : "#FFFFFF") }
-      ]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function SectionTitle({ eyebrow, title, theme, action, onAction }) {
-  return (
-    <View style={styles.sectionHeading}>
-      <View style={styles.sectionHeadingText}>
-        {eyebrow ? <Text style={[styles.eyebrow, { color: theme.primary }]}>{eyebrow}</Text> : null}
-        <Text style={[styles.sectionTitle, { color: theme.ink }]}>{title}</Text>
-      </View>
-      {action ? <Pressable onPress={onAction}><Text style={[styles.textLink, { color: theme.primary }]}>{action}</Text></Pressable> : null}
-    </View>
-  );
-}
-
-function formatMeetingDate(value) {
-  if (typeof value !== "string") return "Без даты";
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return value === "Без даты" ? "Без даты" : value;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "Без даты";
-  return match[3] + "." + match[2];
-}
-function MeetingCard({ meeting, theme, onPress }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, pressed && styles.pressed]}>
-      <View style={styles.cardTopline}>
-        <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
-          <Text style={[styles.datePillText, { color: theme.primary }]}>{formatMeetingDate(meeting.date)}</Text>
-        </View>
-        <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.time}</Text>
-      </View>
-      <Text style={[styles.cardTitle, { color: theme.ink }]}>{meeting.title}</Text>
-      <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.place}</Text>
-      <View style={[styles.cardFooter, { borderTopColor: theme.line }]}>
-        <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.people} участника</Text>
-        <Text style={[styles.textLink, { color: theme.primary }]}>Подробнее ›</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function EmptyState({ title, copy, theme, action, onAction }) {
-  return (
-    <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-      <Text style={[styles.emptyTitle, { color: theme.ink }]}>{title}</Text>
-      <Text style={[styles.bodyCopy, { color: theme.muted }]}>{copy}</Text>
-      {action ? <ActionButton label={action} onPress={onAction} theme={theme} compact /> : null}
-    </View>
-  );
-}
-
-function TabButton({ label, symbol, active, onPress, theme }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      style={[styles.tabItem, active && { backgroundColor: theme.primarySoft }]}
-    >
-      <Text style={[styles.tabSymbol, { color: active ? theme.primary : theme.muted }]}>{symbol}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabLabel, { color: active ? theme.primary : theme.muted }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export default function App() {
   const [data, setData] = useState(makeInitialData);
   const pendingSnapshot = useRef(null);
@@ -226,6 +105,7 @@ export default function App() {
   const [persistenceRetry, setPersistenceRetry] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
+  const [storageError, setStorageError] = useState(null);
   const [activeTab, setActiveTab] = useState("home");
   useEffect(() => {
     setSearchQuery("");
@@ -271,51 +151,27 @@ export default function App() {
     let mounted = true;
     (async () => {
       try {
-        const [encryptedRaw, currentRaw, olderRaw] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEY),
-          AsyncStorage.getItem(LEGACY_STORAGE_KEY),
-          AsyncStorage.getItem(OLDER_STORAGE_KEY)
-        ]);
+        const loaded = await loadLocalData({ defaults: makeInitialData, normalize: normalizeData });
         if (!mounted) return;
-        const legacyRaw = currentRaw || olderRaw;
-        let parsed = null;
-        if (encryptedRaw) {
-          parsed = JSON.parse(await decryptPrivateText(encryptedRaw));
-        } else if (legacyRaw) {
-          parsed = JSON.parse(legacyRaw);
-        }
-        if (!mounted) return;
-        if (parsed && (parsed.version === 1 || parsed.version === 2)) {
-          const normalized = normalizeData(parsed, makeInitialData());
-          setData(normalized);
-          if (!encryptedRaw) {
-            const sealed = await encryptPrivateText(JSON.stringify(normalized));
-            await AsyncStorage.setItem(STORAGE_KEY, sealed);
-            if (currentRaw) await AsyncStorage.removeItem(LEGACY_STORAGE_KEY);
-            if (olderRaw) await AsyncStorage.removeItem(OLDER_STORAGE_KEY);
-          }
-        }
-        if (mounted) setStorageReady(true);
+        setData(loaded);
+        setStorageReady(true);
       } catch (error) {
         if (mounted) {
-          Alert.alert("Защита локальных данных", "Не удалось открыть зашифрованное хранилище. Данные не будут перезаписаны демонстрационными значениями. Проверь резервную копию или сообщи об ошибке.");
+          const message = error?.code === "MAVIKA_SCHEMA_NEWER"
+            ? "Эта база создана более новой версией MAVIKA. Данные сохранены без изменений. Установи совместимую версию приложения."
+            : "Не удалось безопасно открыть локальную базу. Исходные данные не будут перезаписаны демонстрационными значениями. Проверь резервную копию.";
+          setStorageError(message);
+          Alert.alert("Защита локальных данных", message);
         }
-      } finally {
-        if (mounted) setHydrated(true);
-      }
+      } finally { if (mounted) setHydrated(true); }
     })();
     return () => { mounted = false; };
   }, []);
 
   useEffect(() => {
     if (!hydrated || !storageReady) return;
-
-    // Keep only the newest pending snapshot while a write is in progress.
-    // This prevents rapid edits (for example, typing) from building an
-    // unbounded queue of full JSON serialization and encryption operations.
-    pendingSnapshot.current = JSON.stringify({ ...data, version: 2 });
+    pendingSnapshot.current = JSON.stringify({ ...data, version: 3 });
     if (persistenceRunning.current) return;
-
     persistenceRunning.current = true;
     const persistPendingSnapshot = async () => {
       try {
@@ -323,50 +179,35 @@ export default function App() {
           const snapshot = pendingSnapshot.current;
           pendingSnapshot.current = null;
           try {
-            const encrypted = await encryptPrivateText(snapshot);
-            await AsyncStorage.setItem(STORAGE_KEY, encrypted);
+            await saveLocalData(JSON.parse(snapshot), { normalize: normalizeData, defaults: makeInitialData });
             if (pendingAttachmentCleanup.current.size) {
               const protectedUris = new Set();
-              const addSnapshotUris = snapshotText => {
-                if (!snapshotText) return;
-                try {
-                  const parsedSnapshot = JSON.parse(snapshotText);
-                  for (const collection of ["meetings","notes","tasks"]) {
-                    for (const item of parsedSnapshot[collection] || []) {
-                      for (const attachment of item.attachments || []) if (attachment.uri) protectedUris.add(attachment.uri);
-                    }
-                  }
-                } catch {}
-              };
-              addSnapshotUris(snapshot);
-              addSnapshotUris(pendingSnapshot.current);
-              for (const uri of [...pendingAttachmentCleanup.current]) {
-                if (!protectedUris.has(uri)) {
-                  deleteEncryptedAttachment({ uri });
-                  pendingAttachmentCleanup.current.delete(uri);
+              const collectUris = text => {
+                if (!text) return;
+                const parsed = JSON.parse(text);
+                for (const collection of ["meetings", "notes", "tasks"]) {
+                  for (const item of parsed[collection] || []) for (const attachment of item.attachments || []) if (attachment.uri) protectedUris.add(attachment.uri);
                 }
+              };
+              collectUris(snapshot);
+              collectUris(pendingSnapshot.current);
+              for (const uri of [...pendingAttachmentCleanup.current]) {
+                if (!protectedUris.has(uri)) { deleteEncryptedAttachment({ uri }); pendingAttachmentCleanup.current.delete(uri); }
               }
             }
-          } catch (error) {
-            // Preserve the failed snapshot unless a newer one is already waiting.
-            if (pendingSnapshot.current === null) pendingSnapshot.current = snapshot;
-            throw error;
-          }
+          } catch (error) { if (pendingSnapshot.current === null) pendingSnapshot.current = snapshot; throw error; }
         }
       } catch (error) {
         persistenceRetryCount.current += 1;
         if (persistenceRetryCount.current <= 5) {
           const delay = Math.min(30000, 1000 * (2 ** (persistenceRetryCount.current - 1)));
           setTimeout(() => setPersistenceRetry(value => value + 1), delay);
-        } else {
-          Alert.alert("Не удалось сохранить", "MAVIKA не смогла записать последние изменения после нескольких попыток. Они пока остаются в памяти приложения. Проверь свободное место и доступ к защищённому хранилищу.");
-        }
+        } else Alert.alert("Не удалось сохранить", "MAVIKA не смогла записать последние изменения в локальную базу после нескольких попыток. Проверь свободное место и доступ к хранилищу.");
       } finally {
         persistenceRunning.current = false;
         if (pendingSnapshot.current === null) persistenceRetryCount.current = 0;
       }
     };
-
     persistPendingSnapshot();
   }, [data, hydrated, storageReady, persistenceRetry]);
 
@@ -417,7 +258,7 @@ export default function App() {
         ...current,
         [sourceKey]: current[sourceKey].map(item => item.id === sourceId ? addLink(item) : item),
         [targetKey]: current[targetKey].map(item => item.id === targetId ? addReverseLink(item) : item),
-        history: [{ id: "history-" + Date.now(), action: "Связаны записи", type: sourceType, title: current[sourceKey].find(item => item.id === sourceId)?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
+        history: [{ id: createMavikaId("history"), action: "Связаны записи", type: sourceType, title: current[sourceKey].find(item => item.id === sourceId)?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
       };
     });
     setLinkPicker(null);
@@ -450,7 +291,7 @@ export default function App() {
   const recordHistory = (action, type, item) => {
     setData(current => ({
       ...current,
-      history: [{ id: "history-" + Date.now(), action, type, title: item?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
+      history: [{ id: createMavikaId("history"), action, type, title: item?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100)
     }));
   };
 
@@ -493,7 +334,7 @@ export default function App() {
         });
       }
       next[key] = next[key].map(entry => entry.id === id ? { ...entry, relatedIds: [] } : entry);
-      next.history = [{ id: "history-" + Date.now(), action: "Связи удалены", type, title: item.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0,100);
+      next.history = [{ id: createMavikaId("history"), action: "Связи удалены", type, title: item.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0,100);
       return next;
     });
   };
@@ -516,7 +357,7 @@ export default function App() {
         catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
       }
       setData(current => {
-        const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+        const history = [{ id: createMavikaId("history"), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
         return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived, notificationIds } : entry), history };
       });
     } finally {
@@ -539,7 +380,7 @@ export default function App() {
       Alert.alert("Проверь срок", "Укажи существующую дату в формате ГГГГ-ММ-ДД.");
       return;
     }
-    const id = editingItemId || formType + "-" + Date.now();
+    const id = editingItemId || createMavikaId(formType);
     const previousAttachments = editingItemId ? (data[collectionKey(formType)].find(entry => entry.id === editingItemId)?.attachments || []) : [];
     if (formType === "meeting") {
       let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: Number(formPeople), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
@@ -583,7 +424,7 @@ export default function App() {
         catch { Alert.alert("Напоминание не создано", "Задача сохранена, но уведомление не удалось запланировать."); }
       }
       setData(current => {
-        const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+        const history = [{ id: createMavikaId("history"), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
         return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationIds } : item), history };
       });
     } finally {
@@ -602,7 +443,7 @@ export default function App() {
         queueAttachmentCleanup(removedItem?.attachments || []);
         setData(current => {
           const next = removeRecordAndRelations(current, type, id);
-          next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removedItem?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+          next.history = [{ id: createMavikaId("history"), action: "Удалено", type, title: removedItem?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
           return next;
         });
         if (type === "meeting") setSelectedMeeting(null);
@@ -627,7 +468,7 @@ export default function App() {
     }
     try {
       const backupData = await addAttachmentPayloadForBackup(data);
-      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
+      const payload = JSON.stringify({ app: "MAVIKA", schemaVersion: 3, exportedAt: new Date().toISOString(), data: backupData }, null, 2);
       const portableBackup = await encryptPortableBackup(payload, backupPassword);
       const backupFile = new File(Paths.cache, `MAVIKA-backup-${Date.now()}.mavika`);
       backupFile.create({ overwrite: true });
@@ -660,15 +501,14 @@ export default function App() {
       const parsedInput = JSON.parse(restoreText);
       const parsed = isPortableBackup(parsedInput) ? JSON.parse(await decryptPortableBackup(parsedInput, restorePassword)) : isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
-      const safeRestored = normalizeData(restored, makeInitialData(), { forRestore: true });
+      const safeRestored = normalizeData(migrateSnapshot(restored), makeInitialData(), { forRestore: true });
       Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
         { text: "Восстановить", onPress: async () => {
           try {
             const restoredWithFiles = await restoreAttachmentPayload(safeRestored);
             await Notifications.cancelAllScheduledNotificationsAsync();
-            const sealed = await encryptPrivateText(JSON.stringify(restoredWithFiles));
-            await AsyncStorage.setItem(STORAGE_KEY, sealed);
+            await saveLocalData(restoredWithFiles, { normalize: normalizeData, defaults: makeInitialData });
             queueAttachmentCleanup(["meetings","notes","tasks"].flatMap(key => data[key].flatMap(item => item.attachments || [])));
             setData(restoredWithFiles);
             setShowRestore(false);
@@ -687,21 +527,12 @@ export default function App() {
 
   const runDiagnostics = async () => {
     const checks = [];
-    let raw = null;
     try {
-      raw = await AsyncStorage.getItem(STORAGE_KEY);
-      const decrypted = raw ? JSON.parse(await decryptPrivateText(raw)) : data;
-      checks.push({ name: "Зашифрованное локальное хранилище", ok: !raw || isEncryptedPrivateText(raw), detail: raw ? "AES-256-GCM: чтение и проверка целостности успешны" : "Хранилище ещё не создано" });
-      const probeKey = STORAGE_KEY + "/diagnostic-probe";
-      await AsyncStorage.setItem(probeKey, "ok");
-      const probe = await AsyncStorage.getItem(probeKey);
-      await AsyncStorage.removeItem(probeKey);
-      checks.push({ name: "Запись и удаление", ok: probe === "ok", detail: probe === "ok" ? "Тестовая запись успешно прочитана и удалена" : "Не удалось подтвердить полный цикл записи" });
-      const parsed = decrypted;
-      checks.push({ name: "Структура данных", ok: Boolean(parsed && Array.isArray(parsed.meetings) && Array.isArray(parsed.notes) && Array.isArray(parsed.tasks)), detail: "Проверены основные коллекции после расшифровки" });
-    } catch (error) {
-      checks.push({ name: "Доступ к хранилищу", ok: false, detail: String(error.message || error) });
-    }
+      const storage = await diagnoseLocalRepository();
+      checks.push({ name: "Локальная база SQLite", ok: storage.ok, detail: storage.detail });
+      checks.push({ name: "Шифрование записей", ok: storage.encrypted, detail: storage.encrypted ? "Проверенные записи и метаданные хранятся в AES-256-GCM envelope." : "Обнаружена запись без ожидаемого шифрования." });
+      checks.push({ name: "Версия схемы", ok: storage.schemaVersion === 3, detail: "SQLite schema " + storage.schemaVersion + " / supported 3" });
+    } catch (error) { checks.push({ name: "Локальная база", ok: false, detail: String(error.message || error) }); }
 
     const collections = [
       ...(data.meetings || []).map(item => ({ ...item, entityType: "встреча" })),
@@ -724,7 +555,7 @@ export default function App() {
     checks.push({ name: "Профиль и настройки", ok: profileOk && ["light", "emerald"].includes(data.theme), detail: profileOk ? "Локальный профиль и тема заданы" : "Проверь имя профиля или тему" });
 
     try {
-      const backupText = JSON.stringify({ app: "MAVIKA", schemaVersion: 2, data });
+      const backupText = JSON.stringify({ app: "MAVIKA", schemaVersion: 3, data });
       const backupParsed = JSON.parse(backupText);
       checks.push({ name: "Формирование резервной копии", ok: Boolean(backupParsed.data && backupParsed.data.meetings), detail: `JSON сформирован; размер около ${Math.round(backupText.length / 1024)} КБ` });
     } catch (error) {
@@ -736,7 +567,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.3.0-build-12",
+      appVersion: "0.4.0-build-13",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
@@ -1089,9 +920,19 @@ export default function App() {
           <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
         </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 12 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 13 · локальная версия</Text>
     </>
   );
+
+  if (hydrated && !storageReady) {
+    return (
+      <View style={[styles.loadingOverlay, { backgroundColor: THEMES.light.background, padding: 28 }]}>
+        <BrandMark theme={THEMES.light} />
+        <Text style={{ color: THEMES.light.ink, fontSize: 17, fontWeight: "800", textAlign: "center" }}>Локальные данные защищены</Text>
+        <Text style={{ color: THEMES.light.muted, fontSize: 13, lineHeight: 20, textAlign: "center" }}>{storageError || "Не удалось открыть базу данных. Приложение временно заблокировано, чтобы не перезаписать существующие данные."}</Text>
+      </View>
+    );
+  }
 
   const currentTitle = ({ home: "Обзор", meetings: "Встречи", calendar: "Календарь", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор";
 
@@ -1115,14 +956,7 @@ export default function App() {
         {isTablet ? (
           <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
             <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
-            {[
-              ["home", "⌂", "Главная"],
-              ["meetings", "◷", "Встречи"],
-              ["calendar", "▦", "Календарь"],
-              ["notes", "▤", "Заметки"],
-              ["tasks", "✓", "Задачи"],
-              ["profile", "◉", "Профиль"]
-            ].map(([key, symbol, label]) => (
+            {MAVIKA_TABS.map(({ key, symbol, label }) => (
               <Pressable key={key} onPress={() => setActiveTab(key)} style={[styles.sideNavItem, activeTab === key && { backgroundColor: theme.primarySoft }]}>
                 <Text style={[styles.sideNavSymbol, { color: activeTab === key ? theme.primary : theme.muted }]}>{symbol}</Text>
                 <Text style={[styles.sideNavLabel, { color: activeTab === key ? theme.primary : theme.ink }]}>{label}</Text>
@@ -1150,12 +984,7 @@ export default function App() {
       {!isTablet ? (
         <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
           <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
-            <TabButton label="Главная" symbol="⌂" active={activeTab === "home"} onPress={() => setActiveTab("home")} theme={theme} />
-            <TabButton label="Встречи" symbol="◷" active={activeTab === "meetings"} onPress={() => setActiveTab("meetings")} theme={theme} />
-            <TabButton label="Календарь" symbol="▦" active={activeTab === "calendar"} onPress={() => setActiveTab("calendar")} theme={theme} />
-            <TabButton label="Заметки" symbol="▤" active={activeTab === "notes"} onPress={() => setActiveTab("notes")} theme={theme} />
-            <TabButton label="Задачи" symbol="✓" active={activeTab === "tasks"} onPress={() => setActiveTab("tasks")} theme={theme} />
-            <TabButton label="Профиль" symbol="◉" active={activeTab === "profile"} onPress={() => setActiveTab("profile")} theme={theme} />
+            {MAVIKA_TABS.map(({ key, symbol, label }) => <TabButton key={key} label={label} symbol={symbol} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
           </View>
         </View>
       ) : null}
@@ -1310,129 +1139,4 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  workspace: { flex: 1, flexDirection: "row" },
-  mainScroll: { flex: 1 },
-  tabletContent: { width: "100%", maxWidth: 1040, alignSelf: "center", paddingHorizontal: 30, paddingTop: 26 },
-  inlineActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", gap: 8, marginTop: 8 },
-  inlineActionButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
-  meetingActionGrid: { flexDirection: "row", alignItems: "stretch", width: "100%", gap: 10, marginTop: 8 },
-  detailScroll: { flex: 1 },
-  detailScrollContent: { paddingBottom: 8 },
-  detailActions: { width: "100%", borderTopWidth: 1, paddingTop: 12, marginTop: 6 },
-  meetingCloseRow: { width: "100%", marginTop: 12, paddingTop: 2 },
-  calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
-  calendarArrow: { fontSize: 30, fontWeight: "700", paddingHorizontal: 12 },
-  calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
-  calendarWeekday: { width: "14.2857%", textAlign: "center", fontSize: 10, fontWeight: "800", paddingVertical: 8 },
-  calendarDay: { width: "14.2857%", minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, marginBottom: 3 },
-  calendarDayText: { fontSize: 12, fontWeight: "700" },
-  calendarDot: { width: 5, height: 5, borderRadius: 3, marginTop: 2 },
-  restoreInput: { minHeight: 180, maxHeight: 280 },
-  sideNav: { width: 204, borderRightWidth: 1, paddingHorizontal: 14, paddingTop: 24, paddingBottom: 18 },
-  sideNavCaption: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginHorizontal: 10, marginBottom: 12 },
-  sideNavItem: { minHeight: 48, borderRadius: 12, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 5 },
-  sideNavSymbol: { width: 22, textAlign: "center", fontSize: 18 },
-  sideNavLabel: { fontSize: 13, fontWeight: "700" },
-  sideNavBottom: { marginTop: "auto", paddingHorizontal: 8, paddingTop: 20 },
-  sideNavHint: { fontSize: 10, lineHeight: 15 },
-  sharedSpaceCard: { borderWidth: 1, borderRadius: 18, padding: 17, marginTop: 12, marginBottom: 8 },
-  sharedSpaceTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 },
-  futureBadge: { borderRadius: 20, paddingHorizontal: 9, paddingVertical: 5 },
-  futureBadgeText: { fontSize: 8, fontWeight: "900", letterSpacing: 0.7 },
-  header: { minHeight: 68, paddingHorizontal: 20, paddingTop: Platform.OS === "android" ? 8 : 0, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1 },
-  headerBrand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandMark: { width: 42, height: 42, borderRadius: 15, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-10deg" }] },
-  brandMarkSmall: { width: 32, height: 32, borderRadius: 11 },
-  brandFeather: { position: "absolute", width: 11, height: 29, borderRadius: 10, transform: [{ rotate: "24deg" }, { translateX: -5 }] },
-  brandWing: { position: "absolute", width: 19, height: 11, borderRadius: 10, transform: [{ rotate: "-35deg" }, { translateX: 4 }, { translateY: 3 }] },
-  brandEye: { position: "absolute", width: 4, height: 4, borderRadius: 3, top: 10, right: 9 },
-  brandName: { fontSize: 15, fontWeight: "900", letterSpacing: 2 },
-  brandCaption: { fontSize: 9, letterSpacing: 1, marginTop: 2 },
-  demoBadge: { borderRadius: 20, paddingHorizontal: 11, paddingVertical: 6 },
-  demoBadgeText: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
-  content: { padding: 18, paddingBottom: 26, width: "100%", maxWidth: 760, alignSelf: "center" },
-  hero: { borderRadius: 24, padding: 23, marginBottom: 28, overflow: "hidden" },
-  heroBrandRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 20 },
-  heroBrandText: { gap: 2 },
-  heroBrandName: { fontSize: 12, fontWeight: "900", letterSpacing: 2 },
-  heroBrandCaption: { fontSize: 8, letterSpacing: 1.2 },
-  heroTitle: { fontSize: 29, lineHeight: 35, fontWeight: "800", letterSpacing: -0.8, marginBottom: 12 },
-  heroCopy: { fontSize: 13, lineHeight: 20, marginBottom: 20, maxWidth: 310 },
-  heroDecoration: { position: "absolute", width: 160, height: 160, borderWidth: 1, borderColor: "#55BFAF55", borderRadius: 100, right: -78, top: -50 },
-  actionButton: { minHeight: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, marginBottom: 10 },
-  actionButtonCompact: { minHeight: 40, alignSelf: "flex-start", marginTop: 10 },
-  actionButtonGrid: { flex: 1, minWidth: 0, minHeight: 48, marginBottom: 0, paddingHorizontal: 8 },
-  meetingCloseButton: { width: "100%", minHeight: 48, marginBottom: 0, marginTop: 0 },
-  actionButtonText: { fontSize: 13, fontWeight: "800" },
-  actionButtonTextGrid: { flexShrink: 1, textAlign: "center", fontSize: 12, lineHeight: 16 },
-  pressed: { opacity: 0.75 },
-  sectionHeading: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 14, marginTop: 8 },
-  sectionHeadingText: { flex: 1 },
-  eyebrow: { fontSize: 9, fontWeight: "900", letterSpacing: 1.3, marginBottom: 7 },
-  sectionTitle: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
-  textLink: { fontSize: 12, fontWeight: "800", paddingBottom: 2 },
-  card: { borderWidth: 1, borderRadius: 17, padding: 16, marginBottom: 11 },
-  cardTopline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  datePill: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
-  datePillText: { fontSize: 10, fontWeight: "900" },
-  cardTitle: { fontSize: 15, fontWeight: "800", marginBottom: 5 },
-  cardMeta: { fontSize: 11, lineHeight: 17 },
-  cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, marginTop: 13, paddingTop: 10 },
-  pikaCard: { borderWidth: 1, borderRadius: 18, padding: 15, flexDirection: "row", gap: 13, marginTop: 12, marginBottom: 8 },
-  pikaAvatar: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  pikaText: { flex: 1 },
-  pikaTitle: { fontSize: 15, fontWeight: "900", marginBottom: 2 },
-  pikaSubtitle: { fontSize: 8, fontWeight: "900", letterSpacing: 1.1, marginBottom: 7 },
-  bodyCopy: { fontSize: 12, lineHeight: 18, marginBottom: 8 },
-  pageSubtitle: { fontSize: 12, marginTop: -7, marginBottom: 17 },
-  emptyCard: { borderWidth: 1, borderRadius: 17, padding: 18, marginTop: 8 },
-  emptyTitle: { fontSize: 15, fontWeight: "800", marginBottom: 6 },
-  smallMeta: { fontSize: 10, marginTop: 8 },
-  taskCard: { borderWidth: 1, borderRadius: 15, padding: 15, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
-  taskCheckTouch: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  taskCheck: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 7, alignItems: "center", justifyContent: "center" },
-  taskActionButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  taskCheckMark: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" },
-  taskText: { flex: 1 },
-  doneText: { textDecorationLine: "line-through" },
-  profileCard: { borderWidth: 1, borderRadius: 20, padding: 20, alignItems: "center", marginBottom: 22 },
-  profileAvatar: { width: 68, height: 68, borderRadius: 23, alignItems: "center", justifyContent: "center", marginBottom: 12 },
-  profileName: { fontSize: 17, fontWeight: "900", marginBottom: 4 },
-  profileNameInput: { minWidth: 220, maxWidth: "100%", textAlign: "center", fontSize: 17, fontWeight: "900", borderBottomWidth: 1, paddingVertical: 6, marginBottom: 4 },
-  notificationToggle: { borderWidth: 1, borderRadius: 13, padding: 13, marginTop: 6 },
-  diagnosticRow: { borderTopWidth: 1, borderTopColor: "#73829633", paddingTop: 9, marginTop: 7 },
-  diagnosticTitle: { fontSize: 11, fontWeight: "800", marginBottom: 3 },
-  linkChoice: { borderWidth: 1, borderRadius: 12, padding: 13, marginBottom: 8 },
-  localStatus: { flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7, marginTop: 14 },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  localStatusText: { fontSize: 10, fontWeight: "800" },
-  settingsLabel: { fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 8, marginTop: 3 },
-  settingCard: { borderWidth: 1, borderRadius: 17, padding: 16, marginBottom: 12 },
-  settingTitle: { fontSize: 14, fontWeight: "900", marginBottom: 6 },
-  themeChoices: { flexDirection: "row", gap: 10, marginTop: 10 },
-  themeChoice: { flex: 1, minHeight: 82, borderWidth: 2, borderRadius: 13, padding: 10, justifyContent: "space-between" },
-  lightSwatch: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#DDF2EB", borderWidth: 1, borderColor: "#087F79" },
-  emeraldSwatch: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#39C7A8", borderWidth: 1, borderColor: "#78E0C8" },
-  themeChoiceText: { color: "#12313A", fontSize: 11, fontWeight: "800" },
-  versionText: { textAlign: "center", fontSize: 9, marginTop: 8, marginBottom: 10 },
-  tabBarDock: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 10 : 14 },
-  tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 23, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 4, elevation: 8, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12 },
-  tabItem: { flex: 1, minWidth: 0, minHeight: 58, borderRadius: 17, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, paddingVertical: 6, marginHorizontal: 1 },
-  tabSymbol: { fontSize: 19, lineHeight: 23, marginBottom: 2 },
-  tabLabel: { maxWidth: "100%", fontSize: 8.5, lineHeight: 11, fontWeight: "800", textAlign: "center" },
-  footer: { paddingTop: 18, flexDirection: "row", justifyContent: "space-between" },
-  footerText: { fontSize: 8 },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.42)", justifyContent: "flex-end" },
-  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 28, maxHeight: "92%" },
-  modalHandle: { width: 38, height: 4, borderRadius: 4, alignSelf: "center", marginBottom: 18 },
-  modalTitle: { fontSize: 23, fontWeight: "900", marginBottom: 17 },
-  inputLabel: { fontSize: 11, fontWeight: "800", marginBottom: 6 },
-  input: { minHeight: 45, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, marginBottom: 12, fontSize: 13 },
-  multilineInput: { minHeight: 82, paddingTop: 12, textAlignVertical: "top" },
-  detailBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "center", alignItems: "center", padding: 12 },
-  detailCard: { width: "100%", maxWidth: 540, maxHeight: "86%", borderRadius: 22, padding: 20, alignSelf: "center" },
-  loadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 12 },
-  loadingText: { fontSize: 12, fontWeight: "700" }
-});
+

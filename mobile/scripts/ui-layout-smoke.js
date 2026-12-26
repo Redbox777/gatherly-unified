@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const source = fs.readFileSync(path.join(__dirname, "..", "App.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "..", "App.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "src", "components", "MavikaUI.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "src", "theme", "MavikaStyles.js"), "utf8");
 
 assert(source.includes('grid && styles.actionButtonGrid'), "Grid buttons must use a dedicated layout style.");
 assert(source.includes('grid && styles.actionButtonTextGrid'), "Grid labels must use constrained text styling.");
@@ -19,7 +19,7 @@ assert(source.includes("function formatMeetingDate(value)"), "Meeting cards must
 assert(source.includes("taskCheckTouch: { width: 44, height: 44"), "Task checkboxes must have an accessible touch target.");
 assert(source.includes("pendingSnapshot = useRef(null)"), "Persistence must retain a pending latest snapshot.");
 assert(source.includes("persistenceRunning = useRef(false)"), "Persistence must allow only one active encrypted writer.");
-assert(source.includes("Keep only the newest pending snapshot"), "Rapid edits must coalesce instead of building an unbounded write queue.");
+assert(source.includes("pendingSnapshot.current = JSON.stringify") && source.includes("await saveLocalData("), "Rapid edits must coalesce before transactional SQLite persistence.");
 assert(!source.includes("AsyncStorage.removeItem(LEGACY_STORAGE_KEY),\n          AsyncStorage.removeItem(OLDER_STORAGE_KEY)"), "Legacy keys must not be removed on every normal save.");
 
 const start = source.indexOf('<Modal visible={Boolean(selectedMeeting)}');
@@ -65,4 +65,4 @@ assert(source.includes("useState(localDateKey())"), "New forms must default to t
 assert(source.includes("formOriginalAttachmentIds"), "The form must track attachments already persisted on the record.");
 assert(source.includes("closeForm(false)"), "Saving a form must retain newly attached encrypted files.");
 assert(source.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove newly picked orphaned encrypted files.");
-assert(source.includes('appVersion: "0.3.0-build-12"'), "Diagnostics must report the current Build 12 version.");
+assert(source.includes('appVersion: "0.4.0-build-13"'), "Diagnostics must report the current Build 12 version.");
