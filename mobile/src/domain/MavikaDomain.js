@@ -46,6 +46,7 @@ export function normalizeData(input, defaults) {
     throw new Error("Найдены пустые или повторяющиеся идентификаторы.");
   }
   const known = new Set(ids);
+  let totalAttachmentBytes = 0;
   const normalizeCollection = key => input[key].map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Повреждена запись.");
     if (typeof item.title !== "string" || !item.title.trim() || item.title.length > 500) throw new Error("Некорректное название записи.");
@@ -64,8 +65,11 @@ export function normalizeData(input, defaults) {
           attachment.name.length > 180 || typeof attachment.uri !== "string" ||
           !Number.isFinite(Number(attachment.size)) || Number(attachment.size) < 0 ||
           Number(attachment.size) > 5 * 1024 * 1024) throw new Error("Повреждены метаданные вложения.");
+      totalAttachmentBytes += Number(attachment.size);
+      if (totalAttachmentBytes > 15 * 1024 * 1024) throw new Error("Общий размер вложений превышает 15 МБ.");
       if (attachment.backupBase64 !== undefined &&
-          (typeof attachment.backupBase64 !== "string" || attachment.backupBase64.length > 7 * 1024 * 1024)) {
+          (typeof attachment.backupBase64 !== "string" || attachment.backupBase64.length > 7 * 1024 * 1024 ||
+           !/^[A-Za-z0-9+/]+={0,2}$/.test(attachment.backupBase64))) {
         throw new Error("Вложение в резервной копии превышает допустимый размер.");
       }
       return { ...attachment, size: Number(attachment.size) };
@@ -77,12 +81,16 @@ export function normalizeData(input, defaults) {
     ...input,
     version: 2,
     theme: input.theme === "emerald" ? "emerald" : "light",
-    profile: { ...defaults.profile, ...(input.profile || {}) },
+    profile: {
+      ...defaults.profile,
+      ...(input.profile || {}),
+      displayName: typeof input.profile?.displayName === "string" ? input.profile.displayName.slice(0,40) : defaults.profile.displayName
+    },
     settings: { ...defaults.settings, ...(input.settings || {}), notifications: input.settings?.notifications === true },
     meetings: normalizeCollection("meetings"),
     notes: normalizeCollection("notes"),
     tasks: normalizeCollection("tasks"),
-    history: Array.isArray(input.history) ? input.history.filter(entry => entry && typeof entry.action === "string" && typeof entry.title === "string").slice(0, 100) : []
+    history: Array.isArray(input.history) ? input.history.filter(entry => entry && typeof entry.action === "string" && entry.action.length <= 80 && typeof entry.title === "string" && entry.title.length <= 500).slice(0, 100) : []
   };
   const byId = new Map(COLLECTIONS.flatMap(key => normalized[key]).map(item => [item.id, item]));
   for (const collection of COLLECTIONS) {
