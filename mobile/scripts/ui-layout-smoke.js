@@ -48,7 +48,8 @@ assert(source.includes('scheduleRecordReminder(item, "meeting")'), "Meeting remi
 assert(source.includes('scheduleRecordReminder(item, "task")'), "Task reminders must be scheduled when enabled.");
 
 assert(source.includes('requestLocalNotificationPermission'), "Local notification permission flow must be available.");
-assert(source.includes('Notifications.scheduleNotificationAsync'), "Local reminders must use the OS scheduler.");
+const notificationSource = fs.readFileSync(path.join(__dirname, "..", "src", "services", "MavikaNotifications.js"), "utf8");
+assert(notificationSource.includes('Notifications.scheduleNotificationAsync'), "Local reminders must use the OS scheduler.");
 const portableSource = fs.readFileSync(path.join(__dirname, "..", "src", "security", "MavikaPortableBackup.js"), "utf8");
 const attachmentSource = fs.readFileSync(path.join(__dirname, "..", "src", "security", "MavikaAttachments.js"), "utf8");
 assert(portableSource.includes('PBKDF2-HMAC-SHA256'), "Portable backup must use a password KDF.");
