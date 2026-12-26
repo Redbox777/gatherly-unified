@@ -45,7 +45,7 @@ export async function pickEncryptedAttachments(existing = []) {
     throw new Error("Файл слишком большой. Ограничение — 5 МБ на файл и 15 МБ на одну запись.");
   }
   for (const { asset, source, size } of prepared) {
-    const base64 = bytesToBase64(await source.bytes());
+    const base64 = bytesToBase64(new Uint8Array(await source.arrayBuffer()));
     const encrypted = await encryptPrivateText(base64);
     const name = safeFileName(asset.name || source.name);
     const destination = new File(directory, `${Date.now()}-${next.length}-${name}.mavika`);
