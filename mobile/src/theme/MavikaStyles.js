@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, Platform } from "react-native";
 import { MAVIKA_DESIGN } from "./MavikaDesignSystem";
 
 export const styles = StyleSheet.create({
