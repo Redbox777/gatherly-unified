@@ -5,7 +5,7 @@ const source = fs.readFileSync(require("node:path").join(__dirname, "../src/doma
 const executable = source.replace(/^export /gm, "") + "\nmodule.exports = { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, meetingOccursOnDate, validateDataIntegrity };";
 const sandbox = { module: { exports: {} }, exports: {}, Date, Set, Array, String, Number, Error };
 vm.runInNewContext(executable, sandbox);
-const { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, validateDataIntegrity } = sandbox.module.exports;
+const { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, meetingOccursOnDate, validateDataIntegrity } = sandbox.module.exports;
 assert.equal(isValidDateKey("2024-02-29"), true);
 assert.equal(isValidDateKey("2025-02-29"), false);
 assert.equal(isValidTime("23:59"), true);
