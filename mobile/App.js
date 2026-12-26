@@ -809,6 +809,7 @@ export default function App() {
     const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
     while (cells.length % 7) cells.push(null);
     const dayMeetings = data.meetings.filter(item => meetingOccursOnDate(item, selectedCalendarDay)).map(item => ({ ...item, date: selectedCalendarDay }));
+    const dayTasks = data.tasks.filter(item => !item.archived && item.due === selectedCalendarDay);
     const monthName = calendarDate.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
     return (
       <>
@@ -823,15 +824,28 @@ export default function App() {
           <View style={styles.calendarGrid}>{cells.map((day, index) => {
             const dateKey = day ? `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`;
             const hasMeeting = day && data.meetings.some(item => meetingOccursOnDate(item, dateKey));
+            const hasTask = day && data.tasks.some(item => !item.archived && item.due === dateKey);
             const active = dateKey === selectedCalendarDay;
             return <Pressable key={dateKey} disabled={!day} onPress={() => setSelectedCalendarDay(dateKey)} style={[styles.calendarDay, active && { backgroundColor: theme.primarySoft }]}>
               <Text style={[styles.calendarDayText, { color: active ? theme.primary : theme.ink }]}>{day || ""}</Text>
               {hasMeeting ? <View style={[styles.calendarDot, { backgroundColor: theme.primary }]} /> : null}
+              {hasTask ? <View style={[styles.calendarDot, { backgroundColor: theme.accent }]} /> : null}
             </Pressable>;
           })}</View>
         </View>
         <SectionTitle eyebrow={selectedCalendarDay} title="Записи на день" theme={theme} />
-        {dayMeetings.length ? dayMeetings.map(item => <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(entry => entry.id === item.id) || item)} />) : <EmptyState title="На этот день встреч нет" copy="Можно запланировать новую встречу на выбранную дату." theme={theme} action="Создать встречу" onAction={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} />}
+        {dayMeetings.map(item => <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(entry => entry.id === item.id) || item)} />)}
+        {dayTasks.length ? <SectionTitle eyebrow="ЗАДАЧИ" title="Сроки на этот день" theme={theme} /> : null}
+        {dayTasks.map(task => <View key={task.id} style={[styles.taskCard,{backgroundColor:theme.surface,borderColor:theme.line}]}>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{checked:task.done}} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
+            <View style={[styles.taskCheck,{borderColor:task.done?theme.primary:theme.muted,backgroundColor:task.done?theme.primary:"transparent"}]}>{task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}</View>
+          </Pressable>
+          <Pressable style={styles.taskText} onPress={() => openForm("task",task)}>
+            <Text style={[styles.cardTitle,{color:task.done?theme.muted:theme.ink},task.done&&styles.doneText]}>{task.title}</Text>
+            <Text style={[styles.smallMeta,{color:theme.muted}]}>{task.priority || "Обычный"}</Text>
+          </Pressable>
+        </View>)}
+        {!dayMeetings.length && !dayTasks.length ? <EmptyState title="На этот день записей нет" copy="Можно добавить встречу или задачу на выбранную дату." theme={theme} action="Создать встречу" onAction={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} /> : null}
       </>
     );
   };
