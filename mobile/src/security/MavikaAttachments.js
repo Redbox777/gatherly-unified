@@ -1,0 +1,113 @@
+import * as DocumentPicker from "expo-document-picker";
+import { Directory, File, Paths } from "expo-file-system";
+import { decryptPrivateText, encryptPrivateText } from "./MavikaSecurity";
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_BACKUP_BYTES = 15 * 1024 * 1024;
+const ATTACHMENT_DIRECTORY = "mavika-attachments";
+
+function safeFileName(name) {
+  return String(name || "attachment").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90) || "attachment";
+}
+
+function getAttachmentDirectory() {
+  const directory = new Directory(Paths.document, ATTACHMENT_DIRECTORY);
+  if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
+  return directory;
+}
+
+export async function pickEncryptedAttachments(existing = []) {
+  const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+  if (result.canceled) return existing;
+  const directory = getAttachmentDirectory();
+  const next = [...existing];
+  let total = existing.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
+  for (const asset of result.assets || []) {
+    const source = new File(asset.uri);
+    const size = Number(asset.size ?? source.size ?? 0);
+    if (!size || size > MAX_FILE_BYTES || total + size > MAX_BACKUP_BYTES) {
+      throw new Error("Файл слишком большой. Ограничение — 5 МБ на файл и 15 МБ на одну запись.");
+    }
+    const base64 = await source.base64();
+    const encrypted = await encryptPrivateText(base64);
+    const name = safeFileName(asset.name || source.name);
+    const destination = new File(directory, `${Date.now()}-${next.length}-${name}.mavika`);
+    await destination.write(encrypted);
+    next.push({
+      id: `attachment-${Date.now()}-${next.length}`,
+      name,
+      uri: destination.uri,
+      mimeType: asset.mimeType || source.type || "application/octet-stream",
+      size,
+      encrypted: true
+    });
+    total += size;
+  }
+  return next;
+}
+
+export async function openEncryptedAttachment(attachment) {
+  if (!attachment || typeof attachment.uri !== "string") throw new Error("Файл вложения не найден.");
+  const encryptedFile = new File(attachment.uri);
+  if (!encryptedFile.exists) throw new Error("Файл вложения отсутствует на устройстве.");
+  const base64 = await decryptPrivateText(await encryptedFile.text());
+  const previewFile = new File(Paths.cache, `mavika-preview-${Date.now()}-${safeFileName(attachment.name)}`);
+  await previewFile.write(base64, { encoding: "base64" });
+  try {
+    await previewFile.preview({ title: attachment.name, mimeType: attachment.mimeType || previewFile.type });
+  } finally {
+    previewFile.delete();
+  }
+}
+
+export function deleteEncryptedAttachment(attachment) {
+  try {
+    if (attachment?.uri) {
+      const file = new File(attachment.uri);
+      if (file.exists) file.delete();
+    }
+  } catch {}
+}
+
+export async function addAttachmentPayloadForBackup(data) {
+  let total = 0;
+  const result = { ...data };
+  for (const key of ["meetings", "notes", "tasks"]) {
+    result[key] = await Promise.all((data[key] || []).map(async item => {
+      const attachments = [];
+      for (const attachment of item.attachments || []) {
+        const file = new File(attachment.uri);
+        if (!file.exists) throw new Error(`Вложение «${attachment.name}» не найдено. Резервная копия не создана.`);
+        total += Number(attachment.size) || file.size || 0;
+        if (total > MAX_BACKUP_BYTES) throw new Error("Общий размер вложений превышает 15 МБ.");
+        const backupBase64 = await decryptPrivateText(await file.text());
+        attachments.push({ ...attachment, backupBase64 });
+      }
+      return { ...item, attachments };
+    }));
+  }
+  return result;
+}
+
+export async function restoreAttachmentPayload(data) {
+  const directory = getAttachmentDirectory();
+  const result = { ...data };
+  for (const key of ["meetings", "notes", "tasks"]) {
+    result[key] = await Promise.all((data[key] || []).map(async item => {
+      const attachments = [];
+      for (const attachment of item.attachments || []) {
+        if (typeof attachment.backupBase64 === "string") {
+          const encrypted = await encryptPrivateText(attachment.backupBase64);
+          const destination = new File(directory, `restored-${Date.now()}-${safeFileName(attachment.name)}.mavika`);
+          await destination.write(encrypted);
+          const { backupBase64, ...metadata } = attachment;
+          attachments.push({ ...metadata, uri: destination.uri, encrypted: true });
+        } else if (attachment.encrypted && typeof attachment.uri === "string" && new File(attachment.uri).exists) {
+          attachments.push(attachment);
+        }
+      }
+      return { ...item, attachments };
+    }));
+  }
+  return result;
+}
