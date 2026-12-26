@@ -30,7 +30,7 @@ function bytesToUtf8(bytes) {
 
 export async function encryptPortableBackup(plaintext, password) {
   if (typeof password !== "string" || password.length < 12 || password.length > 256) {
-    throw new Error("Пароль резервной копии должен содержать не менее 12 символов.");
+    throw new Error("Пароль резервной копии должен содержать от 12 до 256 символов.");
   }
   const salt = await getRandomBytesAsync(16);
   const keyBytes = await pbkdf2Async(sha256, password, salt, { c: ITERATIONS, dkLen: 32, asyncTick: 10 });
