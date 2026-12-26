@@ -51,10 +51,14 @@ export function normalizeData(input, defaults) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Повреждена запись.");
     if (typeof item.title !== "string" || !item.title.trim() || item.title.length > 500) throw new Error("Некорректное название записи.");
     if (item.category !== undefined && (typeof item.category !== "string" || item.category.length > 40)) throw new Error("Некорректная категория.");
+    for (const field of ["body","description","place"]) {
+      if (item[field] !== undefined && (typeof item[field] !== "string" || item[field].length > 50000)) throw new Error(`Некорректное поле: ${field}.`);
+    }
     if (key === "meetings") {
       if (item.date && item.date !== "Без даты" && !isValidDateKey(item.date)) throw new Error("В резервной копии найдена некорректная дата встречи.");
       if (item.time && item.time !== "Без времени" && !isValidTime(item.time)) throw new Error("В резервной копии найдено некорректное время встречи.");
       if (item.repeatRule && !["none","daily","weekly","monthly"].includes(item.repeatRule)) throw new Error("Неизвестное правило повторения встречи.");
+      if (item.people !== undefined && (!Number.isInteger(Number(item.people)) || Number(item.people) < 1 || Number(item.people) > 50)) throw new Error("Некорректное количество участников.");
     }
     if (key === "tasks" && item.due && item.due !== "Без срока" && !isValidDateKey(item.due)) throw new Error("В резервной копии найден некорректный срок задачи.");
     const relatedIds = Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => typeof id === "string" && known.has(id) && id !== item.id) : [];
@@ -62,7 +66,7 @@ export function normalizeData(input, defaults) {
     if (attachments.length > 10) throw new Error("Слишком много вложений в одной записи.");
     const safeAttachments = attachments.map(attachment => {
       if (!attachment || typeof attachment !== "object" || typeof attachment.name !== "string" ||
-          attachment.name.length > 180 || typeof attachment.uri !== "string" ||
+          !attachment.name.trim() || attachment.name.length > 180 || typeof attachment.uri !== "string" || !attachment.uri.trim() ||
           !Number.isFinite(Number(attachment.size)) || Number(attachment.size) < 0 ||
           Number(attachment.size) > 5 * 1024 * 1024) throw new Error("Повреждены метаданные вложения.");
       totalAttachmentBytes += Number(attachment.size);
@@ -74,7 +78,16 @@ export function normalizeData(input, defaults) {
       }
       return { ...attachment, size: Number(attachment.size) };
     });
-    return { ...item, title: item.title.trim(), category: typeof item.category === "string" ? item.category.trim() : "", relatedIds: [...new Set(relatedIds)], attachments: safeAttachments, archived: item.archived === true };
+    return {
+      ...item,
+      title: item.title.trim(),
+      category: typeof item.category === "string" ? item.category.trim() : "",
+      relatedIds: [...new Set(relatedIds)],
+      attachments: safeAttachments,
+      archived: item.archived === true,
+      ...(key === "meetings" ? { people: Number.isInteger(Number(item.people)) && Number(item.people) >= 1 && Number(item.people) <= 50 ? Number(item.people) : 1, repeatRule: item.repeatRule || "none" } : {}),
+      ...(key === "tasks" ? { done: item.done === true, priority: ["Низкий","Обычный","Высокий"].includes(item.priority) ? item.priority : "Обычный" } : {})
+    };
   });
   const normalized = {
     ...defaults,
