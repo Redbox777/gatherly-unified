@@ -569,7 +569,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.4.0-build-13",
+      appVersion: "0.4.0-build-14",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
