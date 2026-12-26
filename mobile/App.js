@@ -286,6 +286,8 @@ export default function App() {
   const persistenceRunning = useRef(false);
   const persistenceRetryCount = useRef(0);
   const pendingAttachmentCleanup = useRef(new Set());
+  const taskToggleLocks = useRef(new Set());
+  const archiveLocks = useRef(new Set());
   const [persistenceRetry, setPersistenceRetry] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
@@ -549,22 +551,29 @@ export default function App() {
   };
 
   const archiveItem = async (type, id) => {
-    const key = collectionKey(type);
-    const item = data[key].find(entry => entry.id === id);
-    if (!item) return;
-    const archived = !item.archived;
-    if (archived && Array.isArray(item.notificationIds)) {
-      await Promise.all(item.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
+    const lockKey = type + ":" + id;
+    if (archiveLocks.current.has(lockKey)) return;
+    archiveLocks.current.add(lockKey);
+    try {
+      const key = collectionKey(type);
+      const item = data[key].find(entry => entry.id === id);
+      if (!item) return;
+      const archived = !item.archived;
+      if (archived && Array.isArray(item.notificationIds)) {
+        await Promise.all(item.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
+      }
+      let notificationIds = [];
+      if (!archived && data.settings.notifications) {
+        try { notificationIds = await scheduleRecordReminder(item, type); }
+        catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
+      }
+      setData(current => {
+        const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+        return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived, notificationIds } : entry), history };
+      });
+    } finally {
+      archiveLocks.current.delete(lockKey);
     }
-    let notificationIds = [];
-    if (!archived && data.settings.notifications) {
-      try { notificationIds = await scheduleRecordReminder(item, type); }
-      catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
-    }
-    setData(current => {
-      const history = [{ id: "history-" + Date.now(), action: archived ? "Архивировано" : "Восстановлено из архива", title: item.title, type, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
-      return { ...current, [key]: current[key].map(entry => entry.id === id ? { ...entry, archived, notificationIds } : entry), history };
-    });
   };
 
   const saveForm = async () => {
@@ -613,19 +622,25 @@ export default function App() {
   };
 
   const toggleTask = async id => {
-    const task = data.tasks.find(item => item.id === id);
-    if (!task) return;
-    if (Array.isArray(task.notificationIds)) await Promise.all(task.notificationIds.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
-    const done = !task.done;
-    let notificationIds = [];
-    if (!done && data.settings.notifications) {
-      try { notificationIds = await scheduleRecordReminder(task, "task"); }
-      catch { Alert.alert("Напоминание не создано", "Задача сохранена, но уведомление не удалось запланировать."); }
+    if (taskToggleLocks.current.has(id)) return;
+    taskToggleLocks.current.add(id);
+    try {
+      const task = data.tasks.find(item => item.id === id);
+      if (!task) return;
+      if (Array.isArray(task.notificationIds)) await Promise.all(task.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
+      const done = !task.done;
+      let notificationIds = [];
+      if (!done && data.settings.notifications) {
+        try { notificationIds = await scheduleRecordReminder(task, "task"); }
+        catch { Alert.alert("Напоминание не создано", "Задача сохранена, но уведомление не удалось запланировать."); }
+      }
+      setData(current => {
+        const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
+        return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationIds } : item), history };
+      });
+    } finally {
+      taskToggleLocks.current.delete(id);
     }
-    setData(current => {
-      const history = [{ id: "history-" + Date.now(), action: done ? "Выполнено" : "Возвращено в задачи", type: "task", title: task.title, at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
-      return { ...current, tasks: current.tasks.map(item => item.id === id ? { ...item, done, notificationIds } : item), history };
-    });
   };
 
   const deleteItem = (type, id) => {
