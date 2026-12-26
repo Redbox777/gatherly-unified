@@ -15,6 +15,19 @@ export function isPortableBackup(value) {
   }
 }
 
+function utf8ToBytes(value) {
+  const encoded = encodeURIComponent(value);
+  const bytes = [];
+  for (let i = 0; i < encoded.length; i += 1) {
+    if (encoded[i] === "%") { bytes.push(parseInt(encoded.slice(i + 1, i + 3), 16)); i += 2; }
+    else bytes.push(encoded.charCodeAt(i));
+  }
+  return new Uint8Array(bytes);
+}
+function bytesToUtf8(bytes) {
+  return decodeURIComponent(Array.from(bytes, byte => "%" + byte.toString(16).padStart(2, "0")).join(""));
+}
+
 export async function encryptPortableBackup(plaintext, password) {
   if (typeof password !== "string" || password.length < 12) {
     throw new Error("Пароль резервной копии должен содержать не менее 12 символов.");
@@ -22,7 +35,7 @@ export async function encryptPortableBackup(plaintext, password) {
   const salt = await getRandomBytesAsync(16);
   const keyBytes = await pbkdf2Async(sha256, password, salt, { c: ITERATIONS, dkLen: 32, asyncTick: 10 });
   const key = await AESEncryptionKey.import(keyBytes);
-  const sealed = await aesEncryptAsync(new TextEncoder().encode(plaintext), key);
+  const sealed = await aesEncryptAsync(utf8ToBytes(plaintext), key);
   return JSON.stringify({
     format: FORMAT,
     version: 1,
@@ -50,5 +63,5 @@ export async function decryptPortableBackup(envelopeText, password) {
   const key = await AESEncryptionKey.import(keyBytes);
   const sealed = AESSealedData.fromCombined(envelope.payload);
   const plaintext = await aesDecryptAsync(sealed, key, { output: "bytes" });
-  return new TextDecoder().decode(plaintext);
+  return bytesToUtf8(plaintext);
 }
