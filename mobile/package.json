@@ -15,7 +15,7 @@
     "ui:smoke": "node scripts/ui-layout-smoke.js",
     "domain:smoke": "node scripts/domain-smoke.js",
     "portable:smoke": "node scripts/portable-backup-smoke.js",
-    "attachments:smoke": "node scripts/portable-backup-smoke.js"
+    "attachments:smoke": "node scripts/attachments-smoke.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
