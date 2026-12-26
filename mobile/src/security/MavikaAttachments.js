@@ -27,12 +27,12 @@ export async function pickEncryptedAttachments(existing = []) {
   const directory = getAttachmentDirectory();
   const next = [...existing];
   let total = existing.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
-  for (const asset of result.assets || []) {
-    const source = new File(asset.uri);
-    const size = Number(asset.size ?? source.size ?? 0);
-    if (!size || size > MAX_FILE_BYTES || total + size > MAX_BACKUP_BYTES) {
-      throw new Error("Файл слишком большой. Ограничение — 5 МБ на файл и 15 МБ на одну запись.");
-    }
+  const prepared = (result.assets || []).map(asset => ({ asset, source: new File(asset.uri), size: Number(asset.size ?? new File(asset.uri).size ?? 0) }));
+  if (prepared.some(item => !item.size || item.size > MAX_FILE_BYTES) ||
+      total + prepared.reduce((sum, item) => sum + item.size, 0) > MAX_BACKUP_BYTES) {
+    throw new Error("Файл слишком большой. Ограничение — 5 МБ на файл и 15 МБ на одну запись.");
+  }
+  for (const { asset, source, size } of prepared) {
     const base64 = await source.base64();
     const encrypted = await encryptPrivateText(base64);
     const name = safeFileName(asset.name || source.name);
@@ -58,11 +58,7 @@ export async function openEncryptedAttachment(attachment) {
   const base64 = await decryptPrivateText(await encryptedFile.text());
   const previewFile = new File(Paths.cache, `mavika-preview-${Date.now()}-${safeFileName(attachment.name)}`);
   await previewFile.write(base64, { encoding: "base64" });
-  try {
-    await previewFile.preview({ title: attachment.name, mimeType: attachment.mimeType || previewFile.type });
-  } finally {
-    previewFile.delete();
-  }
+  await previewFile.preview({ title: attachment.name, mimeType: attachment.mimeType || previewFile.type });
 }
 
 export function deleteEncryptedAttachment(attachment) {
