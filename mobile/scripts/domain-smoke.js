@@ -35,3 +35,15 @@ const asymmetric = normalizeData({
 },{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}});
 assert(asymmetric.notes[0].relatedIds.includes("m2"), "Restore must repair reverse links.");
 assert.equal(validateDataIntegrity(asymmetric).asymmetric,0);
+
+const legacyDates = normalizeData({
+  meetings:[{id:"legacy-meeting",title:"Legacy",date:"date not parsed",time:"later"}],
+  notes:[],
+  tasks:[{id:"legacy-task",title:"Legacy task",due:"tomorrow"}]
+},{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}});
+assert.equal(legacyDates.meetings[0].date,"date not parsed", "Build 10 local records must retain their original text during migration.");
+assert.equal(legacyDates.tasks[0].due,"tomorrow", "Build 10 task due text must survive migration.");
+assert.throws(()=>normalizeData({
+  meetings:[{id:"import-meeting",title:"Imported",date:"not-a-date",time:"later"}],
+  notes:[],tasks:[]
+},{version:2,theme:"light",profile:{displayName:"Demo"},settings:{}},{forRestore:true}));
