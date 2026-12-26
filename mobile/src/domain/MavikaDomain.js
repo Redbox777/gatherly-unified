@@ -1,0 +1,93 @@
+export const COLLECTIONS = ["meetings", "notes", "tasks"];
+
+export function localDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function isValidDateKey(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+export function isValidTime(value) {
+  return typeof value === "string" && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+}
+
+export function removeRecordAndRelations(current, type, id) {
+  const key = type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
+  const next = { ...current };
+  for (const collection of COLLECTIONS) {
+    next[collection] = (current[collection] || [])
+      .filter(item => !(collection === key && item.id === id))
+      .map(item => ({
+        ...item,
+        relatedIds: (Array.isArray(item.relatedIds) ? item.relatedIds : []).filter(linkedId => linkedId !== id)
+      }));
+  }
+  return next;
+}
+
+export function normalizeData(input, defaults) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Некорректная структура резервной копии.");
+  for (const key of COLLECTIONS) {
+    if (!Array.isArray(input[key])) throw new Error(`Коллекция ${key} отсутствует или повреждена.`);
+    if (input[key].length > 10000) throw new Error("Слишком много записей в резервной копии.");
+  }
+  const all = COLLECTIONS.flatMap(key => input[key]);
+  const ids = all.map(item => item && item.id);
+  if (ids.some(id => typeof id !== "string" || !id.trim()) || new Set(ids).size !== ids.length) {
+    throw new Error("Найдены пустые или повторяющиеся идентификаторы.");
+  }
+  const known = new Set(ids);
+  const normalizeCollection = key => input[key].map(item => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Повреждена запись.");
+    if (typeof item.title !== "string" || item.title.length > 500) throw new Error("Некорректное название записи.");
+    const relatedIds = Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => typeof id === "string" && known.has(id)) : [];
+    return { ...item, title: item.title.trim(), relatedIds: [...new Set(relatedIds)], archived: item.archived === true };
+  });
+  return {
+    ...defaults,
+    ...input,
+    version: 2,
+    theme: input.theme === "emerald" ? "emerald" : "light",
+    profile: { ...defaults.profile, ...(input.profile || {}) },
+    settings: { ...defaults.settings, ...(input.settings || {}) },
+    meetings: normalizeCollection("meetings"),
+    notes: normalizeCollection("notes"),
+    tasks: normalizeCollection("tasks")
+  };
+}
+
+export function searchRecords(data, query, collection) {
+  const q = String(query || "").trim().toLocaleLowerCase();
+  if (!q) return [];
+  const sources = collection ? [[collection, data[collection] || []]] : COLLECTIONS.map(key => [key, data[key] || []]);
+  return sources.flatMap(([key, items]) => items
+    .filter(item => !item.archived)
+    .filter(item => [item.title, item.body, item.description, item.place, item.category].some(value =>
+      typeof value === "string" && value.toLocaleLowerCase().includes(q)
+    ))
+    .map(item => ({ ...item, collection: key })));
+}
+
+export function upcomingMeetings(meetings, today = localDateKey()) {
+  return meetings.filter(item => !item.archived && isValidDateKey(item.date) && item.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || "")));
+}
+
+export function validateDataIntegrity(data) {
+  const all = COLLECTIONS.flatMap(key => data[key] || []);
+  const ids = all.map(item => item.id);
+  const known = new Set(ids);
+  const dangling = all.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => !known.has(id)).length : 0), 0);
+  const asymmetric = all.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.filter(id => {
+    const target = all.find(entry => entry.id === id);
+    return target && !(Array.isArray(target.relatedIds) && target.relatedIds.includes(item.id));
+  }).length : 0), 0);
+  return { uniqueIds: ids.length === new Set(ids).size, dangling, asymmetric };
+}
