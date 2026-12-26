@@ -275,6 +275,7 @@ export default function App() {
   const pendingSnapshot = useRef(null);
   const persistenceRunning = useRef(false);
   const persistenceRetryCount = useRef(0);
+  const pendingAttachmentCleanup = useRef(new Set());
   const [persistenceRetry, setPersistenceRetry] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
@@ -479,6 +480,11 @@ export default function App() {
     }));
   };
 
+  const queueAttachmentCleanup = attachments => {
+    (attachments || []).forEach(attachment => {
+      if (attachment?.uri) pendingAttachmentCleanup.current.add(attachment.uri);
+    });
+  };
   const closeForm = () => { setFormType(null); setEditingItemId(null); };
   const pickAttachments = async () => {
     try { setFormAttachments(await pickEncryptedAttachments(formAttachments)); }
@@ -557,7 +563,7 @@ export default function App() {
     }
     recordHistory(editingItemId ? "Изменено" : "Создано", formType, { id, title: cleanTitle });
     const retainedAttachmentIds = new Set(formAttachments.map(item => item.id));
-    previousAttachments.filter(item => !retainedAttachmentIds.has(item.id)).forEach(deleteEncryptedAttachment);
+    queueAttachmentCleanup(previousAttachments.filter(item => !retainedAttachmentIds.has(item.id)));
     closeForm();
   };
 
@@ -582,7 +588,7 @@ export default function App() {
         setData(current => {
           const removed = current[collectionKey(type)].find(item => item.id === id);
           if (Array.isArray(removed?.notificationIds)) removed.notificationIds.forEach(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}));
-          (removed?.attachments || []).forEach(deleteEncryptedAttachment);
+          queueAttachmentCleanup(removed?.attachments || []);
           const next = removeRecordAndRelations(current, type, id);
           next.history = [{ id: "history-" + Date.now(), action: "Удалено", type, title: removed?.title || "Запись", at: new Date().toISOString() }, ...(current.history || [])].slice(0, 100);
           return next;
