@@ -289,6 +289,7 @@ export default function App() {
   const [formRepeat, setFormRepeat] = useState("none");
   const [formAttachments, setFormAttachments] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [pikaTipIndex, setPikaTipIndex] = useState(0);
@@ -412,6 +413,14 @@ export default function App() {
   const updateData = patch => setData(current => ({ ...current, ...patch }));
 
   const collectionKey = type => type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
+  const renderCategoryFilters = collection => {
+    const categories = [...new Set(data[collection].map(item => item.category).filter(value => typeof value === "string" && value.trim()))].sort((a,b) => a.localeCompare(b,"ru"));
+    return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,marginBottom:12}}>
+      {["",...categories].map(value => <Pressable key={value || "__all"} onPress={() => setCategoryFilter(value)} style={{paddingHorizontal:12,paddingVertical:8,borderRadius:18,backgroundColor:categoryFilter===value?theme.primarySoft:theme.surface,borderWidth:1,borderColor:categoryFilter===value?theme.primary:theme.line}}>
+        <Text style={{fontSize:11,fontWeight:"700",color:categoryFilter===value?theme.primary:theme.muted}}>{value || "Все категории"}</Text>
+      </Pressable>)}
+    </ScrollView>;
+  };
 
   const openLinkPicker = (sourceType, sourceId, targetType) => {
     const targetKey = collectionKey(targetType);
@@ -517,7 +526,7 @@ export default function App() {
       setSelectedMeeting(item);
       setActiveTab("meetings");
     } else if (formType === "note") {
-      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(), attachments: formAttachments, updatedAt: new Date().toLocaleString("ru-RU"), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(), attachments: formAttachments, updatedAt: new Date().toLocaleString("ru-RU"), updatedAtISO: new Date().toISOString(), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
@@ -776,11 +785,12 @@ export default function App() {
     <>
       <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title={showArchived ? "Архив встреч" : "Мои встречи"} theme={theme} />
       <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по встречам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+      {renderCategoryFilters("meetings")}
       <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{upcomingCount} записей · сохраняются локально</Text>
       <ActionButton label="Открыть календарь" onPress={() => setActiveTab("calendar")} theme={theme} secondary />
       <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
-      {data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).length ? data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map(meeting => <View key={meeting.id}><MeetingCard meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} /><View style={styles.inlineActions}><Pressable onPress={() => archiveItem("meeting",meeting.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{meeting.archived ? "Вернуть" : "В архив"}</Text></Pressable></View></View>)}
+      {data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || ""))).length ? data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || ""))).map(meeting => <View key={meeting.id}><MeetingCard meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} /><View style={styles.inlineActions}><Pressable onPress={() => archiveItem("meeting",meeting.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{meeting.archived ? "Вернуть" : "В архив"}</Text></Pressable></View></View>)}
     </>
   );
   };
@@ -790,15 +800,17 @@ export default function App() {
     <>
       <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title={showArchived ? "Архив заметок" : "Заметки"} theme={theme} />
       <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по заметкам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+      {renderCategoryFilters("notes")}
       <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве. Их можно связывать со встречами.</Text>
       <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
-      {data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.body,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).length ? data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.body,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map(note => {
+      {data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.body,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(b.updatedAtISO || "").localeCompare(String(a.updatedAtISO || ""))).length ? data.notes.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.body,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(b.updatedAtISO || "").localeCompare(String(a.updatedAtISO || ""))).map(note => {
         const related = getRelatedTitles(note);
         return (
           <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
             <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
             {note.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{note.category}</Text> : null}
+            {(note.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
             {(note.attachments || []).length ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Вложений: {note.attachments.length}</Text> : null}
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{note.body || "Пустая заметка"}</Text>
             {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
@@ -821,10 +833,11 @@ export default function App() {
     <>
       <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title={showArchived ? "Архив задач" : "Мои задачи"} theme={theme} />
       <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по задачам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+      {renderCategoryFilters("tasks")}
       <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
       <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
       <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
-      {data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).length ? data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !searchQuery.trim() || [item.title,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map(task => {
+      {data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(a.due || "").localeCompare(String(b.due || "")) || Number(a.done)-Number(b.done)).length ? data.tasks.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => String(a.due || "").localeCompare(String(b.due || "")) || Number(a.done)-Number(b.done)).map(task => {
         const related = getRelatedTitles(task);
         return (
           <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
@@ -836,6 +849,7 @@ export default function App() {
             <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
               <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
               {task.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{task.category}</Text> : null}
+              {(task.attachments || []).length ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Вложений: {task.attachments.length}</Text> : null}
               <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.due} · {task.priority || "Обычный"}</Text>
               {related.length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {related.join(" · ")}</Text> : null}
             </Pressable>
