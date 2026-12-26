@@ -695,12 +695,13 @@ export default function App() {
       const parsedInput = JSON.parse(restoreText);
       const parsed = isPortableBackup(parsedInput) ? JSON.parse(await decryptPortableBackup(parsedInput, restorePassword)) : isEncryptedPrivateText(parsedInput) ? JSON.parse(await decryptPrivateText(parsedInput)) : parsedInput;
       const restored = parsed && parsed.data ? parsed.data : parsed;
-      const safeRestored = normalizeData(restored, makeInitialData());
+      const safeRestored = normalizeData(restored, makeInitialData(), { forRestore: true });
       Alert.alert("Восстановить данные?", "Текущие локальные данные будут заменены содержимым проверенной резервной копии.", [
         { text: "Отмена", style: "cancel" },
         { text: "Восстановить", onPress: async () => {
           try {
             const restoredWithFiles = await restoreAttachmentPayload(safeRestored);
+            await Notifications.cancelAllScheduledNotificationsAsync();
             const sealed = await encryptPrivateText(JSON.stringify(restoredWithFiles));
             await AsyncStorage.setItem(STORAGE_KEY, sealed);
             queueAttachmentCleanup(["meetings","notes","tasks"].flatMap(key => data[key].flatMap(item => item.attachments || [])));
@@ -708,7 +709,7 @@ export default function App() {
             setShowRestore(false);
             setRestoreText("");
             setRestorePassword("");
-            Alert.alert("Готово", "Данные записаны в защищённое хранилище и восстановлены.");
+            Alert.alert("Готово", "Данные восстановлены. Напоминания на этом устройстве выключены — при необходимости включи их заново в настройках.");
           } catch (error) {
             Alert.alert("Восстановление не выполнено", "Не удалось безопасно записать резервную копию. Текущие данные не заменены.");
           }
