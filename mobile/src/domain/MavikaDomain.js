@@ -32,7 +32,7 @@ export function removeRecordAndRelations(current, type, id) {
   return next;
 }
 
-export function normalizeData(input, defaults) {
+export function normalizeData(input, defaults, options = {}) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Некорректная структура резервной копии.");
   for (const key of COLLECTIONS) {
     if (!Array.isArray(input[key])) throw new Error(`Коллекция ${key} отсутствует или повреждена.`);
@@ -86,7 +86,8 @@ export function normalizeData(input, defaults) {
       attachments: safeAttachments,
       archived: item.archived === true,
       ...(key === "meetings" ? { people: Number.isInteger(Number(item.people)) && Number(item.people) >= 1 && Number(item.people) <= 50 ? Number(item.people) : 1, repeatRule: item.repeatRule || "none" } : {}),
-      ...(key === "tasks" ? { done: item.done === true, priority: ["Низкий","Обычный","Высокий"].includes(item.priority) ? item.priority : "Обычный" } : {})
+      ...(key === "tasks" ? { done: item.done === true, priority: ["Низкий","Обычный","Высокий"].includes(item.priority) ? item.priority : "Обычный" } : {}),
+      ...(["meetings","tasks"].includes(key) ? { notificationIds: options.forRestore ? [] : (Array.isArray(item.notificationIds) ? item.notificationIds.filter(id => typeof id === "string").slice(0,12) : []) } : {})
     };
   });
   const normalized = {
@@ -99,7 +100,7 @@ export function normalizeData(input, defaults) {
       ...(input.profile || {}),
       displayName: typeof input.profile?.displayName === "string" ? input.profile.displayName.slice(0,40) : defaults.profile.displayName
     },
-    settings: { ...defaults.settings, ...(input.settings || {}), notifications: input.settings?.notifications === true },
+    settings: { ...defaults.settings, ...(input.settings || {}), notifications: options.forRestore ? false : input.settings?.notifications === true },
     meetings: normalizeCollection("meetings"),
     notes: normalizeCollection("notes"),
     tasks: normalizeCollection("tasks"),
