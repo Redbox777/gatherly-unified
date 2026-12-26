@@ -857,18 +857,27 @@ export default function App() {
   };
 
   const renderMeetings = () => {
+    const visibleMeetings = data.meetings
+      .filter(item => Boolean(item.archived) === showArchived)
+      .filter(item => !categoryFilter || item.category === categoryFilter)
+      .filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
+      .sort((a,b) => (upcomingMeetings([a])[0]?.date || a.date || "").localeCompare(upcomingMeetings([b])[0]?.date || b.date || "") || String(a.time || "").localeCompare(String(b.time || "")));
     return (
-    <>
-      <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title={showArchived ? "Архив встреч" : "Мои встречи"} theme={theme} />
-      <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по встречам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
-      {renderCategoryFilters("meetings")}
-      <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
-      <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{upcomingCount} записей · сохраняются локально</Text>
-      <ActionButton label="Открыть календарь" onPress={() => setActiveTab("calendar")} theme={theme} secondary />
-      <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
-      {data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || ""))).length ? data.meetings.filter(item => Boolean(item.archived) === showArchived).filter(item => !categoryFilter || item.category === categoryFilter).filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).sort((a,b) => a.date.localeCompare(b.date) || String(a.time || "").localeCompare(String(b.time || ""))).map(meeting => <View key={meeting.id}><MeetingCard meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} /><View style={styles.inlineActions}><Pressable onPress={() => archiveItem("meeting",meeting.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{meeting.archived ? "Вернуть" : "В архив"}</Text></Pressable></View></View>) : <EmptyState title={showArchived ? "Архив пуст" : "Встреч пока нет"} copy="Создай встречу, чтобы сохранить дату, время и место." theme={theme} action={!showArchived ? "Создать встречу" : undefined} onAction={() => openForm("meeting")} />}
-    </>
-  );
+      <>
+        <SectionTitle eyebrow="МОЁ ПРОСТРАНСТВО" title={showArchived ? "Архив встреч" : "Мои встречи"} theme={theme} />
+        <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Поиск по встречам…" placeholderTextColor={theme.muted} style={[styles.input,{backgroundColor:theme.surface,borderColor:theme.line,color:theme.ink}]} />
+        {renderCategoryFilters("meetings")}
+        <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
+        <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{visibleMeetings.length} записей · сохраняются локально</Text>
+        <ActionButton label="Открыть календарь" onPress={() => setActiveTab("calendar")} theme={theme} secondary />
+        <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
+        {visibleMeetings.length ? visibleMeetings.map(meeting => <View key={meeting.id}>
+          <MeetingCard meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />
+          {meeting.repeatRule && meeting.repeatRule !== "none" ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Повторяется: {({daily:"каждый день",weekly:"каждую неделю",monthly:"каждый месяц"})[meeting.repeatRule]}</Text> : null}
+          <View style={styles.inlineActions}><Pressable onPress={() => archiveItem("meeting",meeting.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{meeting.archived ? "Вернуть" : "В архив"}</Text></Pressable></View>
+        </View>) : <EmptyState title={showArchived ? "Архив пуст" : "Встреч пока нет"} copy="Создай встречу, чтобы сохранить дату, время и место." theme={theme} action={!showArchived ? "Создать встречу" : undefined} onAction={() => openForm("meeting")} />}
+      </>
+    );
   };
 
   const renderNotes = () => {
