@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const source = fs.readFileSync(require("node:path").join(__dirname, "../src/domain/MavikaDomain.js"), "utf8");
-const executable = source.replace(/^export /gm, "") + "\nmodule.exports = { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, validateDataIntegrity };";
+const executable = source.replace(/^export /gm, "") + "\nmodule.exports = { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, meetingOccursOnDate, validateDataIntegrity };";
 const sandbox = { module: { exports: {} }, exports: {}, Date, Set, Array, String, Number, Error };
 vm.runInNewContext(executable, sandbox);
 const { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, validateDataIntegrity } = sandbox.module.exports;
@@ -23,3 +23,7 @@ assert.equal(validateDataIntegrity(sample).asymmetric,0);
 assert.throws(()=>normalizeData({meetings:[],notes:[],tasks:[{id:"x",title:"A"},{id:"x",title:"B"}]},{profile:{},settings:{}}));
 assert.equal(normalizeData(sample,{version:2,theme:"light",profile:{},settings:{}}).tasks[0].archived,false);
 process.stdout.write("MAVIKA domain regression tests passed.\\n");
+
+assert.equal(meetingOccursOnDate({id:"r",date:"2026-01-31",repeatRule:"monthly"},"2026-02-28"),true);
+assert.equal(meetingOccursOnDate({id:"r",date:"2026-01-31",repeatRule:"monthly"},"2026-03-30"),false);
+assert.equal(upcomingMeetings([{id:"r",title:"Monthly",date:"2026-01-31",repeatRule:"monthly"}],"2026-02-01",30)[0].date,"2026-02-28");
