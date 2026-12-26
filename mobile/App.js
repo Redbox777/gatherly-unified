@@ -918,7 +918,7 @@ export default function App() {
           <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
         </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.3.0 · Build 12 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 13 · локальная версия</Text>
     </>
   );
 
