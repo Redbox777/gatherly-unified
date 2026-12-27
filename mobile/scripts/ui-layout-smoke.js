@@ -3,6 +3,8 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "App.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "src", "components", "MavikaUI.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "src", "theme", "MavikaStyles.js"), "utf8");
+const designSource = fs.readFileSync(path.join(__dirname, "..", "src", "theme", "MavikaDesignSystem.js"), "utf8");
+const packageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
 
 assert(source.includes('grid && styles.actionButtonGrid'), "Grid buttons must use a dedicated layout style.");
 assert(source.includes('grid && styles.actionButtonTextGrid'), "Grid labels must use constrained text styling.");
@@ -34,11 +36,11 @@ for (const label of ["Связать заметку", "Связать задач
 }
 process.stdout.write("MAVIKA meeting modal layout smoke test passed.\n");
 
-assert(source.includes('tabBarDock: { paddingHorizontal: 12'), "Mobile navigation must sit in an inset floating dock.");
-assert(source.includes('tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 16'), "Mobile navigation must use a raised capsule surface.");
-assert(source.includes('elevation: 8, shadowOffset: { width: 0, height: 4 }'), "Mobile navigation must have a subtle elevation and shadow.");
-assert(source.includes('active && { backgroundColor: theme.primarySoft }'), "The active navigation destination must have a soft theme-aware highlight.");
-assert(source.includes('minHeight: 58, borderRadius: 11'), "Navigation destinations must have consistent touch areas.");
+assert(source.includes('tabBarDock: { paddingHorizontal: 14'), "Mobile navigation must sit in an inset floating dock.");
+assert(source.includes('tabBar: { minHeight: 72, borderWidth: 1, borderRadius: 25'), "Mobile navigation must use a raised glass capsule surface.");
+assert(source.includes('elevation: 12, shadowOffset: { width: 0, height: 7 }'), "Mobile navigation must have a subtle elevation and shadow.");
+assert(source.includes('active && { backgroundColor: theme.glassActive || theme.primarySoft'), "The active navigation destination must have a soft glass highlight.");
+assert(source.includes('minHeight: 58, borderRadius: 18'), "Navigation destinations must have consistent touch areas.");
 assert(source.includes('accessibilityState={{ selected: active }}'), "Navigation selection must be exposed to accessibility services.");
 assert(source.includes('<View style={[styles.tabBarDock, { backgroundColor: theme.background }]}'), "The floating navigation dock must be separated from the screen edge.");
 
@@ -88,8 +90,8 @@ assert(source.includes("if (latestMeeting !== selectedMeeting) setSelectedMeetin
 assert(source.includes("styles.screenToolbar") && source.includes("styles.searchInput"), "List screens must use the shared toolbar and search field.");
 assert(source.includes("taskMainRow") && source.includes("taskActionsRow"), "Task cards must separate content from actions for narrow screens.");
 assert(source.includes('accessibilityLabel="Поиск по встречам"') && source.includes('accessibilityLabel="Поиск по заметкам"') && source.includes('accessibilityLabel="Поиск по задачам"'), "Search inputs must have explicit accessibility labels.");
-assert(source.includes("Build 17") && !source.includes("Build 14"), "The profile version must match the current build.");
-process.stdout.write("MAVIKA Build 17 UI layout smoke test passed.\\n");
+assert(source.includes("Build 18") && !source.includes("Build 14"), "The profile version must match the current build.");
+process.stdout.write("MAVIKA Build 18 UI layout smoke test passed.\\n");
 
 assert(source.includes('<ScrollView style={styles.formScroll}') && source.includes("styles.formScrollContent"), "Long forms must scroll inside the bounded modal on compact screens.");
 
@@ -105,6 +107,13 @@ assert(source.includes('scheduleRecordReminder({ ...item, archived: false, notif
 assert(source.includes('if (!done && !task.archived && data.settings.notifications)'), "Archived tasks must not schedule reminders when their completion state changes.");
 assert(source.includes("const saveFormLock = useRef(new Set())") || source.includes("const saveFormLock = useRef(false)"), "Form submission must be locked against duplicate taps.");
 assert(source.includes("if (saveFormLock.current) return;"), "A second save must be ignored while the first save is running.");
-process.stdout.write("MAVIKA Build 17 core module smoke tests passed.\\n");
+process.stdout.write("MAVIKA Build 18 core module smoke tests passed.\\n");
 
 assert(source.includes('<View style={[styles.calendarLegend, { borderTopColor: theme.line }]}'), "Calendar legend separators must respect the active theme.");
+
+
+assert(source.includes('import { BlurView } from "expo-blur"'), "Glass surfaces must use the native Expo blur component.");
+assert(source.includes('experimentalBlurMethod={Platform.OS === "android" ? "dimezisBlurView" : "none"}'), "Android glass must use the supported native blur path.");
+assert(source.includes('<GlassSurface theme={theme} style={[styles.tabBar'), "The floating navigation must use the shared glass surface.");
+assert(designSource.includes("glassSurface") && designSource.includes("glassCard") && designSource.includes("glassActive"), "Light and dark themes must define the shared glass material tokens.");
+assert(packageConfig.dependencies["expo-blur"], "The native blur dependency must be pinned in the mobile package.");
