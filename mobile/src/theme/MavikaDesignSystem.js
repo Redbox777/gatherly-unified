@@ -29,7 +29,7 @@ export const MAVIKA_DESIGN = Object.freeze({
     tracking: { tight: -0.45, normal: 0, label: 1.1 }
   },
   space: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
-  radius: { control: 8, card: 12, panel: 16, modal: 18, pill: 999 },
+  radius: { control: 10, card: 16, panel: 18, modal: 20, pill: 999 },
   control: { minHeight: 44, buttonHeight: 48, icon: 20, iconSmall: 16, stroke: 1.8 }
 });
 
