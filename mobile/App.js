@@ -755,6 +755,7 @@ export default function App() {
               <Text style={[styles.smallMeta, { color: theme.muted }]}>{note.updatedAt}</Text>
               <View style={styles.inlineActions}>
                 <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать со встречей</Text></Pressable>
+                <Pressable style={styles.inlineActionButton} onPress={() => openLinkPicker("note", note.id, "task")}><Text style={[styles.textLink, { color: theme.primary }]}>Связать с задачей</Text></Pressable>
                 <Pressable style={styles.inlineActionButton} onPress={() => openForm("note", note)}><Text style={[styles.textLink, { color: theme.primary }]}>Изменить</Text></Pressable>
                 <Pressable style={styles.inlineActionButton} onPress={() => archiveItem("note",note.id)}><Text style={[styles.textLink,{color:theme.primary}]}>{note.archived ? "Вернуть" : "В архив"}</Text></Pressable>
                 <Pressable style={styles.inlineActionButton} onPress={() => deleteItem("note", note.id)}><Text style={[styles.textLink, { color: theme.danger }]}>Удалить</Text></Pressable>
