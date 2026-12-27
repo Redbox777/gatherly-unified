@@ -68,3 +68,10 @@ assert(source.includes("formOriginalAttachmentIds"), "The form must track attach
 assert(source.includes("closeForm(false)"), "Saving a form must retain newly attached encrypted files.");
 assert(source.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove newly picked orphaned encrypted files.");
 assert(source.includes('appVersion: "0.4.0-build-15"'), "Diagnostics must report the current Build 12 version.");
+
+
+assert(source.includes('const [activeSpace, setActiveSpace] = useState("personal")'), "MAVIKA must keep personal and shared spaces as distinct top-level contexts.");
+assert(source.includes("<SpaceSwitcher activeSpace={activeSpace} onChange={setActiveSpace}"), "The user must be able to switch between personal and shared spaces.");
+assert(source.includes("MAVIKA_SHARED_MODULES.map"), "The shared-space foundation must expose the agreed module structure.");
+assert(source.includes("ничего не отправляется в сеть и не становится общим автоматически"), "The shared-space shell must not imply that offline data is already being shared.");
+assert(source.includes('activeSpace === "personal" && !isTablet'), "Personal mobile navigation must not appear inside the shared-space shell.");
