@@ -36,7 +36,8 @@ for (const label of ["Связать заметку", "Связать задач
 }
 process.stdout.write("MAVIKA meeting modal layout smoke test passed.\n");
 
-assert(source.includes('tabBarDock: { paddingHorizontal: 14'), "Mobile navigation must sit in an inset floating dock.");
+assert(source.includes('tabBarDock: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20'), "Mobile navigation must float above the scroll content.");
+assert(source.includes("mobileContent: { paddingBottom: 116 }") && source.includes("styles.mobileContent"), "Scrollable content must reserve space below the floating dock.");
 assert(source.includes('tabBar: { minHeight: 72, borderWidth: 1, borderRadius: 25'), "Mobile navigation must use a raised glass capsule surface.");
 assert(source.includes('elevation: 12, shadowOffset: { width: 0, height: 7 }'), "Mobile navigation must have a subtle elevation and shadow.");
 assert(source.includes('active && { backgroundColor: theme.glassActive || theme.primarySoft'), "The active navigation destination must have a soft glass highlight.");
