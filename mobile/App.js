@@ -924,7 +924,7 @@ export default function App() {
               {related.length ? <Pressable onPress={() => unlinkAllRelations("task",task.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable> : null}
               <View style={[styles.taskActionsRow, { borderTopColor: theme.line }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><MavikaIcon name="link" size={18} color={theme.primary} /></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу с заметкой" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "note")}><MavikaIcon name="file-text" size={18} color={theme.primary} /></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу с заметкой" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "note")}><MavikaIcon name="notes" size={18} color={theme.primary} /></Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><MavikaIcon name="archive" size={18} color={theme.primary} /></Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><MavikaIcon name="delete" size={18} color={theme.danger} /></Pressable>
               </View>
