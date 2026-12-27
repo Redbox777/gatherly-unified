@@ -598,15 +598,18 @@ export default function App() {
         </View>
       </View>
 
-      <View style={[styles.sharedSpaceCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Открыть Наше пространство"
+        onPress={() => setActiveSpace("shared")}
+        style={({ pressed }) => [styles.sharedSpaceCard, { backgroundColor: theme.surface, borderColor: theme.line }, pressed && styles.pressed]}
+      >
         <View style={styles.sharedSpaceTop}>
           <Text style={[styles.pikaTitle, { color: theme.ink }]}>Наше пространство</Text>
-          <View style={[styles.futureBadge, { backgroundColor: theme.primarySoft }]}>
-            <Text style={[styles.futureBadgeText, { color: theme.primary }]}>СЛЕДУЮЩИЙ ЭТАП</Text>
-          </View>
+          <MavikaIcon name="arrow" size={18} color={theme.primary} />
         </View>
-        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Общие встречи, участники, приглашения и совместные планы будут объединены здесь. Пока встречи создаются и хранятся локально на этом устройстве.</Text>
-      </View>
+        <Text style={[styles.bodyCopy, { color: theme.muted }]}>Общие встречи, друзья, группы и воспоминания. Открыть структуру общего пространства.</Text>
+      </Pressable>
     </>
   );
 
