@@ -98,6 +98,15 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState(null);
+  useEffect(() => {
+    if (!selectedMeeting) return;
+    const latestMeeting = data.meetings.find(item => item.id === selectedMeeting.id);
+    if (!latestMeeting) {
+      setSelectedMeeting(null);
+      return;
+    }
+    if (latestMeeting !== selectedMeeting) setSelectedMeeting(latestMeeting);
+  }, [data.meetings, selectedMeeting]);
   const [pikaTipIndex, setPikaTipIndex] = useState(0);
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(localDateKey());
