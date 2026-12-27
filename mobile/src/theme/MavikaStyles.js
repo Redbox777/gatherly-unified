@@ -110,7 +110,7 @@ export const styles = StyleSheet.create({
   themeChoiceText: { color: "#12313A", fontSize: 11, fontWeight: "800" },
   versionText: { textAlign: "center", fontSize: 9, marginTop: 8, marginBottom: 10 },
   tabBarDock: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: Platform.OS === "android" ? 10 : 14 },
-  tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 4, elevation: 5, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.09, shadowRadius: 8 },
+  tabBar: { minHeight: 70, borderWidth: 1, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 4, elevation: 8, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.09, shadowRadius: 8 },
   tabItem: { flex: 1, minWidth: 0, minHeight: 58, borderRadius: 11, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, paddingVertical: 6, marginHorizontal: 1 },
   tabSymbol: { fontSize: 19, lineHeight: 23, marginBottom: 2 },
   actionButtonSecondary: { borderWidth: 1 },
