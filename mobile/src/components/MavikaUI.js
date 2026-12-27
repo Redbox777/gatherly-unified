@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound, Plus, ArrowUpRight, ChevronLeft, ChevronRight, Check, Link2, Archive, Trash2, AlertTriangle, Clock3, MapPin, ArrowRight } from "lucide-react-native";
+import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound, Plus, ArrowUpRight, ChevronLeft, ChevronRight, Check, Link2, Archive, Trash2, AlertTriangle, Clock3, MapPin, ArrowRight, MessageCircle, Folder, Layers, Briefcase } from "lucide-react-native";
 import { styles } from "../theme/MavikaStyles";
 
 export function BrandMark({ theme, small = false }) {
@@ -31,7 +31,14 @@ const ICONS = Object.freeze({
   warning: AlertTriangle,
   time: Clock3,
   location: MapPin,
-  arrow: ArrowRight
+  arrow: ArrowRight,
+  friends: UserRound,
+  messages: MessageCircle,
+  groups: Users,
+  sharedMeetings: CalendarDays,
+  materials: Folder,
+  collections: Layers,
+  projects: Briefcase
 });
 
 export function MavikaIcon({ name, size = 20, color, strokeWidth = 1.8 }) {
@@ -112,6 +119,33 @@ export function EmptyState({ title, copy, theme, action, onAction }) {
       <Text style={[styles.emptyTitle, { color: theme.ink }]}>{title}</Text>
       <Text style={[styles.bodyCopy, { color: theme.muted }]}>{copy}</Text>
       {action ? <ActionButton label={action} onPress={onAction} theme={theme} compact /> : null}
+    </View>
+  );
+}
+
+export function SpaceSwitcher({ activeSpace, onChange, theme }) {
+  const options = [
+    { key: "personal", label: "Моё пространство", icon: "home" },
+    { key: "shared", label: "Наше пространство", icon: "groups" }
+  ];
+  return (
+    <View style={[styles.spaceSwitcher, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      {options.map(option => {
+        const active = activeSpace === option.key;
+        return (
+          <Pressable
+            key={option.key}
+            accessibilityRole="button"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.key)}
+            style={[styles.spaceSwitchButton, active && { backgroundColor: theme.primarySoft }]}
+          >
+            <MavikaIcon name={option.icon} size={17} color={active ? theme.primary : theme.muted} />
+            <Text numberOfLines={1} style={[styles.spaceSwitchLabel, { color: active ? theme.primary : theme.muted }]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
