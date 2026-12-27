@@ -101,6 +101,8 @@ assert(source.includes('searchQuery.trim().toLocaleLowerCase()'), "List search m
 assert(source.includes('const archived = Boolean(previousRecord?.archived)'), "Editing a record must preserve its archived state.");
 assert(source.includes('cancelScheduledNotificationAsync(notificationId)'), "Editing records must cancel obsolete reminders before replacement.");
 assert(source.includes('type === "task" && !item.done'), "Completed tasks must not receive new reminders when restored from archive.");
+assert(source.includes('scheduleRecordReminder({ ...item, archived: false, notificationIds: [] }, type)'), "Restored meetings must be unarchived before reminder occurrences are calculated.");
+assert(source.includes('if (!done && !task.archived && data.settings.notifications)'), "Archived tasks must not schedule reminders when their completion state changes.");
 process.stdout.write("MAVIKA Build 17 core module smoke tests passed.\\n");
 
 assert(source.includes('<View style={[styles.calendarLegend, { borderTopColor: theme.line }]}'), "Calendar legend separators must respect the active theme.");
