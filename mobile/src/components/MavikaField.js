@@ -69,9 +69,9 @@ export function MavikaField({
         numberOfLines={isMultiline ? numberOfLines : 1}
         maxLength={maxLength}
         keyboardType={resolvedKeyboard}
-        autoCapitalize={autoCapitalize}
+        autoCapitalize={resolvedAutoCapitalize}
         secureTextEntry={secureTextEntry}
-        returnKeyType={returnKeyType}
+        returnKeyType={resolvedReturnKeyType}
         onSubmitEditing={onSubmitEditing}
         onFocus={() => {
           setFocused(true);
