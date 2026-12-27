@@ -118,3 +118,19 @@ assert(source.includes('experimentalBlurMethod={Platform.OS === "android" ? "dim
 assert(source.includes('<GlassSurface theme={theme} style={[styles.tabBar'), "The floating navigation must use the shared glass surface.");
 assert(designSource.includes("glassSurface") && designSource.includes("glassCard") && designSource.includes("glassActive"), "Light and dark themes must define the shared glass material tokens.");
 assert(packageConfig.dependencies["expo-blur"], "The native blur dependency must be pinned in the mobile package.");
+const uiSource = fs.readFileSync(path.join(__dirname, "..", "src", "components", "MavikaUI.js"), "utf8");
+const stylesSource = fs.readFileSync(path.join(__dirname, "..", "src", "theme", "MavikaStyles.js"), "utf8");
+assert(uiSource.includes("export function MavikaButton"), "The Figma button family must be available as a reusable React Native component.");
+for (const variant of ["primary", "secondary", "outline", "ghost", "destructive"]) {
+  assert(uiSource.includes(variant + ":"), "Missing button variant: " + variant);
+}
+assert(uiSource.includes('size === "large" ? 48 : 44'), "Button sizes must map to the Figma medium/large component dimensions.");
+assert(uiSource.includes("accessibilityState={{ disabled: isDisabled }}"), "Disabled button state must be exposed to accessibility services.");
+assert(uiSource.includes('variant={secondary ? "secondary" : "primary"}'), "Existing ActionButton call sites must remain backward compatible.");
+assert(uiSource.includes("const MEETING_STATUS = Object.freeze"), "Meeting card status variants must be explicit and reusable.");
+for (const status of ["upcoming", "completed", "cancelled"]) {
+  assert(uiSource.includes(status + ":"), "Missing meeting card status variant: " + status);
+}
+assert(uiSource.includes("statusConfig ?") && uiSource.includes("meetingStatusPill"), "Meeting card status must be optional and must not invent a status for existing records.");
+assert(stylesSource.includes("meetingStatusPill:") && stylesSource.includes("meetingStatusText:"), "Meeting status chips must use shared responsive styles.");
+process.stdout.write("MAVIKA Figma component integration smoke tests passed.\\n");
