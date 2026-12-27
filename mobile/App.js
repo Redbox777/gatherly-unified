@@ -783,7 +783,7 @@ export default function App() {
               );
             })}
           </View>
-          <View style={styles.calendarLegend}>
+          <View style={[styles.calendarLegend, { borderTopColor: theme.line }]}>
             <View style={styles.calendarLegendItem}><View style={[styles.calendarDot, { backgroundColor: theme.primary }]} /><Text style={[styles.smallMeta, { color: theme.muted }]}>Встречи</Text></View>
             <View style={styles.calendarLegendItem}><View style={[styles.calendarDot, { backgroundColor: theme.accent }]} /><Text style={[styles.smallMeta, { color: theme.muted }]}>Задачи</Text></View>
           </View>
