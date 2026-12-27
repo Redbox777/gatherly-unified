@@ -102,3 +102,5 @@ assert(source.includes('const archived = Boolean(previousRecord?.archived)'), "E
 assert(source.includes('cancelScheduledNotificationAsync(notificationId)'), "Editing records must cancel obsolete reminders before replacement.");
 assert(source.includes('type === "task" && !item.done'), "Completed tasks must not receive new reminders when restored from archive.");
 process.stdout.write("MAVIKA Build 17 core module smoke tests passed.\\n");
+
+assert(source.includes('<View style={[styles.calendarLegend, { borderTopColor: theme.line }]}'), "Calendar legend separators must respect the active theme.");
