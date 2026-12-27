@@ -625,9 +625,9 @@ export default function App() {
         <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Календарь" theme={theme} />
         <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           <View style={styles.calendarHeader}>
-            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month - 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}><MavikaIcon name="previous" size={22} color={theme.primary} /></Pressable>
+            <Pressable accessibilityRole="button" style={styles.calendarArrow} onPress={() => { const next = new Date(year, month - 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><MavikaIcon name="previous" size={22} color={theme.primary} /></Pressable>
             <Text style={[styles.settingTitle, { color: theme.ink, textTransform: "capitalize" }]}>{monthName}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month + 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}><MavikaIcon name="next" size={22} color={theme.primary} /></Pressable>
+            <Pressable accessibilityRole="button" style={styles.calendarArrow} onPress={() => { const next = new Date(year, month + 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><MavikaIcon name="next" size={22} color={theme.primary} /></Pressable>
           </View>
           <View style={styles.calendarGrid}>{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>)}</View>
           <View style={styles.calendarGrid}>{cells.map((day, index) => {
