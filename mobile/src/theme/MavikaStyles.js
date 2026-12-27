@@ -17,7 +17,7 @@ export const styles = StyleSheet.create({
   calendarHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },
   calendarTodayRow: { flexDirection: "row", justifyContent: "flex-end", marginBottom: 8 },
   calendarTodayButton: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10, borderRadius: MAVIKA_DESIGN.radius.control },
-  calendarLegend: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#73829633" },
+  calendarLegend: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 10, paddingTop: 8, borderTopWidth: 1 },
   calendarLegendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   calendarArrow: { minWidth: 44, minHeight: 44, borderRadius: MAVIKA_DESIGN.radius.control, alignItems: "center", justifyContent: "center" },
   calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
