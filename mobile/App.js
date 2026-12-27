@@ -331,7 +331,7 @@ export default function App() {
       }
       let notificationIds = [];
       if (!archived && data.settings.notifications && (type === "meeting" || (type === "task" && !item.done))) {
-        try { notificationIds = await scheduleRecordReminder(item, type); }
+        try { notificationIds = await scheduleRecordReminder({ ...item, archived: false, notificationIds: [] }, type); }
         catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
       }
       setData(current => {
@@ -433,7 +433,7 @@ export default function App() {
       if (Array.isArray(task.notificationIds)) await Promise.all(task.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
       const done = !task.done;
       let notificationIds = [];
-      if (!done && data.settings.notifications) {
+      if (!done && !task.archived && data.settings.notifications) {
         try { notificationIds = await scheduleRecordReminder(task, "task"); }
         catch { Alert.alert("Напоминание не создано", "Задача сохранена, но уведомление не удалось запланировать."); }
       }
