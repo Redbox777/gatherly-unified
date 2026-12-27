@@ -1118,7 +1118,7 @@ export default function App() {
             </View>
           </View>
         ) : null}
-        <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, !isTablet && activeSpace === "personal" && styles.mobileContent, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
           {activeSpace === "shared" ? renderSharedSpace() : (
             activeTab === "home" ? renderHome() :
             activeTab === "meetings" ? renderMeetings() :
