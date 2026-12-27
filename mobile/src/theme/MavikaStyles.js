@@ -49,8 +49,6 @@ export const styles = StyleSheet.create({
   sharedModuleStatus: { fontSize: 8, fontWeight: "800", letterSpacing: 0.7, marginTop: 12 },
   sharedLinkNote: { borderWidth: 1, borderRadius: MAVIKA_DESIGN.radius.card, padding: 15, marginTop: 16 },
   sharedSpaceTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 },
-  futureBadge: { borderRadius: 20, paddingHorizontal: 9, paddingVertical: 5 },
-  futureBadgeText: { fontSize: 8, fontWeight: "900", letterSpacing: 0.7 },
   header: { minHeight: 68, paddingHorizontal: 20, paddingTop: Platform.OS === "android" ? 8 : 0, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1 },
   headerBrand: { flexDirection: "row", alignItems: "center", gap: 10 },
   brandMark: { width: 42, height: 42, borderRadius: MAVIKA_DESIGN.radius.card, alignItems: "center", justifyContent: "center", overflow: "hidden" },
