@@ -67,7 +67,7 @@ assert(source.includes("useState(localDateKey())"), "New forms must default to t
 assert(source.includes("formOriginalAttachmentIds"), "The form must track attachments already persisted on the record.");
 assert(source.includes("closeForm(false)"), "Saving a form must retain newly attached encrypted files.");
 assert(source.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove newly picked orphaned encrypted files.");
-assert(source.includes('appVersion: "0.4.0-build-15"'), "Diagnostics must report the current Build 12 version.");
+assert(source.includes('appVersion: "0.4.0-build-16"'), "Diagnostics must report the current Build 16 version.");
 
 
 assert(source.includes('const [activeSpace, setActiveSpace] = useState("personal")'), "MAVIKA must keep personal and shared spaces as distinct top-level contexts.");
@@ -84,3 +84,11 @@ assert(source.includes('openLinkPicker("task", task.id, "meeting")'), "Tasks mus
 
 assert(source.includes("const latestMeeting = data.meetings.find(item => item.id === selectedMeeting.id)"), "The meeting details panel must stay synchronized after relation changes.");
 assert(source.includes("if (latestMeeting !== selectedMeeting) setSelectedMeeting(latestMeeting)"), "The selected meeting must refresh from the current local record.");
+
+assert(source.includes("styles.screenToolbar") && source.includes("styles.searchInput"), "List screens must use the shared toolbar and search field.");
+assert(source.includes("taskMainRow") && source.includes("taskActionsRow"), "Task cards must separate content from actions for narrow screens.");
+assert(source.includes('accessibilityLabel="Поиск по встречам"') && source.includes('accessibilityLabel="Поиск по заметкам"') && source.includes('accessibilityLabel="Поиск по задачам"'), "Search inputs must have explicit accessibility labels.");
+assert(source.includes("Build 16") && !source.includes("Build 14"), "The profile version must match the current build.");
+process.stdout.write("MAVIKA Build 16 UI layout smoke test passed.\\n");
+
+assert(source.includes('<ScrollView style={styles.formScroll}') && source.includes("styles.formScrollContent"), "Long forms must scroll inside the bounded modal on compact screens.");
