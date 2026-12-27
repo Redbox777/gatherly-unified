@@ -19,7 +19,8 @@
     "widget:smoke": "node scripts/widget-snapshot-smoke.js",
     "notifications:smoke": "node scripts/notification-smoke.js",
     "migrations:smoke": "node scripts/migrations-smoke.js",
-    "architecture:smoke": "node scripts/architecture-smoke.js"
+    "architecture:smoke": "node scripts/architecture-smoke.js",
+    "fields:smoke": "node scripts/field-component-smoke.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
