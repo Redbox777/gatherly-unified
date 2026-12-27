@@ -103,6 +103,8 @@ assert(source.includes('cancelScheduledNotificationAsync(notificationId)'), "Edi
 assert(source.includes('type === "task" && !item.done'), "Completed tasks must not receive new reminders when restored from archive.");
 assert(source.includes('scheduleRecordReminder({ ...item, archived: false, notificationIds: [] }, type)'), "Restored meetings must be unarchived before reminder occurrences are calculated.");
 assert(source.includes('if (!done && !task.archived && data.settings.notifications)'), "Archived tasks must not schedule reminders when their completion state changes.");
+assert(source.includes("const saveFormLock = useRef(new Set())") || source.includes("const saveFormLock = useRef(false)"), "Form submission must be locked against duplicate taps.");
+assert(source.includes("if (saveFormLock.current) return;"), "A second save must be ignored while the first save is running.");
 process.stdout.write("MAVIKA Build 17 core module smoke tests passed.\\n");
 
 assert(source.includes('<View style={[styles.calendarLegend, { borderTopColor: theme.line }]}'), "Calendar legend separators must respect the active theme.");
