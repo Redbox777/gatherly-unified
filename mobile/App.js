@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { decryptPrivateText, isEncryptedPrivateText } from "./src/security/MavikaSecurity";
-import { isValidDateKey, isValidTime, localDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
+import { isValidDateKey, isValidTime, localDateKey, shiftMonthDateKey, normalizeData, removeRecordAndRelations, meetingOccursOnDate, upcomingMeetings, validateDataIntegrity } from "./src/domain/MavikaDomain";
 import { decryptPortableBackup, encryptPortableBackup, isPortableBackup } from "./src/security/MavikaPortableBackup";
 import { requestLocalNotificationPermission, scheduleRecordReminder } from "./src/services/MavikaNotifications";
 import { addAttachmentPayloadForBackup, cleanupAttachmentPreviews, deleteEncryptedAttachment, openEncryptedAttachment, pickBackupFile, pickEncryptedAttachments, restoreAttachmentPayload } from "./src/security/MavikaAttachments";
@@ -330,7 +330,7 @@ export default function App() {
         await Promise.all(item.notificationIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
       }
       let notificationIds = [];
-      if (!archived && data.settings.notifications) {
+      if (!archived && data.settings.notifications && (type === "meeting" || (type === "task" && !item.done))) {
         try { notificationIds = await scheduleRecordReminder(item, type); }
         catch { Alert.alert("Напоминание не создано", "Запись восстановлена из архива, но уведомление не удалось запланировать."); }
       }
@@ -353,35 +353,71 @@ export default function App() {
       Alert.alert("Проверь дату и время", "Укажи существующую дату в формате ГГГГ-ММ-ДД и время в формате ЧЧ:ММ (00:00–23:59).");
       return;
     }
-    if (formType === "meeting" && (!/^\d+$/.test(formPeople) || Number(formPeople) < 1 || Number(formPeople) > 50)) { Alert.alert("Проверь участников", "Укажи число от 1 до 50."); return; }
+    if (formType === "meeting" && (!/^\d+$/.test(formPeople) || Number(formPeople) < 1 || Number(formPeople) > 50)) {
+      Alert.alert("Проверь участников", "Укажи число от 1 до 50.");
+      return;
+    }
     if (formType === "task" && formDate.trim() && formDate.trim() !== "Без срока" && !isValidDateKey(formDate.trim())) {
       Alert.alert("Проверь срок", "Укажи существующую дату в формате ГГГГ-ММ-ДД.");
       return;
     }
+
     const id = editingItemId || createMavikaId(formType);
-    const previousAttachments = editingItemId ? (data[collectionKey(formType)].find(entry => entry.id === editingItemId)?.attachments || []) : [];
-    if (formType === "meeting") {
-      let item = { ...(data.meetings.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(), place: formPlace.trim() || "Место не указано", people: Number(formPeople), description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat, attachments: formAttachments, relatedIds: (data.meetings.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
-      if (data.settings.notifications) {
-        try { item = { ...item, notificationIds: await scheduleRecordReminder(item, "meeting") }; }
-        catch { Alert.alert("Напоминание не создано", "Встреча будет сохранена, но Android не смог запланировать уведомление."); }
+    const collection = collectionKey(formType);
+    const previousRecord = editingItemId ? data[collection].find(entry => entry.id === editingItemId) : null;
+    const previousAttachments = previousRecord?.attachments || [];
+    const preservedRelations = previousRecord?.relatedIds || [];
+    const archived = Boolean(previousRecord?.archived);
+
+    const syncNotifications = async (item, type) => {
+      const previousIds = Array.isArray(previousRecord?.notificationIds) ? previousRecord.notificationIds : [];
+      await Promise.all(previousIds.map(notificationId => Notifications.cancelScheduledNotificationAsync(notificationId).catch(() => {})));
+      let notificationIds = [];
+      const shouldSchedule = data.settings.notifications && !item.archived && (type === "meeting" || (type === "task" && !item.done));
+      if (shouldSchedule) {
+        try {
+          notificationIds = await scheduleRecordReminder(item, type);
+        } catch {
+          Alert.alert("Напоминание не создано", "Запись сохранена, но Android не смог запланировать новое уведомление.");
+        }
       }
+      return { ...item, notificationIds };
+    };
+
+    if (formType === "meeting") {
+      let item = {
+        ...(previousRecord || {}),
+        id, title: cleanTitle, date: formDate.trim(), time: formTime.trim(),
+        place: formPlace.trim() || "Место не указано", people: Number(formPeople),
+        description: formBody.trim(), category: formCategory.trim(), repeatRule: formRepeat,
+        attachments: formAttachments, relatedIds: preservedRelations, archived
+      };
+      item = await syncNotifications(item, "meeting");
       updateData({ meetings: editingItemId ? data.meetings.map(entry => entry.id === id ? item : entry) : [item, ...data.meetings] });
       setSelectedMeeting(item);
       setActiveTab("meetings");
     } else if (formType === "note") {
-      const item = { ...(data.notes.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(), attachments: formAttachments, updatedAt: new Date().toLocaleString("ru-RU"), updatedAtISO: new Date().toISOString(), relatedIds: (data.notes.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
+      const item = {
+        ...(previousRecord || {}),
+        id, title: cleanTitle, body: formBody.trim(), category: formCategory.trim(),
+        attachments: formAttachments, updatedAt: new Date().toLocaleString("ru-RU"),
+        updatedAtISO: new Date().toISOString(), relatedIds: preservedRelations, archived
+      };
       updateData({ notes: editingItemId ? data.notes.map(entry => entry.id === id ? item : entry) : [item, ...data.notes] });
       setActiveTab("notes");
     } else if (formType === "task") {
-      let item = { ...(data.tasks.find(entry => entry.id === editingItemId) || {}), id, title: cleanTitle, done: data.tasks.find(entry => entry.id === editingItemId)?.done || false, due: formDate.trim() || "Без срока", priority: formPriority, category: formCategory.trim(), attachments: formAttachments, relatedIds: (data.tasks.find(entry => entry.id === editingItemId)?.relatedIds || []), archived: false };
-      if (data.settings.notifications && !item.done) {
-        try { item = { ...item, notificationIds: await scheduleRecordReminder(item, "task") }; }
-        catch { Alert.alert("Напоминание не создано", "Задача будет сохранена, но Android не смог запланировать уведомление."); }
-      }
+      let item = {
+        ...(previousRecord || {}),
+        id, title: cleanTitle, done: Boolean(previousRecord?.done),
+        due: formDate.trim() || "Без срока", priority: formPriority,
+        category: formCategory.trim(), attachments: formAttachments,
+        relatedIds: preservedRelations, archived
+      };
+      item = await syncNotifications(item, "task");
       updateData({ tasks: editingItemId ? data.tasks.map(entry => entry.id === id ? item : entry) : [item, ...data.tasks] });
       setActiveTab("tasks");
     }
+
     recordHistory(editingItemId ? "Изменено" : "Создано", formType, { id, title: cleanTitle });
     const retainedAttachmentIds = new Set(formAttachments.map(item => item.id));
     queueAttachmentCleanup(previousAttachments.filter(item => !retainedAttachmentIds.has(item.id)));
@@ -545,7 +581,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.4.0-build-16",
+      appVersion: "0.4.0-build-17",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
@@ -674,46 +710,112 @@ export default function App() {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
     while (cells.length % 7) cells.push(null);
-    const dayMeetings = data.meetings.filter(item => meetingOccursOnDate(item, selectedCalendarDay)).map(item => ({ ...item, date: selectedCalendarDay }));
-    const dayTasks = data.tasks.filter(item => !item.archived && item.due === selectedCalendarDay);
+
+    const dayMeetings = data.meetings
+      .filter(item => meetingOccursOnDate(item, selectedCalendarDay))
+      .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")))
+      .map(item => ({ ...item, date: selectedCalendarDay }));
+    const dayTasks = data.tasks
+      .filter(item => !item.archived && item.due === selectedCalendarDay)
+      .sort((a, b) => Number(a.done) - Number(b.done) || ["Высокий", "Обычный", "Низкий"].indexOf(a.priority || "Обычный") - ["Высокий", "Обычный", "Низкий"].indexOf(b.priority || "Обычный"));
     const monthName = calendarDate.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    const selectedDateLabel = isValidDateKey(selectedCalendarDay)
+      ? new Date(selectedCalendarDay + "T12:00:00").toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : selectedCalendarDay;
+    const todayKey = localDateKey();
+    const changeMonth = delta => {
+      const nextKey = shiftMonthDateKey(selectedCalendarDay, delta);
+      const [nextYear, nextMonth] = nextKey.split("-").map(Number);
+      setCalendarDate(new Date(nextYear, nextMonth - 1, 1));
+      setSelectedCalendarDay(nextKey);
+    };
+    const goToToday = () => {
+      const today = new Date();
+      setCalendarDate(today);
+      setSelectedCalendarDay(localDateKey(today));
+    };
+
     return (
       <>
         <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Календарь" theme={theme} />
         <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           <View style={styles.calendarHeader}>
-            <Pressable accessibilityRole="button" style={styles.calendarArrow} onPress={() => { const next = new Date(year, month - 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><MavikaIcon name="previous" size={22} color={theme.primary} /></Pressable>
-            <Text style={[styles.settingTitle, { color: theme.ink, textTransform: "capitalize" }]}>{monthName}</Text>
-            <Pressable accessibilityRole="button" style={styles.calendarArrow} onPress={() => { const next = new Date(year, month + 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><MavikaIcon name="next" size={22} color={theme.primary} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Предыдущий месяц" style={styles.calendarArrow} onPress={() => changeMonth(-1)}>
+              <MavikaIcon name="previous" size={22} color={theme.primary} />
+            </Pressable>
+            <Text style={[styles.settingTitle, { color: theme.ink, textTransform: "capitalize", flex: 1, textAlign: "center" }]}>{monthName}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Следующий месяц" style={styles.calendarArrow} onPress={() => changeMonth(1)}>
+              <MavikaIcon name="next" size={22} color={theme.primary} />
+            </Pressable>
           </View>
-          <View style={styles.calendarGrid}>{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>)}</View>
-          <View style={styles.calendarGrid}>{cells.map((day, index) => {
-            const dateKey = day ? `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`;
-            const hasMeeting = day && data.meetings.some(item => meetingOccursOnDate(item, dateKey));
-            const hasTask = day && data.tasks.some(item => !item.archived && item.due === dateKey);
-            const active = dateKey === selectedCalendarDay;
-            return <Pressable key={dateKey} disabled={!day} onPress={() => setSelectedCalendarDay(dateKey)} style={[styles.calendarDay, active && { backgroundColor: theme.primarySoft }]}>
-              <Text style={[styles.calendarDayText, { color: active ? theme.primary : theme.ink }]}>{day || ""}</Text>
-              {hasMeeting ? <View style={[styles.calendarDot, { backgroundColor: theme.primary }]} /> : null}
-              {hasTask ? <View style={[styles.calendarDot, { backgroundColor: theme.accent }]} /> : null}
-            </Pressable>;
-          })}</View>
+          <View style={styles.calendarTodayRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Перейти к сегодняшней дате" onPress={goToToday} style={styles.calendarTodayButton}>
+              <MavikaIcon name="calendar" size={14} color={theme.primary} />
+              <Text style={[styles.textLink, { color: theme.primary }]}>{selectedCalendarDay === todayKey ? "Сегодня" : "К сегодняшней дате"}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.calendarGrid}>
+            {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(day => (
+              <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>
+            ))}
+          </View>
+          <View style={styles.calendarGrid}>
+            {cells.map((day, index) => {
+              const dateKey = day ? `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : `empty-${index}`;
+              const hasMeeting = Boolean(day) && data.meetings.some(item => meetingOccursOnDate(item, dateKey));
+              const hasTask = Boolean(day) && data.tasks.some(item => !item.archived && item.due === dateKey);
+              const active = dateKey === selectedCalendarDay;
+              const accessibleDate = day ? new Date(year, month, day).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) : "Пустая ячейка";
+              return (
+                <Pressable
+                  key={dateKey}
+                  disabled={!day}
+                  accessibilityRole="button"
+                  accessibilityLabel={accessibleDate + (hasMeeting ? ", есть встречи" : "") + (hasTask ? ", есть задачи" : "")}
+                  accessibilityState={{ selected: active, disabled: !day }}
+                  onPress={() => setSelectedCalendarDay(dateKey)}
+                  style={[styles.calendarDay, active && { backgroundColor: theme.primarySoft }]}
+                >
+                  <Text style={[styles.calendarDayText, { color: active ? theme.primary : theme.ink }]}>{day || ""}</Text>
+                  {hasMeeting ? <View style={[styles.calendarDot, { backgroundColor: theme.primary }]} /> : null}
+                  {hasTask ? <View style={[styles.calendarDot, { backgroundColor: theme.accent }]} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.calendarLegend}>
+            <View style={styles.calendarLegendItem}><View style={[styles.calendarDot, { backgroundColor: theme.primary }]} /><Text style={[styles.smallMeta, { color: theme.muted }]}>Встречи</Text></View>
+            <View style={styles.calendarLegendItem}><View style={[styles.calendarDot, { backgroundColor: theme.accent }]} /><Text style={[styles.smallMeta, { color: theme.muted }]}>Задачи</Text></View>
+          </View>
         </View>
-        <SectionTitle eyebrow={selectedCalendarDay} title="Записи на день" theme={theme} />
-        {dayMeetings.map(item => <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(entry => entry.id === item.id) || item)} />)}
+
+        <SectionTitle eyebrow={selectedDateLabel} title="Записи на день" theme={theme} />
+        <View style={styles.screenToolbar}>
+          <ActionButton label="Добавить встречу" icon="plus" onPress={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} theme={theme} secondary grid />
+          <ActionButton label="Добавить задачу" icon="plus" onPress={() => { openForm("task"); setFormDate(selectedCalendarDay); }} theme={theme} grid />
+        </View>
+        {dayMeetings.map(item => (
+          <MeetingCard key={item.id} meeting={item} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(entry => entry.id === item.id) || item)} />
+        ))}
         {dayTasks.length ? <SectionTitle eyebrow="ЗАДАЧИ" title="Сроки на этот день" theme={theme} /> : null}
-        {dayTasks.map(task => <View key={task.id} style={[styles.taskCard,{backgroundColor:theme.surface,borderColor:theme.line}]}>
-          <View style={styles.taskMainRow}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{checked:task.done}} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
-              <View style={[styles.taskCheck,{borderColor:task.done?theme.primary:theme.muted,backgroundColor:task.done?theme.primary:"transparent"}]}>{task.done ? <MavikaIcon name="check" size={14} color="#FFFFFF" /> : null}</View>
-            </Pressable>
-            <Pressable style={styles.taskText} onPress={() => openForm("task",task)}>
-              <Text style={[styles.cardTitle,{color:task.done?theme.muted:theme.ink},task.done&&styles.doneText]}>{task.title}</Text>
-              <Text style={[styles.smallMeta,{color:theme.muted}]}>{task.priority || "Обычный"}</Text>
-            </Pressable>
+        {dayTasks.map(task => (
+          <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <View style={styles.taskMainRow}>
+              <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
+                <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
+                  {task.done ? <MavikaIcon name="check" size={14} color="#FFFFFF" /> : null}
+                </View>
+              </Pressable>
+              <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
+                <Text style={[styles.cardTitle, { color: task.done ? theme.muted : theme.ink }, task.done && styles.doneText]}>{task.title}</Text>
+                <Text style={[styles.smallMeta, { color: theme.muted }]}>{task.priority || "Обычный"}{task.category ? " · " + task.category : ""}</Text>
+              </Pressable>
+            </View>
+            {(task.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink, { color: theme.primary }]}>{attachment.name}</Text></Pressable>)}
+            {getRelatedTitles(task).length ? <Text style={[styles.smallMeta, { color: theme.primary }]}>Связано: {getRelatedTitles(task).join(" · ")}</Text> : null}
           </View>
-        </View>)}
-        {!dayMeetings.length && !dayTasks.length ? <EmptyState title="На этот день записей нет" copy="Можно добавить встречу или задачу на выбранную дату." theme={theme} action="Создать встречу" onAction={() => { openForm("meeting"); setFormDate(selectedCalendarDay); }} /> : null}
+        ))}
+        {!dayMeetings.length && !dayTasks.length ? <EmptyState title="На этот день записей нет" copy="Добавь встречу или задачу — они появятся здесь и будут отмечены в календаре." theme={theme} /> : null}
       </>
     );
   };
@@ -723,7 +825,7 @@ export default function App() {
     const visibleMeetings = data.meetings
       .filter(item => Boolean(item.archived) === showArchived)
       .filter(item => !categoryFilter || item.category === categoryFilter)
-      .filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
+      .filter(item => !searchQuery.trim() || [item.title,item.place,item.description,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))
       .sort((a,b) => String(nextMeetingDates.get(a.id)).localeCompare(String(nextMeetingDates.get(b.id))) || String(a.time || "").localeCompare(String(b.time || "")));
     return (
       <>
@@ -749,8 +851,8 @@ export default function App() {
     const visibleNotes = data.notes
       .filter(item => Boolean(item.archived) === showArchived)
       .filter(item => !categoryFilter || item.category === categoryFilter)
-      .filter(item => !searchQuery.trim() || [item.title,item.body,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
-      .sort((a,b) => String(b.updatedAtISO || "").localeCompare(String(a.updatedAtISO || "")));
+      .filter(item => !searchQuery.trim() || [item.title,item.body,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))
+      .sort((a,b) => String(b.updatedAtISO || b.updatedAt || "").localeCompare(String(a.updatedAtISO || a.updatedAt || "")));
     return (
       <>
         <SectionTitle eyebrow="МЫСЛИ И ИДЕИ" title={showArchived ? "Архив заметок" : "Заметки"} theme={theme} />
@@ -789,7 +891,7 @@ export default function App() {
     const visibleTasks = data.tasks
       .filter(item => Boolean(item.archived) === showArchived)
       .filter(item => !categoryFilter || item.category === categoryFilter)
-      .filter(item => !searchQuery.trim() || [item.title,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())))
+      .filter(item => !searchQuery.trim() || [item.title,item.category,...(item.attachments||[]).map(file=>file.name)].some(value => String(value || "").toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase())))
       .sort((a,b) => String(a.due || "9999-12-31").localeCompare(String(b.due || "9999-12-31")) || Number(a.done)-Number(b.done));
     return (
       <>
@@ -800,7 +902,7 @@ export default function App() {
           <ActionButton label={showArchived ? "Активные" : "Архив"} icon="archive" onPress={() => setShowArchived(!showArchived)} theme={theme} secondary grid />
           <ActionButton label="Новая задача" icon="plus" onPress={() => openForm("task")} theme={theme} grid />
         </View>
-        <Text style={[styles.listSummary, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} задач выполнено</Text>
+        <Text style={[styles.listSummary, { color: theme.muted }]}>{visibleTasks.filter(task => task.done).length} из {visibleTasks.length} задач выполнено в этом списке</Text>
         {visibleTasks.length ? visibleTasks.map(task => {
           const related = getRelatedTitles(task);
           return (
@@ -822,6 +924,7 @@ export default function App() {
               {related.length ? <Pressable onPress={() => unlinkAllRelations("task",task.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable> : null}
               <View style={[styles.taskActionsRow, { borderTopColor: theme.line }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><MavikaIcon name="link" size={18} color={theme.primary} /></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу с заметкой" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "note")}><MavikaIcon name="file-text" size={18} color={theme.primary} /></Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><MavikaIcon name="archive" size={18} color={theme.primary} /></Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><MavikaIcon name="delete" size={18} color={theme.danger} /></Pressable>
               </View>
@@ -958,7 +1061,7 @@ export default function App() {
           <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
         </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 16 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 17 · локальная версия</Text>
     </>
   );
 
