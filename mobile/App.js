@@ -22,7 +22,7 @@ import {
   useWindowDimensions
 } from "react-native";
 import * as Notifications from "expo-notifications";
-import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, SpaceSwitcher, MavikaIcon } from "./src/components/MavikaUI";
+import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, SpaceSwitcher, MavikaIcon, GlassSurface } from "./src/components/MavikaUI";
 import { styles } from "./src/theme/MavikaStyles";
 import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/storage/MavikaLocalRepository";
 import { migrateSnapshot } from "./src/domain/MavikaMigrations";
@@ -638,7 +638,7 @@ export default function App() {
       <SectionTitle eyebrow="ВАШ РИТМ" title="Ближайшие встречи" theme={theme} action="Все ›" onAction={() => setActiveTab("meetings")} />
       {upcomingMeetings(data.meetings).length ? upcomingMeetings(data.meetings).slice(0, 2).map(meeting => <MeetingCard key={meeting.occurrenceKey} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(item => item.id === meeting.seriesId) || meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
 
-      <View style={[styles.pikaCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.pikaCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <View style={[styles.pikaAvatar, { backgroundColor: theme.primarySoft }]}>
           <BrandMark theme={theme} small />
         </View>
@@ -1135,9 +1135,9 @@ export default function App() {
 
       {activeSpace === "personal" && !isTablet ? (
         <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
-          <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
+          <GlassSurface theme={theme} style={[styles.tabBar, { shadowColor: theme.shadow }]} intensity={58}>
             {MAVIKA_TABS.map(({ key, icon, label }) => <TabButton key={key} label={label} icon={icon} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
-          </View>
+          </GlassSurface>
         </View>
       ) : null}
 
