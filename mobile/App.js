@@ -22,12 +22,12 @@ import {
   useWindowDimensions
 } from "react-native";
 import * as Notifications from "expo-notifications";
-import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, MavikaIcon } from "./src/components/MavikaUI";
+import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, SpaceSwitcher, MavikaIcon } from "./src/components/MavikaUI";
 import { styles } from "./src/theme/MavikaStyles";
 import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/storage/MavikaLocalRepository";
 import { migrateSnapshot } from "./src/domain/MavikaMigrations";
 import { createMavikaId } from "./src/domain/MavikaIds";
-import { MAVIKA_TABS } from "./src/navigation/MavikaNavigation";
+import { MAVIKA_TABS, MAVIKA_SHARED_MODULES } from "./src/navigation/MavikaNavigation";
 import { MAVIKA_LIGHT_THEME, MAVIKA_DARK_THEME } from "./src/theme/MavikaDesignSystem";
 
 const THEMES = { light: MAVIKA_LIGHT_THEME, emerald: MAVIKA_DARK_THEME };
@@ -75,6 +75,7 @@ export default function App() {
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState(null);
   const [activeTab, setActiveTab] = useState("home");
+  const [activeSpace, setActiveSpace] = useState("personal");
   useEffect(() => {
     setSearchQuery("");
     setCategoryFilter("");
@@ -609,6 +610,50 @@ export default function App() {
     </>
   );
 
+  const renderSharedSpace = () => (
+    <>
+      <View style={[styles.sharedHero, { backgroundColor: theme.hero }]}>
+        <View style={styles.sharedHeroTop}>
+          <View style={[styles.sharedHeroIcon, { backgroundColor: theme.primarySoft }]}>
+            <MavikaIcon name="groups" size={23} color={theme.primary} />
+          </View>
+          <View style={styles.sharedHeroHeading}>
+            <Text style={[styles.sharedHeroTitle, { color: theme.heroInk }]}>Наше пространство</Text>
+            <Text style={[styles.sharedHeroEyebrow, { color: theme.heroMuted }]}>ОБЩАЯ ЧАСТЬ MAVIKA</Text>
+          </View>
+        </View>
+        <Text style={[styles.sharedHeroCopy, { color: theme.heroMuted }]}>
+          Место для общения, совместных планов и общих воспоминаний. Личное пространство продолжает работать автономно, а общие функции подключаются отдельным сетевым уровнем.
+        </Text>
+        <View style={[styles.sharedStatus, { backgroundColor: "rgba(255,255,255,0.10)" }]}>
+          <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
+          <Text style={[styles.sharedStatusText, { color: theme.heroInk }]}>СЕТЕВОЙ УРОВЕНЬ ПОКА НЕ ПОДКЛЮЧЁН</Text>
+        </View>
+      </View>
+      <SectionTitle eyebrow="СТРУКТУРА" title="Общие разделы" theme={theme} />
+      <View style={styles.sharedModulesGrid}>
+        {MAVIKA_SHARED_MODULES.map(module => (
+          <View key={module.key} style={[styles.sharedModuleCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <View>
+              <View style={[styles.sharedModuleIcon, { backgroundColor: theme.primarySoft }]}>
+                <MavikaIcon name={module.icon} size={20} color={theme.primary} />
+              </View>
+              <Text style={[styles.sharedModuleTitle, { color: theme.ink }]}>{module.title}</Text>
+              <Text style={[styles.sharedModuleCopy, { color: theme.muted }]}>{module.description}</Text>
+            </View>
+            <Text style={[styles.sharedModuleStatus, { color: theme.primary }]}>СЛЕДУЮЩИЙ ЭТАП</Text>
+          </View>
+        ))}
+      </View>
+      <View style={[styles.sharedLinkNote, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <Text style={[styles.sharedModuleTitle, { color: theme.ink }]}>Связь с личным пространством</Text>
+        <Text style={[styles.sharedModuleCopy, { color: theme.muted }]}>
+          Встречи, заметки, задачи и материалы смогут связываться между пространствами через явный выбор доступа. Пока данные остаются локальными: ничего не отправляется в сеть и не становится общим автоматически.
+        </Text>
+      </View>
+    </>
+  );
+
   const renderCalendar = () => {
     const year = calendarDate.getFullYear();
     const month = calendarDate.getMonth();
@@ -902,7 +947,7 @@ export default function App() {
     );
   }
 
-  const currentTitle = ({ home: "Обзор", meetings: "Встречи", calendar: "Календарь", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор";
+  const currentTitle = activeSpace === "shared" ? "Наше пространство" : (({ home: "Обзор", meetings: "Встречи", calendar: "Календарь", notes: "Заметки", tasks: "Задачи", profile: "Профиль" })[activeTab] || "Обзор");
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -920,8 +965,10 @@ export default function App() {
         </View>
       </View>
 
+      <SpaceSwitcher activeSpace={activeSpace} onChange={setActiveSpace} theme={theme} />
+
       <View style={styles.workspace}>
-        {isTablet ? (
+        {activeSpace === "personal" && isTablet ? (
           <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
             <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
             {MAVIKA_TABS.map(({ key, icon, label }) => (
@@ -937,19 +984,21 @@ export default function App() {
           </View>
         ) : null}
         <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
-          {activeTab === "home" ? renderHome() :
+          {activeSpace === "shared" ? renderSharedSpace() : (
+            activeTab === "home" ? renderHome() :
             activeTab === "meetings" ? renderMeetings() :
             activeTab === "calendar" ? renderCalendar() :
             activeTab === "notes" ? renderNotes() :
-            activeTab === "tasks" ? renderTasks() : renderProfile()}
+            activeTab === "tasks" ? renderTasks() : renderProfile()
+          )}
           <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: theme.muted }]}>MAVIKA · Моё пространство</Text>
+            <Text style={[styles.footerText, { color: theme.muted }]}>MAVIKA · {activeSpace === "shared" ? "Наше пространство" : "Моё пространство"}</Text>
             <Text style={[styles.footerText, { color: theme.muted }]}>Данные хранятся локально</Text>
           </View>
         </ScrollView>
       </View>
 
-      {!isTablet ? (
+      {activeSpace === "personal" && !isTablet ? (
         <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
           <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
             {MAVIKA_TABS.map(({ key, icon, label }) => <TabButton key={key} label={label} icon={icon} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
