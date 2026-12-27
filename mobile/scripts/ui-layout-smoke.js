@@ -42,7 +42,7 @@ assert(source.includes('elevation: 12, shadowOffset: { width: 0, height: 7 }'), 
 assert(source.includes('active && { backgroundColor: theme.glassActive || theme.primarySoft'), "The active navigation destination must have a soft glass highlight.");
 assert(source.includes('minHeight: 58, borderRadius: 18'), "Navigation destinations must have consistent touch areas.");
 assert(source.includes('accessibilityState={{ selected: active }}'), "Navigation selection must be exposed to accessibility services.");
-assert(source.includes('<View style={[styles.tabBarDock, { backgroundColor: theme.background }]}'), "The floating navigation dock must be separated from the screen edge.");
+assert(source.includes('<View style={[styles.tabBarDock, { backgroundColor: "transparent" }]}'), "The floating navigation dock must allow content to show through for backdrop blur.");
 
 assert(source.includes('isValidDateKey(formDate.trim())'), "Meeting and task forms must validate real calendar dates.");
 assert(source.includes('isValidTime(formTime.trim())'), "Meeting forms must validate time values.");
