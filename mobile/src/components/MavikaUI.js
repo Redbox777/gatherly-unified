@@ -62,28 +62,80 @@ export function MavikaIcon({ name, size = 20, color, strokeWidth = 1.8 }) {
   return <Icon size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
-export function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false, meetingClose = false, icon }) {
+export function MavikaButton({
+  label,
+  onPress,
+  theme,
+  variant = "primary",
+  size = "medium",
+  disabled = false,
+  compact = false,
+  grid = false,
+  meetingClose = false,
+  icon,
+  accessibilityLabel
+}) {
+  const isDisabled = disabled || typeof onPress !== "function";
+  const palette = {
+    primary: { backgroundColor: theme.primary, borderColor: theme.primary, color: theme.primaryText || "#FFFFFF", borderWidth: 0 },
+    secondary: { backgroundColor: theme.primarySoft, borderColor: theme.primarySoft, color: theme.ink, borderWidth: 1 },
+    outline: { backgroundColor: theme.surface, borderColor: theme.line, color: theme.primary, borderWidth: 1 },
+    ghost: { backgroundColor: "transparent", borderColor: "transparent", color: theme.primary, borderWidth: 1 },
+    destructive: { backgroundColor: theme.danger, borderColor: theme.danger, color: theme.primaryText || "#FFFFFF", borderWidth: 0 }
+  };
+  const selected = palette[variant] || palette.primary;
+  const disabledColors = {
+    backgroundColor: theme.surfaceSoft || theme.surface,
+    borderColor: theme.line,
+    color: theme.muted,
+    borderWidth: variant === "ghost" ? 0 : 1
+  };
+  const colors = isDisabled ? disabledColors : selected;
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel || label}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.actionButton,
-        { backgroundColor: secondary ? (theme.glassCard || theme.surface) : theme.primary, borderColor: secondary ? (theme.glassBorder || theme.line) : theme.primary, borderWidth: secondary ? 1 : 0 },
+        { ...colors, minHeight: size === "large" ? 48 : 44 },
         compact && styles.actionButtonCompact,
         grid && styles.actionButtonGrid,
         meetingClose && styles.meetingCloseButton,
-        pressed && styles.pressed
+        pressed && !isDisabled && {
+          opacity: 0.9,
+          backgroundColor: variant === "primary" ? theme.accent : (variant === "destructive" ? theme.danger : theme.primarySoft)
+        },
+        isDisabled && styles.actionButtonDisabled
       ]}
     >
-      {icon ? <MavikaIcon name={icon} size={17} color={secondary ? theme.ink : (theme.primaryText || "#FFFFFF")} /> : null}
+      {icon ? <MavikaIcon name={icon} size={17} color={colors.color} /> : null}
       <Text style={[
         styles.actionButtonText,
         grid && styles.actionButtonTextGrid,
-        { color: secondary ? theme.ink : (theme.primaryText || "#FFFFFF") }
+        { color: colors.color }
       ]}>{label}</Text>
     </Pressable>
+  );
+}
+
+// Backward-compatible wrapper: existing screens keep their current call sites.
+export function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false, meetingClose = false, icon, disabled = false }) {
+  return (
+    <MavikaButton
+      label={label}
+      onPress={onPress}
+      theme={theme}
+      variant={secondary ? "secondary" : "primary"}
+      disabled={disabled}
+      compact={compact}
+      grid={grid}
+      meetingClose={meetingClose}
+      icon={icon}
+    />
   );
 }
 
@@ -110,12 +162,38 @@ export function formatMeetingDate(value) {
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "Без даты";
   return match[3] + "." + match[2];
 }
-export function MeetingCard({ meeting, theme, onPress }) {
+const MEETING_STATUS = Object.freeze({
+  upcoming: { label: "Предстоит", tone: "primary" },
+  completed: { label: "Завершена", tone: "neutral" },
+  cancelled: { label: "Отменена", tone: "danger" }
+});
+
+export function MeetingCard({ meeting, theme, onPress, status }) {
+  const statusConfig = status ? MEETING_STATUS[status] : null;
+  const statusBackground = statusConfig?.tone === "danger"
+    ? theme.danger
+    : statusConfig?.tone === "neutral" ? theme.surfaceSoft : theme.primarySoft;
+  const statusColor = statusConfig?.tone === "danger"
+    ? (theme.primaryText || "#FFFFFF")
+    : statusConfig?.tone === "neutral" ? theme.muted : theme.primary;
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line, shadowColor: theme.shadow }, pressed && styles.pressed]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Встреча: ${meeting.title}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line, shadowColor: theme.shadow }, pressed && styles.pressed]}
+    >
       <View style={styles.cardTopline}>
-        <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
-          <Text style={[styles.datePillText, { color: theme.primary }]}>{formatMeetingDate(meeting.date)}</Text>
+        <View style={styles.meetingCardHeaderLeft}>
+          <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
+            <Text style={[styles.datePillText, { color: theme.primary }]}>{formatMeetingDate(meeting.date)}</Text>
+          </View>
+          {statusConfig ? (
+            <View style={[styles.meetingStatusPill, { backgroundColor: statusBackground }]}>
+              <Text style={[styles.meetingStatusText, { color: statusColor }]}>{statusConfig.label}</Text>
+            </View>
+          ) : null}
         </View>
         <View style={styles.metaWithIcon}><MavikaIcon name="time" size={14} color={theme.muted} /><Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.time}</Text></View>
       </View>
