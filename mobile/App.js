@@ -1104,7 +1104,7 @@ export default function App() {
 
       <View style={styles.workspace}>
         {activeSpace === "personal" && isTablet ? (
-          <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
+          <View style={[styles.sideNav, { backgroundColor: theme.glassCard || theme.surface, borderRightColor: theme.glassBorder || theme.line }]}>
             <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
             {MAVIKA_TABS.map(({ key, icon, label }) => (
               <Pressable key={key} onPress={() => setActiveTab(key)} style={[styles.sideNavItem, activeTab === key && { backgroundColor: theme.primarySoft }]}>
@@ -1237,7 +1237,7 @@ export default function App() {
             <Text style={[styles.modalTitle, { color: theme.ink }]}>Выбери запись</Text>
             <ScrollView>
               {(linkPicker ? data[collectionKey(linkPicker.targetType)] : []).map(item => (
-                <Pressable key={item.id} onPress={() => linkRecords(linkPicker.sourceType, linkPicker.sourceId, linkPicker.targetType, item.id)} style={[styles.linkChoice, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+                <Pressable key={item.id} onPress={() => linkRecords(linkPicker.sourceType, linkPicker.sourceId, linkPicker.targetType, item.id)} style={[styles.linkChoice, { borderColor: theme.glassBorder || theme.line, backgroundColor: theme.glassCard || theme.surface }]}>
                   <Text style={[styles.cardTitle, { color: theme.ink }]}>{item.title}</Text>
                   <Text style={[styles.smallMeta, { color: theme.muted }]}>{linkPicker.targetType === "meeting" ? "Встреча" : linkPicker.targetType === "note" ? "Заметка" : "Задача"}</Text>
                 </Pressable>
