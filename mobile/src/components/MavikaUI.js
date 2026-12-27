@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound } from "lucide-react-native";
+import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound, Plus, ArrowUpRight, ChevronLeft, ChevronRight, Check, Link2, Archive, Trash2, AlertTriangle, Clock3, MapPin, ArrowRight } from "lucide-react-native";
 import { styles } from "../theme/MavikaStyles";
 
 export function BrandMark({ theme, small = false }) {
@@ -19,7 +19,19 @@ const ICONS = Object.freeze({
   calendar: CalendarDays,
   notes: NotebookText,
   tasks: ListChecks,
-  profile: UserRound
+  profile: UserRound,
+  plus: Plus,
+  external: ArrowUpRight,
+  previous: ChevronLeft,
+  next: ChevronRight,
+  check: Check,
+  link: Link2,
+  archive: Archive,
+  delete: Trash2,
+  warning: AlertTriangle,
+  time: Clock3,
+  location: MapPin,
+  arrow: ArrowRight
 });
 
 export function MavikaIcon({ name, size = 20, color, strokeWidth = 1.8 }) {
@@ -27,7 +39,7 @@ export function MavikaIcon({ name, size = 20, color, strokeWidth = 1.8 }) {
   return <Icon size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
-export function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false, meetingClose = false }) {
+export function ActionButton({ label, onPress, theme, secondary = false, compact = false, grid = false, meetingClose = false, icon }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -42,7 +54,7 @@ export function ActionButton({ label, onPress, theme, secondary = false, compact
         pressed && styles.pressed
       ]}
     >
-      <Text style={[
+      {icon ? <MavikaIcon name={icon} size={17} color={secondary ? theme.ink : (theme.primaryText || "#FFFFFF")} /> : null}\n      <Text style={[
         styles.actionButtonText,
         grid && styles.actionButtonTextGrid,
         { color: secondary ? theme.ink : (theme.primaryText || "#FFFFFF") }
@@ -81,13 +93,13 @@ export function MeetingCard({ meeting, theme, onPress }) {
         <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
           <Text style={[styles.datePillText, { color: theme.primary }]}>{formatMeetingDate(meeting.date)}</Text>
         </View>
-        <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.time}</Text>
+        <View style={styles.metaWithIcon}><MavikaIcon name="time" size={14} color={theme.muted} /><Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.time}</Text></View>
       </View>
       <Text style={[styles.cardTitle, { color: theme.ink }]}>{meeting.title}</Text>
-      <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.place}</Text>
+      <View style={styles.metaWithIcon}><MavikaIcon name="location" size={14} color={theme.muted} /><Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.place}</Text></View>
       <View style={[styles.cardFooter, { borderTopColor: theme.line }]}>
         <Text style={[styles.cardMeta, { color: theme.muted }]}>{meeting.people} участника</Text>
-        <Text style={[styles.textLink, { color: theme.primary }]}>Подробнее ›</Text>
+        <View style={styles.metaWithIcon}><Text style={[styles.textLink, { color: theme.primary }]}>Подробнее</Text><MavikaIcon name="arrow" size={14} color={theme.primary} /></View>
       </View>
     </Pressable>
   );
