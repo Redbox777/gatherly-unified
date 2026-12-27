@@ -1,7 +1,23 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import { BlurView } from "expo-blur";
 import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound, Plus, ArrowUpRight, ChevronLeft, ChevronRight, Check, Link2, Archive, Trash2, AlertTriangle, Clock3, MapPin, ArrowRight, MessageCircle, Folder, Layers, Briefcase } from "lucide-react-native";
 import { styles } from "../theme/MavikaStyles";
+
+export function GlassSurface({ children, theme, style, intensity = 46 }) {
+  const dark = theme.name === "Тёмная";
+  return (
+    <BlurView
+      tint={dark ? "dark" : "light"}
+      intensity={intensity}
+      experimentalBlurMethod={Platform.OS === "android" ? "dimezisBlurView" : "none"}
+      style={[styles.glassSurface, { backgroundColor: theme.glassSurface || theme.surface, borderColor: theme.glassBorder || theme.line }, style]}
+    >
+      <View pointerEvents="none" style={[styles.glassHighlight, { backgroundColor: theme.glassHighlight || theme.line }]} />
+      {children}
+    </BlurView>
+  );
+}
 
 export function BrandMark({ theme, small = false }) {
   return (
@@ -54,7 +70,7 @@ export function ActionButton({ label, onPress, theme, secondary = false, compact
       onPress={onPress}
       style={({ pressed }) => [
         styles.actionButton,
-        { backgroundColor: secondary ? theme.surface : theme.primary, borderColor: secondary ? theme.line : theme.primary, borderWidth: secondary ? 1 : 0 },
+        { backgroundColor: secondary ? (theme.glassCard || theme.surface) : theme.primary, borderColor: secondary ? (theme.glassBorder || theme.line) : theme.primary, borderWidth: secondary ? 1 : 0 },
         compact && styles.actionButtonCompact,
         grid && styles.actionButtonGrid,
         meetingClose && styles.meetingCloseButton,
@@ -96,7 +112,7 @@ export function formatMeetingDate(value) {
 }
 export function MeetingCard({ meeting, theme, onPress }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line, shadowColor: theme.shadow }, pressed && styles.pressed]}>
       <View style={styles.cardTopline}>
         <View style={[styles.datePill, { backgroundColor: theme.primarySoft }]}>
           <Text style={[styles.datePillText, { color: theme.primary }]}>{formatMeetingDate(meeting.date)}</Text>
@@ -115,7 +131,7 @@ export function MeetingCard({ meeting, theme, onPress }) {
 
 export function EmptyState({ title, copy, theme, action, onAction }) {
   return (
-    <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+    <View style={[styles.emptyCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
       <Text style={[styles.emptyTitle, { color: theme.ink }]}>{title}</Text>
       <Text style={[styles.bodyCopy, { color: theme.muted }]}>{copy}</Text>
       {action ? <ActionButton label={action} onPress={onAction} theme={theme} compact /> : null}
@@ -129,7 +145,7 @@ export function SpaceSwitcher({ activeSpace, onChange, theme }) {
     { key: "shared", label: "Наше пространство", icon: "groups" }
   ];
   return (
-    <View style={[styles.spaceSwitcher, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+    <GlassSurface theme={theme} style={styles.spaceSwitcher} intensity={34}>
       {options.map(option => {
         const active = activeSpace === option.key;
         return (
@@ -139,7 +155,7 @@ export function SpaceSwitcher({ activeSpace, onChange, theme }) {
             accessibilityLabel={option.label}
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.key)}
-            style={[styles.spaceSwitchButton, active && { backgroundColor: theme.primarySoft }]}
+            style={[styles.spaceSwitchButton, active && { backgroundColor: theme.glassActive || theme.primarySoft, borderColor: theme.glassBorder || theme.line }]}
           >
             <MavikaIcon name={option.icon} size={17} color={active ? theme.primary : theme.muted} />
             <Text numberOfLines={1} style={[styles.spaceSwitchLabel, { color: active ? theme.primary : theme.muted }]}>{option.label}</Text>
@@ -157,7 +173,7 @@ export function TabButton({ label, icon, active, onPress, theme }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
-      style={[styles.tabItem, active && { backgroundColor: theme.primarySoft }]}
+      style={[styles.tabItem, active && { backgroundColor: theme.glassActive || theme.primarySoft, borderColor: theme.glassBorder || theme.line }]}
     >
       <MavikaIcon name={icon} size={20} color={active ? theme.primary : theme.muted} strokeWidth={1.8} />
       <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabLabel, { color: active ? theme.primary : theme.muted }]}>{label}</Text>
