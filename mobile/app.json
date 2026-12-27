@@ -8,7 +8,7 @@
     "scheme": "mavika",
     "android": {
       "package": "com.mavika.app",
-      "versionCode": 14
+      "versionCode": 15
     },
     "ios": {
       "bundleIdentifier": "com.mavika.app"
