@@ -578,7 +578,7 @@ export default function App() {
         </View>
         <Text style={[styles.heroTitle, { color: theme.heroInk }]}>Твоя жизнь —{ "\n" }в одном пространстве.</Text>
         <Text style={[styles.heroCopy, { color: theme.heroMuted }]}>Планы, заметки, встречи и важные моменты. Личное пространство доступно и без интернета.</Text>
-        <ActionButton label="＋ Создать встречу" onPress={() => openForm("meeting")} theme={theme} />
+        <ActionButton label="Создать встречу" icon="plus" onPress={() => openForm("meeting")} theme={theme} />
         <View style={styles.heroDecoration} />
       </View>
 
@@ -593,7 +593,7 @@ export default function App() {
           <Text style={[styles.pikaTitle, { color: theme.ink }]}>Пика-Пика</Text>
           <Text style={[styles.pikaSubtitle, { color: theme.primary }]}>ЛОКАЛЬНЫЙ ПОМОЩНИК</Text>
           <Text style={[styles.bodyCopy, { color: theme.muted }]}>{data.tasks.some(task => !task.done) ? "Есть незавершённые задачи. " : ""}{data.meetings.length ? "Проверь ближайшие встречи и связанные с ними записи. " : "Можно создать первую встречу. "}{PIKA_TIPS[pikaTipIndex]}</Text>
-          <Pressable onPress={() => setPikaTipIndex((pikaTipIndex + 1) % PIKA_TIPS.length)}><Text style={[styles.textLink, { color: theme.primary }]}>Ещё подсказка ↗</Text></Pressable>
+          <Pressable onPress={() => setPikaTipIndex((pikaTipIndex + 1) % PIKA_TIPS.length)}><Text style={[styles.textLink, { color: theme.primary }]}>Ещё подсказка</Text></Pressable>
         </View>
       </View>
 
@@ -625,9 +625,9 @@ export default function App() {
         <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Календарь" theme={theme} />
         <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           <View style={styles.calendarHeader}>
-            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month - 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month - 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}><MavikaIcon name="previous" size={22} color={theme.primary} /></Pressable>
             <Text style={[styles.settingTitle, { color: theme.ink, textTransform: "capitalize" }]}>{monthName}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month + 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}>›</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { const next = new Date(year, month + 1, 1); setCalendarDate(next); setSelectedCalendarDay(localDateKey(next)); }}><Text style={[styles.calendarArrow, { color: theme.primary }]}><MavikaIcon name="next" size={22} color={theme.primary} /></Pressable>
           </View>
           <View style={styles.calendarGrid}>{["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(day => <Text key={day} style={[styles.calendarWeekday, { color: theme.muted }]}>{day}</Text>)}</View>
           <View style={styles.calendarGrid}>{cells.map((day, index) => {
@@ -647,7 +647,7 @@ export default function App() {
         {dayTasks.length ? <SectionTitle eyebrow="ЗАДАЧИ" title="Сроки на этот день" theme={theme} /> : null}
         {dayTasks.map(task => <View key={task.id} style={[styles.taskCard,{backgroundColor:theme.surface,borderColor:theme.line}]}>
           <Pressable accessibilityRole="checkbox" accessibilityState={{checked:task.done}} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
-            <View style={[styles.taskCheck,{borderColor:task.done?theme.primary:theme.muted,backgroundColor:task.done?theme.primary:"transparent"}]}>{task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}</View>
+            <View style={[styles.taskCheck,{borderColor:task.done?theme.primary:theme.muted,backgroundColor:task.done?theme.primary:"transparent"}]}>{task.done ? <MavikaIcon name="check" size={14} color="#FFFFFF" /> : null}</View>
           </Pressable>
           <Pressable style={styles.taskText} onPress={() => openForm("task",task)}>
             <Text style={[styles.cardTitle,{color:task.done?theme.muted:theme.ink},task.done&&styles.doneText]}>{task.title}</Text>
@@ -674,7 +674,7 @@ export default function App() {
         <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
         <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{visibleMeetings.length} записей · сохраняются локально</Text>
         <ActionButton label="Открыть календарь" onPress={() => setActiveTab("calendar")} theme={theme} secondary />
-        <ActionButton label="＋ Новая встреча" onPress={() => openForm("meeting")} theme={theme} />
+        <ActionButton label="Новая встреча" icon="plus" onPress={() => openForm("meeting")} theme={theme} />
         {visibleMeetings.length ? visibleMeetings.map(meeting => <View key={meeting.id}>
           <MeetingCard meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(meeting)} />
           {meeting.repeatRule && meeting.repeatRule !== "none" ? <Text style={[styles.smallMeta,{color:theme.primary}]}>Повторяется: {({daily:"каждый день",weekly:"каждую неделю",monthly:"каждый месяц"})[meeting.repeatRule]}</Text> : null}
@@ -697,7 +697,7 @@ export default function App() {
         {renderCategoryFilters("notes")}
         <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
         <Text style={[styles.pageSubtitle, { color: theme.muted }]}>Личные записи остаются на устройстве. Их можно связывать со встречами.</Text>
-        <ActionButton label="＋ Новая заметка" onPress={() => openForm("note")} theme={theme} />
+        <ActionButton label="Новая заметка" icon="plus" onPress={() => openForm("note")} theme={theme} />
         {visibleNotes.length ? visibleNotes.map(note => {
           const related = getRelatedTitles(note);
           return (
@@ -734,14 +734,14 @@ export default function App() {
         {renderCategoryFilters("tasks")}
         <ActionButton label={showArchived ? "Показать активные" : "Открыть архив"} onPress={() => setShowArchived(!showArchived)} theme={theme} secondary />
         <Text style={[styles.pageSubtitle, { color: theme.muted }]}>{completedTasks} из {data.tasks.length} выполнено</Text>
-        <ActionButton label="＋ Новая задача" onPress={() => openForm("task")} theme={theme} />
+        <ActionButton label="Новая задача" icon="plus" onPress={() => openForm("task")} theme={theme} />
         {visibleTasks.length ? visibleTasks.map(task => {
           const related = getRelatedTitles(task);
           return (
             <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
               <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
                 <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
-                  {task.done ? <Text style={styles.taskCheckMark}>✓</Text> : null}
+                  {task.done ? <MavikaIcon name="check" size={14} color="#FFFFFF" /> : null}
                 </View>
               </Pressable>
               <Pressable style={styles.taskText} onPress={() => openForm("task", task)}>
@@ -752,9 +752,9 @@ export default function App() {
               </Pressable>
               {(task.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
               {related.length ? <Pressable onPress={() => unlinkAllRelations("task",task.id)}><Text style={[styles.textLink,{color:theme.muted}]}>Убрать все связи</Text></Pressable> : null}
-              <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><Text style={[styles.textLink, { color: theme.primary }]}>↔</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><Text style={[styles.textLink,{color:theme.primary}]}>⌑</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><Text style={[styles.textLink, { color: theme.danger }]}>×</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Связать задачу со встречей" style={styles.taskActionButton} onPress={() => openLinkPicker("task", task.id, "meeting")}><MavikaIcon name="link" size={18} color={theme.primary} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={task.archived ? "Вернуть задачу" : "В архив"} style={styles.taskActionButton} onPress={() => archiveItem("task",task.id)}><MavikaIcon name="archive" size={18} color={theme.primary} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Удалить задачу" style={styles.taskActionButton} onPress={() => deleteItem("task", task.id)}><MavikaIcon name="delete" size={18} color={theme.danger} /></Pressable>
             </View>
           );
         }) : <EmptyState title={showArchived ? "Архив пуст" : "Задачи не найдены"} copy="Попробуй изменить запрос или добавь новую задачу." theme={theme} action={!showArchived ? "Добавить задачу" : undefined} onAction={() => openForm("task")} />}
@@ -870,7 +870,7 @@ export default function App() {
         <ActionButton label="Запустить полную диагностику" onPress={runDiagnostics} theme={theme} secondary />
         {diagnosticReport ? <>
           {diagnosticReport.checks.map((item, index) => <View key={index} style={styles.diagnosticRow}>
-            <Text style={[styles.diagnosticTitle, { color: item.ok ? theme.primary : theme.danger }]}>{item.ok ? "✓ " : "⚠ "}{item.name}</Text>
+            <Text style={[styles.diagnosticTitle, { color: item.ok ? theme.primary : theme.danger }]}>{item.name}</Text>
             <Text style={[styles.bodyCopy, { color: theme.muted }]}>{item.detail}</Text>
           </View>)}
           <ActionButton label="Поделиться отчётом" onPress={shareDiagnosticReport} theme={theme} secondary />
