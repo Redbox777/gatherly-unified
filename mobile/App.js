@@ -1036,6 +1036,7 @@ export default function App() {
         <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.modalCard, { backgroundColor: theme.background }]}>
             <View style={[styles.modalHandle, { backgroundColor: theme.line }]} />
+            <ScrollView style={styles.formScroll} contentContainerStyle={styles.formScrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={[styles.eyebrow, { color: theme.primary }]}>{formType === "meeting" ? "СОВМЕСТНЫЕ ПЛАНЫ" : formType === "note" ? "ЛИЧНОЕ ПРОСТРАНСТВО" : "ПЛАНИРОВАНИЕ"}</Text>
             <Text style={[styles.modalTitle, { color: theme.ink }]}>{formType === "meeting" ? "Новая встреча" : formType === "note" ? "Новая заметка" : "Новая задача"}</Text>
             <Text style={[styles.inputLabel, { color: theme.ink }]}>Название</Text>
@@ -1087,6 +1088,7 @@ export default function App() {
             </View>)}
             <ActionButton label="Сохранить" onPress={saveForm} theme={theme} />
             <ActionButton label="Отмена" onPress={closeForm} theme={theme} secondary />
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
