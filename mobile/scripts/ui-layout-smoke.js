@@ -67,7 +67,7 @@ assert(source.includes("useState(localDateKey())"), "New forms must default to t
 assert(source.includes("formOriginalAttachmentIds"), "The form must track attachments already persisted on the record.");
 assert(source.includes("closeForm(false)"), "Saving a form must retain newly attached encrypted files.");
 assert(source.includes(".forEach(deleteEncryptedAttachment)"), "Canceling a form must remove newly picked orphaned encrypted files.");
-assert(source.includes('appVersion: "0.4.0-build-16"'), "Diagnostics must report the current Build 16 version.");
+assert(source.includes('appVersion: "0.4.0-build-17"'), "Diagnostics must report the current Build 17 version.");
 
 
 assert(source.includes('const [activeSpace, setActiveSpace] = useState("personal")'), "MAVIKA must keep personal and shared spaces as distinct top-level contexts.");
@@ -88,7 +88,17 @@ assert(source.includes("if (latestMeeting !== selectedMeeting) setSelectedMeetin
 assert(source.includes("styles.screenToolbar") && source.includes("styles.searchInput"), "List screens must use the shared toolbar and search field.");
 assert(source.includes("taskMainRow") && source.includes("taskActionsRow"), "Task cards must separate content from actions for narrow screens.");
 assert(source.includes('accessibilityLabel="Поиск по встречам"') && source.includes('accessibilityLabel="Поиск по заметкам"') && source.includes('accessibilityLabel="Поиск по задачам"'), "Search inputs must have explicit accessibility labels.");
-assert(source.includes("Build 16") && !source.includes("Build 14"), "The profile version must match the current build.");
-process.stdout.write("MAVIKA Build 16 UI layout smoke test passed.\\n");
+assert(source.includes("Build 17") && !source.includes("Build 14"), "The profile version must match the current build.");
+process.stdout.write("MAVIKA Build 17 UI layout smoke test passed.\\n");
 
 assert(source.includes('<ScrollView style={styles.formScroll}') && source.includes("styles.formScrollContent"), "Long forms must scroll inside the bounded modal on compact screens.");
+
+assert(source.includes('shiftMonthDateKey(selectedCalendarDay, delta)'), "Calendar month navigation must preserve the selected day where possible.");
+assert(source.includes('accessibilityLabel="Перейти к сегодняшней дате"'), "Calendar must expose a direct action to return to today.");
+assert(source.includes('label="Добавить встречу"') && source.includes('label="Добавить задачу"'), "Calendar must provide quick creation actions for both record types.");
+assert(source.includes('accessibilityLabel="Связать задачу с заметкой"'), "Tasks must support direct links to notes.");
+assert(source.includes('searchQuery.trim().toLocaleLowerCase()'), "List search must ignore accidental leading and trailing spaces.");
+assert(source.includes('const archived = Boolean(previousRecord?.archived)'), "Editing a record must preserve its archived state.");
+assert(source.includes('cancelScheduledNotificationAsync(notificationId)'), "Editing records must cancel obsolete reminders before replacement.");
+assert(source.includes('type === "task" && !item.done'), "Completed tasks must not receive new reminders when restored from archive.");
+process.stdout.write("MAVIKA Build 17 core module smoke tests passed.\\n");
