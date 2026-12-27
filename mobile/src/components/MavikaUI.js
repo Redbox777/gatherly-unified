@@ -162,7 +162,7 @@ export function SpaceSwitcher({ activeSpace, onChange, theme }) {
           </Pressable>
         );
       })}
-    </View>
+    </GlassSurface>
   );
 }
 
