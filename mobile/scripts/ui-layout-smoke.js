@@ -90,3 +90,5 @@ assert(source.includes("taskMainRow") && source.includes("taskActionsRow"), "Tas
 assert(source.includes('accessibilityLabel="Поиск по встречам"') && source.includes('accessibilityLabel="Поиск по заметкам"') && source.includes('accessibilityLabel="Поиск по задачам"'), "Search inputs must have explicit accessibility labels.");
 assert(source.includes("Build 16") && !source.includes("Build 14"), "The profile version must match the current build.");
 process.stdout.write("MAVIKA Build 16 UI layout smoke test passed.\\n");
+
+assert(source.includes('<ScrollView style={styles.formScroll}') && source.includes("styles.formScrollContent"), "Long forms must scroll inside the bounded modal on compact screens.");
