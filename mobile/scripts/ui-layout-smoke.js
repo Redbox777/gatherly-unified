@@ -75,3 +75,9 @@ assert(source.includes("<SpaceSwitcher activeSpace={activeSpace} onChange={setAc
 assert(source.includes("MAVIKA_SHARED_MODULES.map"), "The shared-space foundation must expose the agreed module structure.");
 assert(source.includes("ничего не отправляется в сеть и не становится общим автоматически"), "The shared-space shell must not imply that offline data is already being shared.");
 assert(source.includes('activeSpace === "personal" && !isTablet'), "Personal mobile navigation must not appear inside the shared-space shell.");
+
+assert(source.includes('openLinkPicker("note", note.id, "meeting")'), "Notes must be linkable to meetings.");
+assert(source.includes('openLinkPicker("note", note.id, "task")'), "Notes must be linkable to tasks.");
+assert(source.includes('openLinkPicker("meeting", selectedMeeting.id, "note")'), "Meeting details must link back to notes.");
+assert(source.includes('openLinkPicker("meeting", selectedMeeting.id, "task")'), "Meeting details must link back to tasks.");
+assert(source.includes('openLinkPicker("task", task.id, "meeting")'), "Tasks must be linkable to meetings.");
