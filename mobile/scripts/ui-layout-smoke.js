@@ -81,3 +81,6 @@ assert(source.includes('openLinkPicker("note", note.id, "task")'), "Notes must b
 assert(source.includes('openLinkPicker("meeting", selectedMeeting.id, "note")'), "Meeting details must link back to notes.");
 assert(source.includes('openLinkPicker("meeting", selectedMeeting.id, "task")'), "Meeting details must link back to tasks.");
 assert(source.includes('openLinkPicker("task", task.id, "meeting")'), "Tasks must be linkable to meetings.");
+
+assert(source.includes("const latestMeeting = data.meetings.find(item => item.id === selectedMeeting.id)"), "The meeting details panel must stay synchronized after relation changes.");
+assert(source.includes("if (latestMeeting !== selectedMeeting) setSelectedMeeting(latestMeeting)"), "The selected meeting must refresh from the current local record.");
