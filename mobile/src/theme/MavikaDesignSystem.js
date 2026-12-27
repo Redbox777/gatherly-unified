@@ -5,14 +5,20 @@ export const MAVIKA_DESIGN = Object.freeze({
       ink: "#142B3D", muted: "#647789", line: "#D8E0E6",
       primary: "#087F70", primaryText: "#FFFFFF", primarySoft: "#E5F2EE",
       accent: "#159C98", hero: "#102A3D", heroInk: "#F7FAFC",
-      heroMuted: "#B9C9D2", danger: "#B44752", shadow: "#071D2F"
+      heroMuted: "#B9C9D2", danger: "#B44752", shadow: "#071D2F",
+      glassSurface: "rgba(255,255,255,0.72)", glassCard: "rgba(255,255,255,0.84)",
+      glassBorder: "rgba(255,255,255,0.88)", glassHighlight: "rgba(255,255,255,0.94)",
+      glassActive: "rgba(8,127,112,0.12)"
     },
     dark: {
       background: "#0B1722", surface: "#122332", surfaceSoft: "#192D3C",
       ink: "#EDF3F7", muted: "#A0AFBA", line: "#2A4050",
       primary: "#38B995", primaryText: "#062A27", primarySoft: "#183D3A",
       accent: "#4BBDB5", hero: "#0E293A", heroInk: "#F4FAFA",
-      heroMuted: "#B3C6CD", danger: "#F08B8F", shadow: "#020B12"
+      heroMuted: "#B3C6CD", danger: "#F08B8F", shadow: "#020B12",
+      glassSurface: "rgba(18,35,50,0.78)", glassCard: "rgba(18,35,50,0.88)",
+      glassBorder: "rgba(145,207,198,0.24)", glassHighlight: "rgba(255,255,255,0.12)",
+      glassActive: "rgba(56,185,149,0.18)"
     }
   },
   type: {
