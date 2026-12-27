@@ -1134,7 +1134,7 @@ export default function App() {
       </View>
 
       {activeSpace === "personal" && !isTablet ? (
-        <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
+        <View style={[styles.tabBarDock, { backgroundColor: "transparent" }]}>
           <GlassSurface theme={theme} style={[styles.tabBar, { shadowColor: theme.shadow }]} intensity={58}>
             {MAVIKA_TABS.map(({ key, icon, label }) => <TabButton key={key} label={label} icon={icon} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
           </GlassSurface>
