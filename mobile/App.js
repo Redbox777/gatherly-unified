@@ -70,6 +70,7 @@ export default function App() {
   const pendingAttachmentCleanup = useRef(new Set());
   const taskToggleLocks = useRef(new Set());
   const archiveLocks = useRef(new Set());
+  const saveFormLock = useRef(false);
   const [persistenceRetry, setPersistenceRetry] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
@@ -362,6 +363,9 @@ export default function App() {
       return;
     }
 
+    if (saveFormLock.current) return;
+    saveFormLock.current = true;
+    try {
     const id = editingItemId || createMavikaId(formType);
     const collection = collectionKey(formType);
     const previousRecord = editingItemId ? data[collection].find(entry => entry.id === editingItemId) : null;
@@ -422,6 +426,9 @@ export default function App() {
     const retainedAttachmentIds = new Set(formAttachments.map(item => item.id));
     queueAttachmentCleanup(previousAttachments.filter(item => !retainedAttachmentIds.has(item.id)));
     closeForm(false);
+    } finally {
+      saveFormLock.current = false;
+    }
   };
 
   const toggleTask = async id => {
