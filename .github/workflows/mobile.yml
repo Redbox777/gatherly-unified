@@ -70,6 +70,9 @@ jobs:
       - name: Verify responsive meeting modal layout
         run: npm run ui:smoke
 
+      - name: Verify modular field component contract
+        run: npm run fields:smoke
+
       - name: Verify domain integrity and date regressions
         run: npm run domain:smoke
 
