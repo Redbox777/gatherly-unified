@@ -32,6 +32,14 @@ export function isValidTime(value) {
   return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
+export function shiftMonthDateKey(dateKey, monthDelta) {
+  if (!isValidDateKey(dateKey) || !Number.isInteger(monthDelta)) return localDateKey();
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const targetMonth = new Date(year, month - 1 + monthDelta, 1);
+  const lastDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
+  return localDateKey(new Date(targetMonth.getFullYear(), targetMonth.getMonth(), Math.min(day, lastDay)));
+}
+
 export function removeRecordAndRelations(current, type, id) {
   const key = type === "meeting" ? "meetings" : type === "note" ? "notes" : "tasks";
   const next = { ...current };
