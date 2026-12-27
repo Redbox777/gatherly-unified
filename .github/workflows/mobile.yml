@@ -13,6 +13,7 @@ on:
       - feature/mavika-0.4.0-architecture
       - feature/mavika-build-14
       - feature/mavika-build-15-ui-redesign
+      - feature/mavika-build-16-ui-completion
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
@@ -125,7 +126,7 @@ jobs:
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAVIKA-0.4.0-build-15-android
+          name: MAVIKA-0.4.0-build-16-android
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
