@@ -54,7 +54,8 @@ export function ActionButton({ label, onPress, theme, secondary = false, compact
         pressed && styles.pressed
       ]}
     >
-      {icon ? <MavikaIcon name={icon} size={17} color={secondary ? theme.ink : (theme.primaryText || "#FFFFFF")} /> : null}\n      <Text style={[
+      {icon ? <MavikaIcon name={icon} size={17} color={secondary ? theme.ink : (theme.primaryText || "#FFFFFF")} /> : null}
+      <Text style={[
         styles.actionButtonText,
         grid && styles.actionButtonTextGrid,
         { color: secondary ? theme.ink : (theme.primaryText || "#FFFFFF") }
