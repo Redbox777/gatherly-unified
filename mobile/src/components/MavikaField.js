@@ -42,6 +42,8 @@ export function MavikaField({
   const resolvedKeyboard = keyboardType || (
     kind === "date" || kind === "time" ? "numbers-and-punctuation" : "default"
   );
+  const resolvedAutoCapitalize = kind === "search" ? "none" : autoCapitalize;
+  const resolvedReturnKeyType = returnKeyType || (kind === "search" ? "search" : undefined);
   const borderColor = hasError
     ? theme.danger
     : focused
