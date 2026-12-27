@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const source = fs.readFileSync(require("node:path").join(__dirname, "../src/domain/MavikaDomain.js"), "utf8");
-const executable = source.replace(/^export /gm, "") + "\nmodule.exports = { localDateKey, isValidDateKey, isValidTime, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, meetingOccursOnDate, validateDataIntegrity };";
+const executable = source.replace(/^export /gm, "") + "\nmodule.exports = { localDateKey, isValidDateKey, isValidTime, shiftMonthDateKey, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, meetingOccursOnDate, validateDataIntegrity };";
 const sandbox = { module: { exports: {} }, exports: {}, Date, Set, Array, String, Number, Error };
 vm.runInNewContext(executable, sandbox);
 const { localDateKey, isValidDateKey, isValidTime, shiftMonthDateKey, removeRecordAndRelations, normalizeData, searchRecords, upcomingMeetings, meetingOccursOnDate, validateDataIntegrity } = sandbox.module.exports;
