@@ -56,7 +56,7 @@ def create_personal_notes_router(
                     raise ValueError("Invalid cursor")
                 decoded_cursor = (payload["updated_at"], payload["id"])
             except ValueError:
-                raise HTTPException(status_code=422, detail="Invalid pagination cursor")
+                raise HTTPException(status_code=422, detail="Invalid pagination cursor") from None
 
         records = deps.personal_notes.list_for_owner(
             owner_id=owner_id, limit=limit + 1, cursor=decoded_cursor
