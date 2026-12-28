@@ -143,6 +143,12 @@ class PrivacyRepository:
                ORDER BY created_at, id""",
             (user_id,),
         )
+        personal_notes = self._rows(
+            """SELECT id, title, body, note_date, version, created_at, updated_at
+               FROM personal_notes WHERE owner_id = ?
+               ORDER BY created_at, id""",
+            (user_id,),
+        )
 
         return {
             "export_format": "gatherly-account-export-v1",
@@ -162,6 +168,7 @@ class PrivacyRepository:
             "notifications": notifications,
             "notification_preferences": notification_preferences,
             "event_reminder_preferences": reminder_preferences,
+            "personal_notes": personal_notes,
             "personal_notes": personal_notes,
             "excluded_secrets": [
                 "password hashes",
