@@ -291,3 +291,47 @@ def test_personal_task_schema_rejects_invalid_date_and_priority(tmp_path):
             )
     finally:
         connection.close()
+
+
+def test_personal_task_child_foreign_keys_prevent_cross_owner_links(tmp_path):
+    connection = _database(tmp_path / "personal-task-owner-fk.sqlite3")
+    try:
+        repository = PersonalTasksRepository(connection)
+        owner_task = _create(repository, title="Owner task")
+        other_task = _create(
+            repository, owner_id="owner-b", title="Other task", tags=("Private",)
+        )
+        other_tag_id = connection.execute(
+            "SELECT id FROM personal_tags WHERE owner_id = ?", ("owner-b",)
+        ).fetchone()["id"]
+
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                """INSERT INTO personal_task_tags(task_id, tag_id, owner_id)
+                   VALUES (?, ?, ?)""",
+                (owner_task["id"], other_tag_id, "owner-a"),
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                """INSERT INTO personal_task_dependencies(
+                    task_id, depends_on_task_id, owner_id
+                ) VALUES (?, ?, ?)""",
+                (owner_task["id"], other_task["id"], "owner-a"),
+            )
+    finally:
+        connection.close()
+
+
+def test_personal_task_checklist_limit_is_enforced(tmp_path):
+    connection = _database(tmp_path / "personal-task-checklist-limit.sqlite3")
+    try:
+        repository = PersonalTasksRepository(connection)
+        with pytest.raises(ValueError, match="50 checklist items"):
+            _create(
+                repository,
+                title="Too many checklist items",
+                checklist=tuple((f"Step {index}", False) for index in range(51)),
+            )
+        assert repository.list_for_owner(owner_id="owner-a") == []
+    finally:
+        connection.close()
