@@ -739,9 +739,32 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON personal_notes(owner_id, updated_at DESC, id);
         """,
     ),
+    (
+        26,
+        """
+        CREATE TABLE personal_notes (
+            id TEXT PRIMARY KEY,
+            owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 100),
+            body TEXT NOT NULL CHECK (length(body) <= 20000),
+            note_date TEXT NULL CHECK (
+                note_date IS NULL OR (
+                    length(note_date) = 10
+                    AND note_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                    AND date(note_date) = note_date
+                )
+            ),
+            version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_personal_notes_owner_updated
+            ON personal_notes(owner_id, updated_at DESC, id);
+        """,
+    ),
 )
 
-
+ 
 def connect(database_path: str | Path) -> sqlite3.Connection:
     """Open an independent SQLite connection for one unit of application work.
 
