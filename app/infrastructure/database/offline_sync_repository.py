@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from app.domain.auth_tokens import hash_token
+from app.domain.event_tasks import normalize_task_text
+from app.domain.notes import normalize_note
 from app.infrastructure.database.connection import transaction
 
 
@@ -238,6 +240,10 @@ class OfflineSyncRepository:
             self._keys(payload, {"content"}, {"visibility"})
             content = self._text(payload, "content", 5000)
             visibility = self._visibility(payload.get("visibility", "private"))
+            try:
+                content, visibility = normalize_note(content=content, visibility=visibility)
+            except ValueError as error:
+                raise OfflineSyncError(422, str(error)) from error
             note_id = str(uuid4())
             self._connection.execute(
                 """INSERT INTO event_notes(
@@ -267,6 +273,12 @@ class OfflineSyncRepository:
                     raise OfflineSyncError(404, "Note not found")
                 content = self._text(payload, "content", 5000)
                 visibility = self._visibility(payload.get("visibility"))
+                try:
+                    content, visibility = normalize_note(
+                        content=content, visibility=visibility
+                    )
+                except ValueError as error:
+                    raise OfflineSyncError(422, str(error)) from error
                 self._connection.execute(
                     """UPDATE event_notes SET content = ?, visibility = ?, updated_at = ?
                        WHERE id = ? AND event_id = ? AND author_id = ?""",
@@ -287,6 +299,10 @@ class OfflineSyncRepository:
             )
             title = self._text(payload, "title", 160)
             description = self._text(payload, "description", 2000, default="", allow_empty=True)
+            try:
+                title, description = normalize_task_text(title=title, description=description)
+            except ValueError as error:
+                raise OfflineSyncError(422, str(error)) from error
             due_at = self._due_at(payload.get("due_at"))
             assignee = self._optional_text(payload.get("assignee_participant_id"), 80)
             self._validate_assignee(event_id, assignee)
@@ -309,6 +325,10 @@ class OfflineSyncRepository:
             task_id = self._text(payload, "task_id", 80)
             title = self._text(payload, "title", 160)
             description = self._text(payload, "description", 2000, default="")
+            try:
+                title, description = normalize_task_text(title=title, description=description)
+            except ValueError as error:
+                raise OfflineSyncError(422, str(error)) from error
             due_at = self._due_at(payload.get("due_at"))
             assignee = self._optional_text(payload.get("assignee_participant_id"), 80)
             self._validate_assignee(event_id, assignee)
