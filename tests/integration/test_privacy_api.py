@@ -257,6 +257,21 @@ def test_startup_recovers_deletion_interrupted_after_tombstone_commit(
             "INSERT INTO users(id, created_at) VALUES (?, ?)",
             ("interrupted-delete-user", "2026-11-14T00:00:00Z"),
         )
+        connection.execute(
+            """INSERT INTO personal_notes(
+                id, owner_id, title, body, note_date, version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "interrupted-delete-note",
+                "interrupted-delete-user",
+                "Private note",
+                "Must be erased during recovery",
+                "2026-11-14",
+                1,
+                "2026-11-14T00:00:00Z",
+                "2026-11-14T00:00:00Z",
+            ),
+        )
         connection.commit()
 
         repository = PrivacyRepository(connection)
@@ -291,6 +306,10 @@ def test_startup_recovers_deletion_interrupted_after_tombstone_commit(
         assert verification.execute(
             "SELECT COUNT(*) FROM users WHERE id = ?",
             ("interrupted-delete-user",),
+        ).fetchone()[0] == 0
+        assert verification.execute(
+            "SELECT COUNT(*) FROM personal_notes WHERE id = ?",
+            ("interrupted-delete-note",),
         ).fetchone()[0] == 0
     finally:
         verification.close()
