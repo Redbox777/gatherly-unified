@@ -106,6 +106,22 @@ def test_duplicate_participant_name_is_rejected_by_database(tmp_path) -> None:
         connection.close()
 
 
+def test_read_transaction_does_not_reserve_the_writer_slot(tmp_path) -> None:
+    database_path = tmp_path / "read-transaction.sqlite3"
+    reader = connect(database_path)
+    writer = connect(database_path)
+    try:
+        migrate(reader)
+        with database_connection.read_transaction(reader):
+            reader.execute("SELECT COUNT(*) FROM events").fetchone()
+            # A second connection can reserve the writer slot while the
+            # consistent read is still active.
+            writer.execute("BEGIN IMMEDIATE")
+            writer.rollback()
+    finally:
+        reader.close()
+        writer.close()
+
 def test_transaction_commits_successful_work(tmp_path) -> None:
     connection = connect(tmp_path / "transaction.sqlite3")
     try:
