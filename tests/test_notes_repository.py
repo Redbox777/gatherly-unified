@@ -154,3 +154,59 @@ def test_note_mutations_read_their_result_before_releasing_write_lock(notes_db) 
     )
     assert updated is not None
     assert transaction_states == [True, True]
+
+
+
+def test_note_creation_rechecks_membership_after_waiting_for_another_connection(tmp_path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from app.infrastructure.database.connection import connect
+
+    path = tmp_path / "concurrent-notes.sqlite3"
+    setup = connect(path)
+    migrate(setup)
+    now = datetime.now(UTC).isoformat()
+    setup.executemany(
+        "INSERT INTO users(id, created_at) VALUES (?, ?)",
+        [("owner", now), ("member", now)],
+    )
+    setup.execute(
+        "INSERT INTO events(id, owner_id, title, created_at) VALUES (?, ?, ?, ?)",
+        ("event-1", "owner", "Planning", now),
+    )
+    setup.execute(
+        """INSERT INTO event_participants(
+            id, event_id, display_name, added_at, linked_user_id
+        ) VALUES (?, ?, ?, ?, ?)""",
+        ("participant-1", "event-1", "Member", now, "member"),
+    )
+    setup.commit()
+
+    worker_connection = connect(path)
+    worker_started = Event()
+    setup.execute("BEGIN IMMEDIATE")
+
+    def create_note():
+        worker_started.set()
+        return NotesRepository(worker_connection).create(
+            event_id="event-1",
+            author_id="member",
+            content="Must not be created after removal",
+            visibility="shared",
+            now=datetime.now(UTC),
+        )
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(create_note)
+            assert worker_started.wait(timeout=2)
+            setup.execute(
+                "DELETE FROM event_participants WHERE id = ?", ("participant-1",)
+            )
+            setup.commit()
+            assert future.result(timeout=7) is None
+        assert setup.execute("SELECT COUNT(*) FROM event_notes").fetchone()[0] == 0
+    finally:
+        worker_connection.close()
+        setup.close()
