@@ -139,3 +139,32 @@ def test_personal_note_schema_rejects_invalid_date_directly(tmp_path):
             )
     finally:
         connection.close()
+
+
+def test_personal_note_keyset_pagination_is_stable_for_equal_timestamps(tmp_path):
+    connection = _database(tmp_path / "personal-note-pagination-ties.sqlite3")
+    try:
+        repository = PersonalNotesRepository(connection)
+        created = [
+            repository.create(
+                owner_id="owner-a", title=f"Note {index}", body="",
+                note_date=None, now=NOW,
+            )
+            for index in range(3)
+        ]
+        expected_ids = sorted((note["id"] for note in created), reverse=True)
+        cursor = None
+        actual_ids = []
+        while True:
+            page = repository.list_for_owner(
+                owner_id="owner-a", limit=1, cursor=cursor
+            )
+            if not page:
+                break
+            actual_ids.extend(note["id"] for note in page)
+            last = page[-1]
+            cursor = (last["updated_at"], last["id"])
+        assert actual_ids == expected_ids
+        assert len(actual_ids) == len(set(actual_ids))
+    finally:
+        connection.close()

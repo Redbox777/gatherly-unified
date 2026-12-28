@@ -335,3 +335,26 @@ def test_personal_task_checklist_limit_is_enforced(tmp_path):
         assert repository.list_for_owner(owner_id="owner-a") == []
     finally:
         connection.close()
+
+
+def test_personal_task_keyset_pagination_is_stable_for_equal_timestamps(tmp_path):
+    connection = _database(tmp_path / "personal-task-pagination-ties.sqlite3")
+    try:
+        repository = PersonalTasksRepository(connection)
+        created = [_create(repository, title=f"Task {index}") for index in range(3)]
+        expected_ids = sorted((task["id"] for task in created), reverse=True)
+        cursor = None
+        actual_ids = []
+        while True:
+            page = repository.list_for_owner(
+                owner_id="owner-a", limit=1, cursor=cursor
+            )
+            if not page:
+                break
+            actual_ids.extend(task["id"] for task in page)
+            last = page[-1]
+            cursor = (last["updated_at"], last["id"])
+        assert actual_ids == expected_ids
+        assert len(actual_ids) == len(set(actual_ids))
+    finally:
+        connection.close()
