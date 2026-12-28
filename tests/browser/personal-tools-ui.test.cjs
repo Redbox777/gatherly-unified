@@ -196,3 +196,60 @@ test("personal task pagination ignores duplicate in-flight load-more actions", a
   assert.equal(button.hidden, true);
   assert.equal(button.disabled, false);
 });
+
+test("editing duplicate checklist titles preserves each item's completion state", async () => {
+  const { elements, ui } = makeHarness();
+  const tasks = [];
+  let lastUpdate = null;
+  const api = async (url, options = {}) => {
+    const method = options.method || "GET";
+    if (url.startsWith("/personal-notes?")) return { items: [], next_cursor: null };
+    if (url.startsWith("/personal-tasks?")) return { items: tasks, next_cursor: null };
+    if (url === "/personal-tasks" && method === "POST") {
+      const payload = JSON.parse(options.body);
+      const task = {
+        ...payload,
+        id: "duplicate-checklist-task",
+        version: 1,
+        checklist: payload.checklist.map((item, index) => ({
+          ...item,
+          id: "item-" + index
+        }))
+      };
+      tasks.push(task);
+      return task;
+    }
+    if (url === "/personal-tasks/duplicate-checklist-task" && method === "PATCH") {
+      lastUpdate = JSON.parse(options.body);
+      Object.assign(tasks[0], lastUpdate, { version: tasks[0].version + 1 });
+      tasks[0].checklist = lastUpdate.checklist.map((item, index) => ({
+        ...item,
+        id: "updated-item-" + index
+      }));
+      return tasks[0];
+    }
+    throw new Error("Unexpected API call: " + method + " " + url);
+  };
+
+  const dashboard = ui.create({ api });
+  await dashboard.loadAll();
+  elements.get("personal-task-title").value = "Repeated steps";
+  elements.get("personal-task-checklist").value = "Repeat\nRepeat";
+  await elements.get("personal-task-form").dispatch("submit", { preventDefault() {} });
+
+  let card = elements.get("personal-tasks-list").children[0];
+  let checklist = card.children[1].children.find(
+    child => child.className === "personal-task-checklist-list"
+  );
+  checklist.children[0].children[0].checked = true;
+  await checklist.children[0].children[0].dispatch("change");
+
+  card = elements.get("personal-tasks-list").children[0];
+  await card.children[2].children[0].dispatch("click");
+  await elements.get("personal-task-form").dispatch("submit", { preventDefault() {} });
+
+  assert.deepEqual(
+    lastUpdate.checklist.map(item => item.completed),
+    [true, false]
+  );
+});
