@@ -47,7 +47,10 @@ def test_date_only_accepts_valid_calendar_dates(value, expected) -> None:
     assert normalize_date_only(value) == expected
 
 
-@pytest.mark.parametrize("value", ["2026-02-29", "2026-1-01", "20261228", "2026-W01-1", "2026-12-28T00:00:00Z", 20261228])
+@pytest.mark.parametrize(
+    "value",
+    ["2026-02-29", "2026-1-01", "20261228", "2026-W01-1", "2026-12-28T00:00:00Z", 20261228],
+)
 def test_date_only_rejects_noncanonical_or_invalid_dates(value) -> None:
     with pytest.raises(ValueError):
         normalize_date_only(value)  # type: ignore[arg-type]
@@ -99,7 +102,7 @@ def test_personal_tags_normalize_unicode_whitespace_and_case_duplicates() -> Non
 @pytest.mark.parametrize(
     "tags",
     [
-        [""] ,
+        [""],
         ["x" * 41],
         [f"tag-{index}" for index in range(11)],
         ["ok", 1],
