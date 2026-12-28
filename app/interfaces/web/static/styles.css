@@ -432,3 +432,8 @@ button:disabled{opacity:.55;cursor:wait}
 .personal-task-form select[multiple]{min-height:88px}
 @media(max-width:900px){.personal-tools-grid{grid-template-columns:1fr}.personal-tools-intro{max-width:100%}}
 @media(max-width:420px){.personal-tools-grid>.notes-panel,.personal-tools-grid>.tasks-panel{padding:13px}.personal-task-fields{grid-template-columns:1fr}.personal-form-actions{flex-wrap:wrap}.personal-form-actions button{flex:1}}
+
+.personal-task-checklist-list{display:grid;gap:4px;margin:8px 0 0;padding:0;list-style:none}
+.personal-task-checklist-list li{display:flex;align-items:center;gap:7px;color:#668087;font-size:10px;line-height:1.45}
+.personal-task-checklist-list input{width:14px;min-height:14px;margin:0;accent-color:#079da4}
+.personal-task-checklist-list .completed{text-decoration:line-through;color:#91a5a7}
