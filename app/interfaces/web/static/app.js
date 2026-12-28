@@ -168,6 +168,14 @@
       }
     }
   };
+  const calendarUI = window.GatherlyCalendarUI.create({
+    container: document.getElementById("calendar-view"),
+    formatTime,
+    onOpenEvent: eventId => {
+      const target = events.find(item => item.id === eventId);
+      if (target) openDetail(target);
+    }
+  });
   const loadParticipants = async eventId => {
     try {
       const list = await api("/events/" + encodeURIComponent(eventId) + "/participants");
@@ -351,6 +359,7 @@
   });
   const renderEvents = list => {
     events = list;
+    calendarUI.render(list);
     grid.replaceChildren();
     count.textContent = list.length ? list.length + " событий" : "Пока пусто";
     summaryCount.textContent = String(list.length);
