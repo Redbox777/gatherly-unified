@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from "react-native";
 import { MavikaIcon } from "../components/MavikaUI";
-import { getSessionProfile, mavikaApi, signIn, signOut } from "../services/MavikaApi";
+import { activateAccount, getSessionProfile, mavikaApi, signOut } from "../services/MavikaApi";
 
 const FILTERS = [
   { key: "friends", label: "Мои друзья" },
@@ -12,8 +12,9 @@ const FILTERS = [
 export default function FriendsScreen({ theme, onBack }) {
   const [activeFilter, setActiveFilter] = useState("friends");
   const [mavikaId, setMavikaId] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [promoCode, setPromoCode] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [myId, setMyId] = useState("");
   const [items, setItems] = useState([]);
   const [authenticated, setAuthenticated] = useState(false);
@@ -57,23 +58,23 @@ export default function FriendsScreen({ theme, onBack }) {
 
   useEffect(() => { initialize(); }, [initialize]);
 
-  const handleSignIn = async () => {
-    if (!email.trim() || !password) {
-      setError("Введи почту и пароль.");
+  const handleActivate = async () => {
+    if (!username.trim() || !promoCode.trim()) {
+      setError("Введи имя пользователя и код приглашения.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      await signIn(email, password);
-      const profile = await mavikaApi.myProfile();
-      setMyId(profile.mavika_id);
+      const account = await activateAccount(username, promoCode);
+      setMyId(account.mavika_id);
+      setInviteCode(account.invite_code || "");
       setAuthenticated(true);
-      setPassword("");
+      setPromoCode("");
       await refresh("friends");
       setActiveFilter("friends");
     } catch (e) {
-      setError(e.message || "Не удалось войти.");
+      setError(e.message || "Не удалось активировать аккаунт.");
     } finally {
       setBusy(false);
     }
@@ -190,20 +191,26 @@ export default function FriendsScreen({ theme, onBack }) {
 
       {!authenticated ? (
         <View style={card}>
-          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Войти в MAVIKA Online</Text>
-          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Вход нужен только для поиска пользователей и запросов в друзья. Личные заметки, встречи и файлы остаются на устройстве.</Text>
-          <TextInput value={email} onChangeText={setEmail} placeholder="Электронная почта" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" autoCorrect={false} style={inputStyle} />
-          <TextInput value={password} onChangeText={setPassword} placeholder="Пароль" placeholderTextColor={theme.muted} secureTextEntry autoCapitalize="none" style={inputStyle} />
-          <Pressable disabled={busy} onPress={handleSignIn} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
-            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Подключение…" : "Войти"}</Text>
+          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Активация MAVIKA Online</Text>
+          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Создай аккаунт по имени и одноразовому коду. Первый код выдаётся основателю; следующие — участникам для приглашения друзей. Личные заметки, встречи и файлы остаются на устройстве.</Text>
+          <TextInput value={username} onChangeText={setUsername} placeholder="Имя пользователя" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} maxLength={32} style={inputStyle} />
+          <TextInput value={promoCode} onChangeText={setPromoCode} placeholder="Одноразовый код приглашения" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} />
+          <Pressable disabled={busy} onPress={handleActivate} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Активация…" : "Создать аккаунт"}</Text>
           </Pressable>
-          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Пока доступен вход в уже подтверждённый аккаунт. Регистрация требует настроенной отправки почты на сервере.</Text>
+          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>После активации приложение сохранит токен на устройстве. Никому не передавай свой код приглашения до его использования.</Text>
         </View>
       ) : (
         <>
           <View style={card}>
             <Text style={{ color: theme.muted, fontSize: 11 }}>Твой MAVIKA ID</Text>
             <Text selectable style={{ color: theme.ink, fontSize: 23, fontWeight: "800", letterSpacing: 1 }}>{myId || "—"}</Text>
+            {inviteCode ? (
+              <View style={{ gap: 4 }}>
+                <Text style={{ color: theme.muted, fontSize: 11 }}>Твой одноразовый код для приглашения друга</Text>
+                <Text selectable style={{ color: theme.primary, fontSize: 14, fontWeight: "800" }}>{inviteCode}</Text>
+              </View>
+            ) : null}
             <Pressable onPress={handleSignOut} style={{ alignSelf: "flex-start", paddingVertical: 6 }}>
               <Text style={{ color: theme.primary, fontSize: 12, fontWeight: "700" }}>Выйти из Online Core</Text>
             </Pressable>
