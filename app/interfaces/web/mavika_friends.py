@@ -85,7 +85,6 @@ def create_mavika_friends_router(services: Iterator[Dependencies]) -> APIRouter:
     @router.post("/friend-requests", status_code=status.HTTP_201_CREATED)
     def send_friend_request(payload: FriendRequestPayload, request: Request, deps: Dependencies = Depends(services)) -> dict[str, str]:
         sender_id = _user_id(request, deps)
-        sender_mavika_id = _profile_id(deps.connection, sender_id)
         target = deps.connection.execute(
             "SELECT user_id, mavika_id FROM mavika_profiles WHERE mavika_id = ?",
             (payload.mavika_id,),
@@ -130,9 +129,7 @@ def create_mavika_friends_router(services: Iterator[Dependencies]) -> APIRouter:
         return {"request_id": request_id, "status": "pending", "to": str(target["mavika_id"])}
 
     @router.get("/friend-requests")
-    def list_friend_requests(direction: Literal["incoming", "outgoing"] = "incoming", request: Request = None, deps: Dependencies = Depends(services)) -> list[dict[str, str]]:
-        if request is None:
-            raise HTTPException(status_code=400, detail="Request context missing")
+    def list_friend_requests(request: Request, direction: Literal["incoming", "outgoing"] = "incoming", deps: Dependencies = Depends(services)) -> list[dict[str, str]]:
         user_id = _user_id(request, deps)
         if direction == "incoming":
             rows = deps.connection.execute(
