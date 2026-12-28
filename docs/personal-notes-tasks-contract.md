@@ -89,7 +89,8 @@
 - Дочерние операции tasks (tags, checklist items, dependencies) должны иметь явные endpoints/use cases либо входить в один атомарный task update; не разрешать произвольное массовое изменение JSON.
 - Клиент не может назначать `owner_id`, `created_at`, `updated_at` или `version`.
 - PATCH принимает `expected_version`. Несовпадение возвращает 409 с безопасной информацией о текущей версии; сервер не делает молчаливый last-write-wins.
-- Списки должны иметь ограниченную пагинацию; максимальный page size задаётся сервером. Cursor включает sort key и ID, чтобы записи с одинаковым timestamp не терялись и не дублировались.
+- `GET /personal-notes` возвращает объект `{items, next_cursor, limit}`; `limit` по умолчанию 50, допустимый диапазон 1–100.
+- Пагинация keyset-based: сортировка `updated_at DESC, id DESC`; непрозрачный Base64URL cursor содержит оба значения последней записи страницы. Запрос с `cursor` продолжает выборку строго после этой пары. `next_cursor` равен null, когда следующей страницы нет.
 
 Точные response schemas, error codes и лимиты пагинации фиксируются в OpenAPI/API tests перед реализацией routes.
 
