@@ -88,7 +88,12 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
 
         blocked = owner.patch(
             f"/personal-tasks/{dependent_id}",
-            json={"title": "Build prototype", "completed": True, "expected_version": 1},
+            json={
+                "title": "Build prototype",
+                "completed": True,
+                "depends_on_ids": [prerequisite_id],
+                "expected_version": 1,
+            },
         )
         assert blocked.status_code == 409
         assert blocked.json()["detail"]["dependency_ids"] == [prerequisite_id]
@@ -117,6 +122,7 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
             json={
                 "title": "Build prototype",
                 "completed": True,
+                "depends_on_ids": [prerequisite_id],
                 "expected_version": 1,
             },
         )
