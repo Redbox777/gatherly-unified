@@ -412,11 +412,18 @@ def main() -> None:
                 raise ValueError("Production restore requires the off-host account-erasure ledger")
             if not os.environ.get("GATHERLY_ERASURE_LEDGER_PATH", "").strip():
                 raise ValueError("Production restore requires GATHERLY_ERASURE_LEDGER_PATH")
+        with arguments.backup.open("rb") as stream:
+            encrypted_backup = (
+                stream.read(len(_ENCRYPTED_BACKUP_MAGIC)) == _ENCRYPTED_BACKUP_MAGIC
+            )
+        encryption_key = (
+            _key_from_environment(arguments.key_env) if encrypted_backup else None
+        )
         restore_database(
             arguments.backup,
             arguments.destination,
             confirm_application_stopped=arguments.confirm_application_stopped,
-            encryption_key=_key_from_environment(arguments.key_env),
+            encryption_key=encryption_key,
             erasure_ledger=ledger,
         )
     elif arguments.command == "ledger-sync":
