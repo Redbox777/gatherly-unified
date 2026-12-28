@@ -4,6 +4,7 @@ from datetime import datetime
 import pytest
 
 from app.domain.auth_tokens import hash_token
+from app.infrastructure.database import connection as database_connection
 from app.infrastructure.database.auth_email_tokens_repository import AuthEmailTokensRepository
 from app.infrastructure.database.connection import (
     MIGRATIONS,
@@ -370,14 +371,17 @@ def test_identity_token_migration_refuses_ambiguous_legacy_ownership(tmp_path) -
         connection.close()
 
 
-def test_personal_notes_migration_failure_is_atomic(tmp_path) -> None:
+def test_personal_notes_migration_failure_is_atomic(tmp_path, monkeypatch) -> None:
     connection = connect(tmp_path / "personal-notes-migration-failure.sqlite3")
     try:
+        all_migrations = database_connection.MIGRATIONS
+        monkeypatch.setattr(database_connection, "MIGRATIONS", all_migrations[:25])
         migrate(connection)
         connection.execute(
             "CREATE INDEX idx_personal_notes_owner_updated ON events(owner_id)"
         )
         connection.commit()
+        monkeypatch.setattr(database_connection, "MIGRATIONS", all_migrations)
 
         with pytest.raises(sqlite3.OperationalError, match="already exists"):
             migrate(connection)
