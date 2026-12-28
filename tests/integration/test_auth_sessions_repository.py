@@ -72,3 +72,21 @@ def test_blank_tokens_fail_closed(repository) -> None:
     assert repository.get_active_user_id(raw_token="   ", now=NOW) is None
     assert not repository.revoke(raw_token="", now=NOW)
     assert not repository.revoke(raw_token="   ", now=NOW)
+
+
+
+def test_pending_account_erasure_blocks_existing_sessions(repository) -> None:
+    session = repository.create(
+        user_id="user-1", now=NOW, expires_at=NOW + timedelta(hours=1)
+    )
+    repository.connection.execute(
+        """INSERT INTO pending_account_erasures(user_id, recorded_at)
+           VALUES (?, ?)""",
+        ("user-1", NOW.isoformat()),
+    )
+    repository.connection.commit()
+
+    assert repository.get_active_user_id(raw_token=session.raw_token, now=NOW) is None
+    assert not repository.is_recently_authenticated(
+        raw_token=session.raw_token, now=NOW
+    )
