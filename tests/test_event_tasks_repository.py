@@ -188,3 +188,18 @@ def test_non_owner_cannot_update_or_complete_another_owners_task(repository):
     assert unchanged is not None
     assert unchanged["title"] == "Private task"
     assert unchanged["completed"] is False
+
+
+
+def test_empty_task_list_checks_event_ownership_in_same_transaction(repository):
+    original = repository._event_exists
+    transaction_states = []
+
+    def tracked(event_id, owner_id):
+        transaction_states.append(repository._connection.in_transaction)
+        return original(event_id=event_id, owner_id=owner_id)
+
+    repository._event_exists = tracked
+
+    assert repository.list_for_owner(event_id="event-1", owner_id="owner") == []
+    assert transaction_states == [True]

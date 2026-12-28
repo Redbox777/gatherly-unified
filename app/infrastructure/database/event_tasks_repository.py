@@ -17,21 +17,25 @@ class EventTasksRepository:
     def list_for_owner(
         self, *, event_id: str, owner_id: str
     ) -> list[dict[str, object]] | None:
-        rows = self._connection.execute(
-            """SELECT task.id, task.event_id, task.title, task.description,
-                      task.due_at, task.assignee_participant_id, participant.display_name,
-                      task.completed
-               FROM event_tasks AS task
-               JOIN events ON events.id = task.event_id
-               LEFT JOIN event_participants AS participant
-                 ON participant.id = task.assignee_participant_id
-               WHERE task.event_id = ? AND events.owner_id = ?
-               ORDER BY task.completed ASC, task.due_at IS NULL,
-                        task.due_at, task.created_at""",
-            (event_id, owner_id.strip()),
-        ).fetchall()
-        if not rows and not self._event_exists(event_id=event_id, owner_id=owner_id):
-            return None
+        # Keep the task read and the empty-result ownership check in one
+        # transaction. Otherwise an event can be deleted or transferred
+        # between the two queries and the method can return a mixed snapshot.
+        with transaction(self._connection):
+            rows = self._connection.execute(
+                """SELECT task.id, task.event_id, task.title, task.description,
+                          task.due_at, task.assignee_participant_id, participant.display_name,
+                          task.completed
+                   FROM event_tasks AS task
+                   JOIN events ON events.id = task.event_id
+                   LEFT JOIN event_participants AS participant
+                     ON participant.id = task.assignee_participant_id
+                   WHERE task.event_id = ? AND events.owner_id = ?
+                   ORDER BY task.completed ASC, task.due_at IS NULL,
+                            task.due_at, task.created_at""",
+                (event_id, owner_id.strip()),
+            ).fetchall()
+            if not rows and not self._event_exists(event_id=event_id, owner_id=owner_id):
+                return None
         return [self._serialize(row) for row in rows]
 
     def create(
