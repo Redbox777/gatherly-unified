@@ -147,11 +147,30 @@
       let message = "Не удалось выполнить запрос. Попробуйте ещё раз.";
       let body = null;
       try { body = await response.json(); } catch (_) {}
-      if (response.status === 422) message = "Проверьте название и дату встречи.";
-      else if (response.status === 404) message = "Эта встреча уже недоступна. Обновите список.";
-      else if (typeof body?.detail === "string" && response.status >= 500) message = "Сервер временно недоступен.";
+      const personalResource = parsed?.pathname.startsWith("/personal-notes") ||
+        parsed?.pathname.startsWith("/personal-tasks");
+      if (response.status === 422) {
+        message = personalResource
+          ? "Проверьте название, дату, теги и связанные задачи."
+          : "Проверьте название и дату встречи.";
+      } else if (response.status === 404) {
+        message = personalResource
+          ? "Личная запись не найдена или больше недоступна."
+          : "Эта встреча уже недоступна. Обновите список.";
+      } else if (response.status === 409) {
+        if (body?.detail?.current_version) {
+          message = "Запись уже изменена. Обновите список и повторите изменение.";
+        } else if (Array.isArray(body?.detail?.dependency_ids)) {
+          message = "Задачу нельзя завершить, пока не выполнены её зависимости.";
+        } else {
+          message = "Изменение конфликтует с текущим состоянием записи.";
+        }
+      } else if (typeof body?.detail === "string" && response.status >= 500) {
+        message = "Сервер временно недоступен.";
+      }
       const error = new Error(message);
       error.status = response.status;
+      error.body = body;
       throw error;
     }
     if (response.status === 204) {
