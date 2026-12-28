@@ -111,20 +111,28 @@ def validate_task_dependencies(
 
     adjacency = {node: tuple(edges) for node, edges in graph.items()}
     adjacency[task_id] = tuple(dependencies)
-    visiting: set[str] = set()
-    visited: set[str] = set()
-
-    def visit(node: str) -> None:
-        if node in visiting:
-            raise ValueError("Task dependencies cannot contain cycles")
-        if node in visited:
-            return
-        visiting.add(node)
-        for neighbor in adjacency.get(node, ()):
-            visit(neighbor)
-        visiting.remove(node)
-        visited.add(node)
-
-    for node in adjacency:
-        visit(node)
+    # Iterative depth-first traversal avoids Python recursion limits for
+    # long dependency chains while retaining O(V + E) cycle detection.
+    state: dict[str, int] = {}  # 1 = visiting, 2 = visited
+    for root in adjacency:
+        if state.get(root) == 2:
+            continue
+        state[root] = 1
+        stack: list[tuple[str, object]] = [
+            (root, iter(adjacency.get(root, ())))
+        ]
+        while stack:
+            node, neighbors = stack[-1]
+            try:
+                neighbor = next(neighbors)  # type: ignore[arg-type]
+            except StopIteration:
+                state[node] = 2
+                stack.pop()
+                continue
+            neighbor_state = state.get(neighbor, 0)
+            if neighbor_state == 1:
+                raise ValueError("Task dependencies cannot contain cycles")
+            if neighbor_state == 0:
+                state[neighbor] = 1
+                stack.append((neighbor, iter(adjacency.get(neighbor, ()))))
     return tuple(dependencies)
