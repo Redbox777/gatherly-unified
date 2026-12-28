@@ -121,3 +121,20 @@ def test_personal_notes_are_in_export_and_cascade_on_erasure(tmp_path):
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         connection.close()
+
+
+def test_personal_note_schema_rejects_invalid_date_directly(tmp_path):
+    connection = _database(tmp_path / "personal-notes-schema.sqlite3")
+    try:
+        with pytest.raises(Exception):
+            connection.execute(
+                """INSERT INTO personal_notes(
+                    id, owner_id, title, body, note_date, version, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)""",
+                (
+                    "invalid-date-note", "owner-a", "Note", "",
+                    "2026-02-30", NOW.isoformat(), NOW.isoformat(),
+                ),
+            )
+    finally:
+        connection.close()
