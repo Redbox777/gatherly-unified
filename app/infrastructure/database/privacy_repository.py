@@ -4,7 +4,7 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import Any
 
-from app.infrastructure.database.connection import transaction
+from app.infrastructure.database.connection import read_transaction, transaction
 from app.infrastructure.database.erasure_ledger import AccountErasureLedger
 
 
@@ -15,7 +15,12 @@ class PrivacyRepository:
         self._connection = connection
 
     def export_user_data(self, *, user_id: str) -> dict[str, Any] | None:
-        """Return portable account data while excluding credential and bearer secrets."""
+        """Export all account data from one consistent database snapshot."""
+        with read_transaction(self._connection):
+            return self._export_user_data_snapshot(user_id=user_id)
+
+    def _export_user_data_snapshot(self, *, user_id: str) -> dict[str, Any] | None:
+        """Build the portable export while excluding credential and bearer secrets."""
         user = self._connection.execute(
             "SELECT id, created_at FROM users WHERE id = ?", (user_id,)
         ).fetchone()
@@ -167,13 +172,6 @@ class PrivacyRepository:
             "personal_task_dependencies", "task_id", personal_task_ids,
             "task_id, depends_on_task_id",
         )
-        personal_notes = self._rows(
-            """SELECT id, title, body, note_date, version, created_at, updated_at
-               FROM personal_notes WHERE owner_id = ?
-               ORDER BY created_at, id""",
-            (user_id,),
-        )
-
         return {
             "export_format": "gatherly-account-export-v1",
             "account": dict(user),
