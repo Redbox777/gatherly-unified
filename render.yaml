@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: mavika-api-test
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: feature/mavika-render-test-deploy
+    buildCommand: pip install .
+    startCommand: uvicorn app.interfaces.web.http_api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/ready
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: APP_ENV
+        value: development
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: GATHERLY_DATABASE_PATH
+        value: /tmp/mavika-test.sqlite3
+      - key: GATHERLY_LOG_DIRECTORY
+        value: /tmp/mavika-logs
