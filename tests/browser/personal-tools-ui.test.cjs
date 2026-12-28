@@ -259,3 +259,59 @@ test("editing duplicate checklist titles preserves each item's completion state"
     [false, true]
   );
 });
+
+test("task updates trigger a refresh after an in-flight pagination request", async () => {
+  const { elements, ui } = makeHarness();
+  const serverTask = {
+    id: "task-race",
+    title: "Race condition",
+    description: "",
+    due_on: null,
+    completed: false,
+    priority: "normal",
+    tags: [],
+    checklist: [],
+    depends_on_ids: [],
+    version: 1
+  };
+  let resolveNextPage;
+  let nextPageStarted = false;
+  const api = async (url, options = {}) => {
+    const method = options.method || "GET";
+    if (url.startsWith("/personal-notes?")) {
+      return { items: [], next_cursor: null };
+    }
+    if (url.startsWith("/personal-tasks?") && url.includes("cursor=")) {
+      nextPageStarted = true;
+      return new Promise(resolve => { resolveNextPage = resolve; });
+    }
+    if (url.startsWith("/personal-tasks?")) {
+      return { items: [{ ...serverTask }], next_cursor: "next-page" };
+    }
+    if (url === "/personal-tasks/task-race" && method === "PATCH") {
+      Object.assign(serverTask, JSON.parse(options.body), { version: 2 });
+      return { ...serverTask };
+    }
+    throw new Error("Unexpected API call: " + url);
+  };
+
+  const dashboard = ui.create({ api });
+  await dashboard.loadAll();
+
+  const pagination = elements.get("personal-tasks-more").dispatch("click");
+  assert.equal(nextPageStarted, true);
+
+  const taskCheckbox = elements.get("personal-tasks-list").children[0].children[0];
+  taskCheckbox.checked = true;
+  await taskCheckbox.dispatch("change");
+  assert.equal(serverTask.completed, true);
+
+  resolveNextPage({ items: [], next_cursor: null });
+  await pagination;
+  await new Promise(resolve => setImmediate(resolve));
+
+  const refreshedCheckbox = elements.get("personal-tasks-list").children[0].children[0];
+  assert.equal(refreshedCheckbox.checked, true);
+  assert.equal(refreshedCheckbox.disabled, false);
+});
+
