@@ -32,6 +32,15 @@ def _temporary_path(directory: Path, prefix: str) -> Path:
     return Path(name)
 
 
+def _fsync_directory(directory: Path) -> None:
+    """Persist directory-entry changes after an atomic file replacement."""
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def _verify_database(connection: sqlite3.Connection) -> None:
     """Reject structurally corrupt databases and broken foreign-key references."""
     integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
@@ -74,6 +83,7 @@ def _copy_database(
             Path(str(destination_path) + "-wal").unlink(missing_ok=True)
             Path(str(destination_path) + "-shm").unlink(missing_ok=True)
         os.replace(temporary_path, destination_path)
+        _fsync_directory(destination_path.parent)
     finally:
         if destination_connection is not None:
             destination_connection.close()
@@ -104,6 +114,7 @@ def _encrypt_file(source: Path, destination: Path, key: bytes) -> None:
             os.fsync(output_stream.fileno())
         os.chmod(temporary_path, 0o600)
         os.replace(temporary_path, destination_path)
+        _fsync_directory(destination_path.parent)
     finally:
         temporary_path.unlink(missing_ok=True)
 
