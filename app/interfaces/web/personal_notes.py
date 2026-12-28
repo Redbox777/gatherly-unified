@@ -1,10 +1,9 @@
 """Private personal-note HTTP endpoints."""
 
-from collections.abc import Callable, Iterator
 import base64
-import binascii
-from datetime import UTC, datetime
 import json
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -56,7 +55,7 @@ def create_personal_notes_router(
                 ):
                     raise ValueError("Invalid cursor")
                 decoded_cursor = (payload["updated_at"], payload["id"])
-            except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            except ValueError:
                 raise HTTPException(status_code=422, detail="Invalid pagination cursor")
 
         records = deps.personal_notes.list_for_owner(
