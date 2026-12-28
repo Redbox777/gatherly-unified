@@ -109,7 +109,7 @@ def create_mavika_invite_auth_router(
                         raise HTTPException(status_code=401, detail="Invalid or already used invitation code")
                     role = "member"
                     invited_by = str(invite["created_by"])
-                    deps.connection.execute(
+                    redeemed = deps.connection.execute(
                         """
                         UPDATE mavika_invite_codes
                         SET redeemed_by = ?, redeemed_at = ?
@@ -117,7 +117,7 @@ def create_mavika_invite_auth_router(
                         """,
                         (user_id, now_text, str(invite["id"])),
                     )
-                    if deps.connection.total_changes == 0:
+                    if redeemed.rowcount != 1:
                         raise HTTPException(status_code=409, detail="Invitation code was already used")
 
                 deps.connection.execute(
