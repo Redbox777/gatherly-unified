@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+import sqlite3
 
 import pytest
 
@@ -126,7 +127,7 @@ def test_personal_notes_are_in_export_and_cascade_on_erasure(tmp_path):
 def test_personal_note_schema_rejects_invalid_date_directly(tmp_path):
     connection = _database(tmp_path / "personal-notes-schema.sqlite3")
     try:
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             connection.execute(
                 """INSERT INTO personal_notes(
                     id, owner_id, title, body, note_date, version, created_at, updated_at
