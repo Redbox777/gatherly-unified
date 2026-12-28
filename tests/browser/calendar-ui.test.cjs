@@ -16,7 +16,7 @@ class MockElement {
     this.className = "";
     this.classList = {
       add: (...names) => {
-        const current = new Set(this.className.split(/\\s+/).filter(Boolean));
+        const current = new Set(this.className.split(" ").filter(Boolean));
         names.forEach(name => current.add(name));
         this.className = [...current].join(" ");
       }
@@ -33,7 +33,7 @@ class MockElement {
 const findAll = (root, className) => {
   const found = [];
   const visit = node => {
-    if (node.className.split(/\\s+/).includes(className)) found.push(node);
+    if (node.className.split(" ").includes(className)) found.push(node);
     node.children.forEach(visit);
   };
   visit(root);
