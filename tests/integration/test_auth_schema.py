@@ -405,3 +405,40 @@ def test_personal_notes_migration_failure_is_atomic(tmp_path, monkeypatch) -> No
         assert versions == set(range(1, 26))
     finally:
         connection.close()
+
+
+def test_personal_tasks_migration_failure_is_atomic(tmp_path, monkeypatch) -> None:
+    connection = connect(tmp_path / "personal-tasks-migration-failure.sqlite3")
+    try:
+        all_migrations = database_connection.MIGRATIONS
+        monkeypatch.setattr(database_connection, "MIGRATIONS", all_migrations[:26])
+        migrate(connection)
+        connection.execute(
+            "CREATE INDEX idx_personal_tasks_owner_updated ON events(owner_id)"
+        )
+        connection.commit()
+        monkeypatch.setattr(database_connection, "MIGRATIONS", all_migrations)
+
+        with pytest.raises(sqlite3.OperationalError, match="already exists"):
+            migrate(connection)
+
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        assert {
+            "personal_tasks",
+            "personal_tags",
+            "personal_task_tags",
+            "personal_task_items",
+            "personal_task_dependencies",
+        }.isdisjoint(tables)
+        versions = {
+            row["version"]
+            for row in connection.execute("SELECT version FROM schema_migrations")
+        }
+        assert versions == set(range(1, 27))
+    finally:
+        connection.close()
