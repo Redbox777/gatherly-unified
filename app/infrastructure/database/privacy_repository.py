@@ -44,13 +44,15 @@ class PrivacyRepository:
         )
         event_ids = [str(row["id"]) for row in events]
         participants = self._rows(
-            """SELECT id, event_id, display_name, added_at, linked_user_id
+            """SELECT id, event_id, display_name, added_at,
+                      CASE WHEN linked_user_id = ? THEN linked_user_id ELSE NULL END
+                          AS linked_user_id
                FROM event_participants
                WHERE linked_user_id = ? OR event_id IN (
                    SELECT id FROM events WHERE owner_id = ?
                )
                ORDER BY event_id, added_at, id""",
-            (user_id, user_id),
+            (user_id, user_id, user_id),
         )
         tasks = self._rows_for_events(
             "event_tasks",
