@@ -42,11 +42,17 @@
           draw();
         }),
         button("‹", "calendar-control-button", () => {
+          const day = Number(selectedDate.slice(-2)) || 1;
           visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+          const lastDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0).getDate();
+          selectedDate = dateKey(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), Math.min(day, lastDay)));
           draw();
         }, "Предыдущий месяц"),
         button("›", "calendar-control-button", () => {
+          const day = Number(selectedDate.slice(-2)) || 1;
           visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+          const lastDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0).getDate();
+          selectedDate = dateKey(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), Math.min(day, lastDay)));
           draw();
         }, "Следующий месяц")
       );
