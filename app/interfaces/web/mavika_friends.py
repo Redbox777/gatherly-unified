@@ -4,8 +4,6 @@ Only account identifiers and explicit friendship relationships are stored here.
 Personal notes, files, reminders and other local workspace data are not synced.
 """
 
-from __future__ import annotations
-
 import re
 import secrets
 import sqlite3
