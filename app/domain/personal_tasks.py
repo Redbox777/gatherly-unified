@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 from app.domain.personal_notes import normalize_date_only
 
@@ -118,13 +118,13 @@ def validate_task_dependencies(
         if state.get(root) == 2:
             continue
         state[root] = 1
-        stack: list[tuple[str, object]] = [
+        stack: list[tuple[str, Iterator[str]]] = [
             (root, iter(adjacency.get(root, ())))
         ]
         while stack:
             node, neighbors = stack[-1]
             try:
-                neighbor = next(neighbors)  # type: ignore[arg-type]
+                neighbor = next(neighbors)
             except StopIteration:
                 state[node] = 2
                 stack.pop()
