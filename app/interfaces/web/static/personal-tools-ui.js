@@ -267,10 +267,34 @@
           main.append(tags);
         }
         if (task.checklist?.length) {
-          const checklist = document.createElement("p");
-          checklist.className = "personal-task-checklist";
-          const done = task.checklist.filter(item => item.completed).length;
-          checklist.textContent = "Чек-лист: " + done + " из " + task.checklist.length;
+          const checklist = document.createElement("ul");
+          checklist.className = "personal-task-checklist-list";
+          task.checklist.forEach(item => {
+            const row = document.createElement("li");
+            const itemCheck = document.createElement("input");
+            itemCheck.type = "checkbox";
+            itemCheck.checked = Boolean(item.completed);
+            itemCheck.setAttribute("aria-label", item.title);
+            const itemTitle = document.createElement("span");
+            itemTitle.textContent = item.title;
+            if (item.completed) itemTitle.className = "completed";
+            itemCheck.addEventListener("change", async () => {
+              itemCheck.disabled = true;
+              const nextChecklist = task.checklist.map(entry => ({
+                title: entry.title,
+                completed: entry.id === item.id ? itemCheck.checked : Boolean(entry.completed)
+              }));
+              try {
+                await updateTask(task, { checklist: nextChecklist });
+              } catch (error) {
+                taskStatus.textContent = error.message;
+                itemCheck.checked = Boolean(item.completed);
+                itemCheck.disabled = false;
+              }
+            });
+            row.append(itemCheck, itemTitle);
+            checklist.append(row);
+          });
           main.append(checklist);
         }
         if (task.depends_on_ids?.length) {
