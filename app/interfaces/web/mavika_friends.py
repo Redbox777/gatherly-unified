@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import secrets
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -61,11 +61,14 @@ def _profile_id(connection: sqlite3.Connection, user_id: str) -> str:
         raise HTTPException(status_code=503, detail="Could not allocate MAVIKA ID")
 
 
-def create_mavika_friends_router(services: Iterator[Dependencies]) -> APIRouter:
+def create_mavika_friends_router(
+    services: Callable[..., Iterator[Dependencies]],
+) -> APIRouter:
     router = APIRouter(prefix="/mavika", tags=["MAVIKA"])
+    ServiceDependency = Annotated[Dependencies, Depends(services)]
 
     @router.get("/me")
-    def get_my_mavika_profile(request: Request, deps: Dependencies = Depends(services)) -> dict[str, str]:
+    def get_my_mavika_profile(request: Request, deps: ServiceDependency) -> dict[str, str]:
         user_id = _user_id(request, deps)
         return {"mavika_id": _profile_id(deps.connection, user_id)}
 
