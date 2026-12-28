@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime
 from uuid import uuid4
 
-from app.domain.event_tasks import normalize_task_text
+from app.domain.event_tasks import normalize_task_due_at, normalize_task_text
 from app.infrastructure.database.connection import transaction
 
 
@@ -52,6 +52,7 @@ class EventTasksRepository:
         normalized_title, normalized_description = normalize_task_text(
             title=title, description=description
         )
+        normalized_due_at = normalize_task_due_at(due_at)
         task_id = str(uuid4())
         with transaction(self._connection):
             if not self._event_exists(event_id=event_id, owner_id=owner_id):
@@ -68,7 +69,7 @@ class EventTasksRepository:
                     event_id,
                     normalized_title,
                     normalized_description,
-                    due_at,
+                    normalized_due_at,
                     assignee_participant_id,
                     now.isoformat(),
                     now.isoformat(),
@@ -94,6 +95,7 @@ class EventTasksRepository:
         normalized_title, normalized_description = normalize_task_text(
             title=title, description=description
         )
+        normalized_due_at = normalize_task_due_at(due_at)
         with transaction(self._connection):
             if not self._event_exists(event_id=event_id, owner_id=owner_id):
                 return None

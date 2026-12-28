@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from app.domain.event_tasks import normalize_task_text
+from app.domain.event_tasks import normalize_task_due_at, normalize_task_text
 from app.infrastructure.database.event_tasks_repository import EventTasksRepository
 
 
@@ -31,12 +31,13 @@ class EventTasksService:
         normalized_title, normalized_description = normalize_task_text(
             title=title, description=description
         )
+        normalized_due_at = normalize_task_due_at(due_at)
         return self._repository.create(
             event_id=event_id,
             owner_id=owner_id,
             title=normalized_title,
             description=normalized_description,
-            due_at=due_at,
+            due_at=normalized_due_at,
             assignee_participant_id=assignee_participant_id,
             now=now,
         )
@@ -55,6 +56,7 @@ class EventTasksService:
         normalized_title, normalized_description = normalize_task_text(
             title=title, description=description
         )
+        normalized_due_at = normalize_task_due_at(due_at)
         return self._repository.update(
             task_id=task_id,
             event_id=event_id,

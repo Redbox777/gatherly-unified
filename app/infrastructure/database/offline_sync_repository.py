@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from app.domain.auth_tokens import hash_token
-from app.domain.event_tasks import normalize_task_text
+from app.domain.event_tasks import normalize_task_due_at, normalize_task_text
 from app.domain.notes import normalize_note
 from app.infrastructure.database.connection import transaction
 
@@ -494,9 +494,6 @@ class OfflineSyncRepository:
         if not isinstance(value, str):
             raise OfflineSyncError(422, "due_at must be an ISO datetime or null")
         try:
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return normalize_task_due_at(value)
         except ValueError as error:
-            raise OfflineSyncError(422, "Invalid due_at datetime") from error
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise OfflineSyncError(422, "due_at must include a timezone")
-        return parsed.isoformat()
+            raise OfflineSyncError(422, str(error)) from error

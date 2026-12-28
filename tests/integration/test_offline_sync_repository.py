@@ -352,3 +352,25 @@ def test_offline_sync_reuses_note_and_task_domain_rules(database, monkeypatch) -
         "SELECT title, description FROM event_tasks"
     ).fetchone()) == ("Offline task", "Details")
     assert task_result["revision"] == note_result["revision"] + 1
+
+
+
+@pytest.mark.parametrize(
+    ("due_at", "message"),
+    [
+        ("2026-12-28T10:30:00", "timezone"),
+        ("not-a-date", "Invalid due_at"),
+        (123, "ISO datetime"),
+    ],
+)
+def test_task_due_at_validation_uses_shared_domain_rule(database, due_at, message) -> None:
+    _, connection = database
+    repository = OfflineSyncRepository(connection)
+    with pytest.raises(OfflineSyncError, match=message) as error:
+        _command(
+            repository,
+            kind="task.create",
+            payload={"title": "Prepare", "due_at": due_at},
+        )
+    assert error.value.status_code == 422
+    assert connection.execute("SELECT COUNT(*) FROM event_tasks").fetchone()[0] == 0
