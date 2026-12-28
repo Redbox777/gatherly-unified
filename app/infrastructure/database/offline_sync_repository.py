@@ -172,24 +172,26 @@ class OfflineSyncRepository:
         return status_code, response
 
     def get_revision(self, *, event_id: str, user_id: str) -> int | None:
-        """Return an event revision only when the caller is still a member."""
+        """Return an event revision only when the caller is still a member.
+
+        Keep the event revision and membership decision in one SQL statement.
+        A participant removal cannot slip between separate authorization and
+        revision reads and expose a revision after access has been revoked.
+        """
         row = self._connection.execute(
-            """SELECT events.owner_id, state.revision
+            """SELECT state.revision,
+                      (events.owner_id = ? OR EXISTS (
+                          SELECT 1 FROM event_participants
+                          WHERE event_participants.event_id = events.id
+                            AND event_participants.linked_user_id = ?
+                      )) AS is_member
                FROM events
                JOIN event_sync_state AS state ON state.event_id = events.id
                WHERE events.id = ?""",
-            (event_id,),
+            (user_id, user_id, event_id),
         ).fetchone()
-        if row is None:
+        if row is None or not row["is_member"]:
             return None
-        if str(row["owner_id"]) != user_id:
-            member = self._connection.execute(
-                """SELECT 1 FROM event_participants
-                   WHERE event_id = ? AND linked_user_id = ?""",
-                (event_id, user_id),
-            ).fetchone()
-            if member is None:
-                return None
         return int(row["revision"])
 
     @staticmethod

@@ -69,6 +69,24 @@ def _command(
     )
 
 
+def test_get_revision_checks_membership_in_the_same_read(database) -> None:
+    _, connection = database
+    repository = OfflineSyncRepository(connection)
+    event_id = "11111111-1111-4111-8111-111111111111"
+
+    assert repository.get_revision(event_id=event_id, user_id="owner") == 2
+    assert repository.get_revision(event_id=event_id, user_id="guest") == 2
+    assert repository.get_revision(event_id=event_id, user_id="intruder") is None
+    assert repository.get_revision(event_id="missing-event", user_id="owner") is None
+
+    connection.execute(
+        "DELETE FROM event_participants WHERE id = ?",
+        ("22222222-2222-4222-8222-222222222222",),
+    )
+    connection.commit()
+    assert repository.get_revision(event_id=event_id, user_id="guest") is None
+
+
 def test_same_operation_and_payload_replays_stored_result_once(database) -> None:
     _, connection = database
     repository = OfflineSyncRepository(connection)
