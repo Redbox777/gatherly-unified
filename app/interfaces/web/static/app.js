@@ -90,6 +90,7 @@
   };
   const { dateValue, formatDate, formatTime, localInputValue, toIsoValue } = window.GatherlyDate;
   const api = window.GatherlyApiClient.request;
+  const personalToolsUI = window.GatherlyPersonalToolsUI.create({ api });
   const offlineStore = window.GatherlyOfflineStore;
   const financeUI = window.GatherlyFinanceUI.create({
     api,
@@ -422,6 +423,7 @@
       if (!Array.isArray(list)) throw new Error("Сервер вернул неожиданный ответ.");
       list.sort((a,b) => !a.starts_at ? 1 : !b.starts_at ? -1 : new Date(a.starts_at)-new Date(b.starts_at));
       renderEvents(list);
+      await personalToolsUI.loadAll();
     } catch (error) {
       showState("Не удалось загрузить встречи", error.message || "Проверьте подключение и обновите страницу.");
       count.textContent = "Ошибка загрузки";
