@@ -1,7 +1,7 @@
 import React from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { BlurView } from "expo-blur";
-import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound, Plus, ArrowUpRight, ChevronLeft, ChevronRight, Check, Link2, Archive, Trash2, AlertTriangle, Clock3, MapPin, ArrowRight, MessageCircle, Folder, Layers, Briefcase } from "lucide-react-native";
+import { House, Users, CalendarDays, NotebookText, ListChecks, UserRound, Plus, ArrowUpRight, ChevronLeft, ChevronRight, Check, Link2, Archive, Trash2, AlertTriangle, Clock3, MapPin, ArrowRight, MessageCircle, Folder, Layers, Briefcase, Search, Inbox, Send, UserPlus, Shield } from "lucide-react-native";
 import { styles } from "../theme/MavikaStyles";
 
 export function GlassSurface({ children, theme, style, intensity = 46 }) {
@@ -54,7 +54,12 @@ const ICONS = Object.freeze({
   sharedMeetings: CalendarDays,
   materials: Folder,
   collections: Layers,
-  projects: Briefcase
+  projects: Briefcase,
+  search: Search,
+  inbox: Inbox,
+  send: Send,
+  userPlus: UserPlus,
+  shield: Shield
 });
 
 export function MavikaIcon({ name, size = 20, color, strokeWidth = 1.8 }) {
