@@ -330,7 +330,7 @@ def test_offline_sync_reuses_note_and_task_domain_rules(database, monkeypatch) -
     )
     assert task_status == 201
     assert task_calls == [("Offline task", "Details")]
-    assert connection.execute(
+    assert tuple(connection.execute(
         "SELECT title, description FROM event_tasks"
-    ).fetchone() == ("Offline task", "Details")
+    ).fetchone()) == ("Offline task", "Details")
     assert task_result["revision"] == note_result["revision"] + 1
