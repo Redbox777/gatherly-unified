@@ -7,7 +7,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
-from app.application.personal_notes_service import PersonalNotesService
 from app.infrastructure.database.personal_notes_repository import PersonalNoteVersionConflict
 from app.interfaces.web.constants import SESSION_COOKIE
 from app.interfaces.web.dependencies import Dependencies
