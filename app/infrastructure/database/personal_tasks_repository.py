@@ -218,7 +218,7 @@ class PersonalTasksRepository:
                 dependencies=dependencies,
                 timestamp=timestamp,
             )
-            result = self.get(task_id=task_id, owner_id=owner_id)
+            result = self._get_for_owner(task_id=task_id, owner_id=owner_id)
             assert result is not None
             return result
 
