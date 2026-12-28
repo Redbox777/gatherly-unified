@@ -47,6 +47,7 @@ from app.interfaces.web.finance import create_finance_router
 from app.interfaces.web.event_tools import create_event_tools_router
 from app.interfaces.web.notifications import create_notifications_router
 from app.interfaces.web.personal_notes import create_personal_notes_router
+from app.interfaces.web.personal_tasks import create_personal_tasks_router
 from app.interfaces.web.schemas import (
     AcceptParticipantInvitationRequest,
     AddParticipantRequest,
@@ -426,6 +427,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     app.include_router(create_event_tools_router(services))
     app.include_router(create_notifications_router(services))
     app.include_router(create_personal_notes_router(services))
+    app.include_router(create_personal_tasks_router(services))
 
     @app.get("/verify-email", response_class=HTMLResponse)
     def verify_email_page() -> HTMLResponse:
