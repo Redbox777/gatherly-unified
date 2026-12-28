@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "gatherly-shell-v3";
+const CACHE_NAME = "gatherly-shell-v4";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -15,6 +15,7 @@ const SHELL_ASSETS = [
   "/participants-ui.js",
   "/notes-ui.js",
   "/tasks-ui.js",
+  "/personal-tools-ui.js",
   "/notifications-ui.js",
   "/finance-ui.js",
   "/app.js",
