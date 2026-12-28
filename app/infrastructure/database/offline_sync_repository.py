@@ -58,8 +58,10 @@ class OfflineSyncRepository:
             normalized_event_id = str(UUID(event_id))
         except (ValueError, TypeError, AttributeError) as error:
             raise OfflineSyncError(422, "Invalid operation or event identifier") from error
-        if base_revision < 1:
-            raise OfflineSyncError(422, "base_revision must be positive")
+        if isinstance(base_revision, bool) or not isinstance(base_revision, int) or base_revision < 1:
+            raise OfflineSyncError(422, "base_revision must be a positive integer")
+        if not isinstance(kind, str):
+            raise OfflineSyncError(422, "Command kind must be text")
         if not isinstance(payload, dict):
             raise OfflineSyncError(422, "Command payload must be an object")
 
@@ -483,9 +485,9 @@ class OfflineSyncRepository:
 
     @staticmethod
     def _visibility(value: object) -> str:
-        if value not in {"private", "shared"}:
+        if not isinstance(value, str) or value not in {"private", "shared"}:
             raise OfflineSyncError(422, "Unsupported note visibility")
-        return str(value)
+        return value
 
     @staticmethod
     def _due_at(value: object) -> str | None:
