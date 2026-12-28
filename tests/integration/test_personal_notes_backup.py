@@ -4,6 +4,7 @@ from app.infrastructure.database.backup import backup_database, restore_database
 from app.infrastructure.database.connection import connect, migrate
 from app.infrastructure.database.erasure_ledger import AccountErasureLedger
 from app.infrastructure.database.personal_notes_repository import PersonalNotesRepository
+from app.infrastructure.database.personal_tasks_repository import PersonalTasksRepository
 
 
 def test_backup_restore_preserves_personal_notes_and_replays_erasure(tmp_path):
@@ -25,6 +26,18 @@ def test_backup_restore_preserves_personal_notes_and_replays_erasure(tmp_path):
             note_date="2026-12-28",
             now=datetime(2026, 12, 28, 10, 0, tzinfo=UTC),
         )
+        PersonalTasksRepository(connection).create(
+            owner_id="backup-user",
+            title="Private backup task",
+            description="Woodwork",
+            due_on="2026-12-29",
+            completed=False,
+            priority="high",
+            tags=("Workshop",),
+            checklist=(("Prepare tools", False),),
+            depends_on_ids=(),
+            now=datetime(2026, 12, 28, 10, 0, tzinfo=UTC),
+        )
     finally:
         connection.close()
 
@@ -42,6 +55,12 @@ def test_backup_restore_preserves_personal_notes_and_replays_erasure(tmp_path):
         assert preserved_connection.execute(
             "SELECT title FROM personal_notes WHERE owner_id = ?", ("backup-user",)
         ).fetchone()["title"] == "Private backup note"
+        assert preserved_connection.execute(
+            "SELECT title FROM personal_tasks WHERE owner_id = ?", ("backup-user",)
+        ).fetchone()["title"] == "Private backup task"
+        assert preserved_connection.execute(
+            "SELECT title FROM personal_task_items"
+        ).fetchone()["title"] == "Prepare tools"
         assert preserved_connection.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         preserved_connection.close()
@@ -66,6 +85,16 @@ def test_backup_restore_preserves_personal_notes_and_replays_erasure(tmp_path):
         assert connection.execute(
             "SELECT COUNT(*) FROM personal_notes WHERE owner_id = ?", ("backup-user",)
         ).fetchone()[0] == 0
+        for table in (
+            "personal_tasks",
+            "personal_tags",
+            "personal_task_tags",
+            "personal_task_items",
+            "personal_task_dependencies",
+        ):
+            assert connection.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0] == 0
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         connection.close()
