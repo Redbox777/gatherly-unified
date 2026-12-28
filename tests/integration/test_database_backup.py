@@ -135,6 +135,39 @@ def test_encrypted_backup_rejects_tampering(tmp_path) -> None:
         )
 
 
+@pytest.mark.parametrize("damage", ["tag", "truncate"])
+def test_failed_encrypted_restore_cleans_temporary_files_and_preserves_target(
+    tmp_path, damage
+) -> None:
+    source = tmp_path / "live.sqlite3"
+    backup = tmp_path / "backups" / "gatherly.sqlite3.enc"
+    restored = tmp_path / "restore" / "gatherly.sqlite3"
+    key = os.urandom(32)
+    _create_database(source)
+    backup_database_encrypted(source, backup, key)
+    _create_database(restored, title="Keep this data")
+
+    contents = bytearray(backup.read_bytes())
+    if damage == "tag":
+        contents[-1] ^= 0x80
+    else:
+        contents = contents[:-8]
+    backup.write_bytes(contents)
+
+    with pytest.raises(ValueError):
+        restore_database(
+            backup,
+            restored,
+            confirm_application_stopped=True,
+            erasure_ledger=_ledger(tmp_path),
+            encryption_key=key,
+        )
+
+    assert _event_title(restored) == "Keep this data"
+    assert not list(restored.parent.glob(".gatherly-restore-*.tmp"))
+    assert not list(restored.parent.glob(".gatherly-restore-staged-*.tmp"))
+
+
 def test_restore_requires_explicit_application_stopped_confirmation(tmp_path) -> None:
     with pytest.raises(ValueError, match="Stop the application"):
         restore_database(
@@ -459,6 +492,32 @@ def test_backup_fsyncs_directory_after_atomic_publish(
         ("fsync", destination.parent.resolve()),
     ]
     assert destination.is_file()
+
+def test_restore_rejects_unrecognized_encrypted_format_without_overwriting_target(
+    tmp_path,
+) -> None:
+    source = tmp_path / "live.sqlite3"
+    backup = tmp_path / "backups" / "gatherly.sqlite3.enc"
+    restored = tmp_path / "restore" / "gatherly.sqlite3"
+    _create_database(source)
+    backup_database_encrypted(source, backup, os.urandom(32))
+    _create_database(restored, title="Keep this data")
+    contents = bytearray(backup.read_bytes())
+    contents[0] ^= 0x01
+    backup.write_bytes(contents)
+
+    with pytest.raises(sqlite3.DatabaseError):
+        restore_database(
+            backup,
+            restored,
+            confirm_application_stopped=True,
+            erasure_ledger=_ledger(tmp_path),
+            encryption_key=os.urandom(32),
+        )
+
+    assert _event_title(restored) == "Keep this data"
+    assert not list(restored.parent.glob(".gatherly-restore-*.tmp"))
+
 
 def test_failed_restore_preserves_committed_wal_data_in_existing_target(
     tmp_path, monkeypatch
