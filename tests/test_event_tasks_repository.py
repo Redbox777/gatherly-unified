@@ -2,11 +2,13 @@
 
 from datetime import UTC, datetime
 from uuid import uuid4
+from unittest.mock import Mock
 
 import pytest
 
 from app.infrastructure.database.connection import connect, migrate
 from app.infrastructure.database.event_tasks_repository import EventTasksRepository
+from app.application.event_tasks_service import EventTasksService
 
 
 @pytest.fixture
@@ -316,3 +318,65 @@ def test_task_assignment_validation_is_serialized_with_participant_removal(tmp_p
     finally:
         worker_connection.close()
         setup.close()
+
+
+def test_task_service_normalizes_due_date_on_update() -> None:
+    repository = Mock()
+    expected = {"id": "task-1", "title": "Prepare"}
+    repository.update.return_value = expected
+    service = EventTasksService(repository)
+
+    result = service.update(
+        task_id="task-1",
+        event_id="event-1",
+        owner_id="owner",
+        title=" Prepare ",
+        description=" Details ",
+        due_at="2026-12-28T10:30:00Z",
+        assignee_participant_id=None,
+    )
+
+    assert result is expected
+    repository.update.assert_called_once_with(
+        task_id="task-1",
+        event_id="event-1",
+        owner_id="owner",
+        title="Prepare",
+        description="Details",
+        due_at="2026-12-28T10:30:00+00:00",
+        assignee_participant_id=None,
+    )
+
+
+def test_invalid_due_date_update_does_not_mutate_existing_task(repository) -> None:
+    created = repository.create(
+        event_id="event-1",
+        owner_id="owner",
+        title="Prepare agenda",
+        description="Initial details",
+        due_at="2026-12-28T10:30:00Z",
+        assignee_participant_id=None,
+        now=datetime.now(UTC),
+    )
+    assert created is not None
+
+    with pytest.raises(ValueError, match="timezone"):
+        repository.update(
+            task_id=str(created["id"]),
+            event_id="event-1",
+            owner_id="owner",
+            title="Changed title",
+            description="Changed details",
+            due_at="2026-12-29T10:30:00",
+            assignee_participant_id=None,
+        )
+
+    unchanged = repository.get_for_owner(
+        task_id=str(created["id"]),
+        event_id="event-1",
+        owner_id="owner",
+    )
+    assert unchanged is not None
+    assert unchanged["title"] == "Prepare agenda"
+    assert unchanged["description"] == "Initial details"
+    assert unchanged["due_at"] == "2026-12-28T10:30:00+00:00"
