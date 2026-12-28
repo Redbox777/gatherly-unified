@@ -368,3 +368,31 @@ def test_identity_token_migration_refuses_ambiguous_legacy_ownership(tmp_path) -
         ).fetchone() is not None
     finally:
         connection.close()
+
+
+def test_personal_notes_migration_failure_is_atomic(tmp_path) -> None:
+    connection = connect(tmp_path / "personal-notes-migration-failure.sqlite3")
+    try:
+        migrate(connection)
+        connection.execute(
+            "CREATE INDEX idx_personal_notes_owner_updated ON events(owner_id)"
+        )
+        connection.commit()
+
+        with pytest.raises(sqlite3.OperationalError, match="already exists"):
+            migrate(connection)
+
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        assert "personal_notes" not in tables
+        versions = {
+            row["version"]
+            for row in connection.execute("SELECT version FROM schema_migrations")
+        }
+        assert versions == set(range(1, 26))
+    finally:
+        connection.close()
