@@ -66,7 +66,7 @@ class PersonalTasksRepository:
                        ORDER BY updated_at DESC, id DESC LIMIT ?""",
                     (owner_id, updated_at, updated_at, task_id, limit),
                 ).fetchall()
-            return [self._serialize(row, owner_id=owner_id) for row in rows]
+            return self._serialize_many(rows, owner_id=owner_id)
 
     def get(self, *, task_id: str, owner_id: str) -> dict[str, object] | None:
         with transaction(self._connection):
@@ -230,43 +230,71 @@ class PersonalTasksRepository:
             )
         return cursor.rowcount == 1
 
-    def _serialize(self, row: sqlite3.Row, *, owner_id: str) -> dict[str, object]:
-        task_id = str(row["id"])
-        result: dict[str, object] = dict(row)
-        result["completed"] = bool(row["completed"])
-        result["tags"] = [
-            str(item["name"])
-            for item in self._connection.execute(
-                """SELECT tag.name FROM personal_tags AS tag
-                   JOIN personal_task_tags AS link ON link.tag_id = tag.id
-                   WHERE link.task_id = ? AND link.owner_id = ?
-                   ORDER BY tag.normalized_name""",
-                (task_id, owner_id),
-            ).fetchall()
-        ]
-        result["checklist"] = [
-            {
-                "id": str(item["id"]),
-                "title": str(item["title"]),
-                "completed": bool(item["completed"]),
-                "position": int(item["position"]),
-            }
-            for item in self._connection.execute(
-                """SELECT id, title, completed, position
-                   FROM personal_task_items WHERE task_id = ?
-                   ORDER BY position, id""",
-                (task_id,),
-            ).fetchall()
-        ]
-        result["depends_on_ids"] = [
-            str(item["depends_on_task_id"])
-            for item in self._connection.execute(
-                """SELECT depends_on_task_id FROM personal_task_dependencies
-                   WHERE task_id = ? AND owner_id = ? ORDER BY depends_on_task_id""",
-                (task_id, owner_id),
-            ).fetchall()
-        ]
+    def _serialize_many(
+        self, rows: Sequence[sqlite3.Row], *, owner_id: str
+    ) -> list[dict[str, object]]:
+        if not rows:
+            return []
+        task_ids = [str(row["id"]) for row in rows]
+        placeholders = ", ".join("?" for _ in task_ids)
+        parameters = (owner_id, *task_ids)
+
+        tag_rows = self._connection.execute(
+            f"""SELECT link.task_id, tag.name FROM personal_tags AS tag
+                JOIN personal_task_tags AS link ON link.tag_id = tag.id
+                WHERE link.owner_id = ? AND link.task_id IN ({placeholders})
+                ORDER BY link.task_id, tag.normalized_name""",
+            parameters,
+        ).fetchall()
+        tags_by_task: dict[str, list[str]] = {}
+        for item in tag_rows:
+            tags_by_task.setdefault(str(item["task_id"]), []).append(
+                str(item["name"])
+            )
+
+        checklist_rows = self._connection.execute(
+            f"""SELECT id, task_id, title, completed, position
+                FROM personal_task_items WHERE task_id IN ({placeholders})
+                ORDER BY task_id, position, id""",
+            task_ids,
+        ).fetchall()
+        checklist_by_task: dict[str, list[dict[str, object]]] = {}
+        for item in checklist_rows:
+            checklist_by_task.setdefault(str(item["task_id"]), []).append(
+                {
+                    "id": str(item["id"]),
+                    "title": str(item["title"]),
+                    "completed": bool(item["completed"]),
+                    "position": int(item["position"]),
+                }
+            )
+
+        dependency_rows = self._connection.execute(
+            f"""SELECT task_id, depends_on_task_id
+                FROM personal_task_dependencies
+                WHERE owner_id = ? AND task_id IN ({placeholders})
+                ORDER BY task_id, depends_on_task_id""",
+            parameters,
+        ).fetchall()
+        dependencies_by_task: dict[str, list[str]] = {}
+        for item in dependency_rows:
+            dependencies_by_task.setdefault(str(item["task_id"]), []).append(
+                str(item["depends_on_task_id"])
+            )
+
+        result: list[dict[str, object]] = []
+        for row in rows:
+            task_id = str(row["id"])
+            task: dict[str, object] = dict(row)
+            task["completed"] = bool(row["completed"])
+            task["tags"] = tags_by_task.get(task_id, [])
+            task["checklist"] = checklist_by_task.get(task_id, [])
+            task["depends_on_ids"] = dependencies_by_task.get(task_id, [])
+            result.append(task)
         return result
+
+    def _serialize(self, row: sqlite3.Row, *, owner_id: str) -> dict[str, object]:
+        return self._serialize_many((row,), owner_id=owner_id)[0]
 
     def _dependency_graph(
         self, *, owner_id: str
