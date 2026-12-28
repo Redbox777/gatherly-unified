@@ -422,3 +422,39 @@ def test_restore_refuses_unresolved_merge_intent_without_overwriting_target(tmp_
             erasure_ledger=ledger,
         )
     assert _event_title(destination) == "Keep existing"
+
+
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_backup_fsyncs_directory_after_atomic_publish(
+    tmp_path, monkeypatch, encrypted
+) -> None:
+    import app.infrastructure.database.backup as backup_module
+
+    source = tmp_path / "live.sqlite3"
+    destination = tmp_path / (
+        "gatherly.sqlite3.enc" if encrypted else "gatherly.sqlite3"
+    )
+    _create_database(source)
+    operations = []
+    original_replace = os.replace
+
+    def track_replace(source_path, destination_path):
+        original_replace(source_path, destination_path)
+        operations.append(("replace", destination_path))
+
+    def track_directory_fsync(directory):
+        operations.append(("fsync", directory))
+
+    monkeypatch.setattr(backup_module.os, "replace", track_replace)
+    monkeypatch.setattr(backup_module, "_fsync_directory", track_directory_fsync)
+
+    if encrypted:
+        backup_database_encrypted(source, destination, os.urandom(32))
+    else:
+        backup_database(source, destination)
+
+    assert operations[-2:] == [
+        ("replace", destination.resolve()),
+        ("fsync", destination.parent.resolve()),
+    ]
+    assert destination.is_file()
