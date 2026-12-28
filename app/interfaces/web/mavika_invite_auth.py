@@ -97,6 +97,13 @@ def create_mavika_invite_auth_router(
                 ).fetchone():
                     raise HTTPException(status_code=409, detail="Nickname is already taken")
 
+                # The invite's redeemed_by column references users(id), so the
+                # user row must exist before the one-time redemption update.
+                deps.connection.execute(
+                    "INSERT INTO users(id, created_at) VALUES (?, ?)",
+                    (user_id, now_text),
+                )
+
                 founder_exists = deps.connection.execute(
                     "SELECT 1 FROM mavika_accounts WHERE role = 'founder' LIMIT 1"
                 ).fetchone() is not None
@@ -133,10 +140,6 @@ def create_mavika_invite_auth_router(
                             detail="Invitation code was already used",
                         )
 
-                deps.connection.execute(
-                    "INSERT INTO users(id, created_at) VALUES (?, ?)",
-                    (user_id, now_text),
-                )
                 deps.connection.execute(
                     """
                     INSERT INTO mavika_accounts(
