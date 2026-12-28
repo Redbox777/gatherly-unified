@@ -531,10 +531,14 @@ def test_restore_aborts_without_removing_wal_sidecars_when_checkpoint_is_busy(
     wal_path.write_bytes(b"committed-wal-frames")
     shm_path.write_bytes(b"shared-memory-state")
 
+    class BusyCheckpointCursor:
+        def fetchone(self):
+            return (1, 3, 0)
+
     class BusyCheckpointConnection:
         def execute(self, statement):
             assert statement == "PRAGMA wal_checkpoint(TRUNCATE)"
-            return (1, 3, 0)
+            return BusyCheckpointCursor()
 
         def close(self):
             pass
