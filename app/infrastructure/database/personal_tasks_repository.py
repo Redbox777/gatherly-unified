@@ -275,7 +275,9 @@ class PersonalTasksRepository:
             "SELECT id, completed FROM personal_tasks WHERE owner_id = ?",
             (owner_id,),
         ).fetchall()
-        graph = {str(row["id"]): [] for row in tasks}
+        graph: dict[str, list[str]] = {
+            str(row["id"]): [] for row in tasks
+        }
         completed = {str(row["id"]): bool(row["completed"]) for row in tasks}
         edges = self._connection.execute(
             """SELECT task_id, depends_on_task_id
