@@ -100,8 +100,6 @@ class Dependencies:
         self.notes = NotesService(self.notes_repository)
         self.personal_notes_repository = PersonalNotesRepository(connection)
         self.personal_notes = PersonalNotesService(self.personal_notes_repository)
-        self.personal_notes_repository = PersonalNotesRepository(connection)
-        self.personal_notes = PersonalNotesService(self.personal_notes_repository)
         self.offline_sync = OfflineSyncRepository(connection)
         self.event_tasks_repository = EventTasksRepository(connection)
         self.event_tasks = EventTasksService(self.event_tasks_repository)
