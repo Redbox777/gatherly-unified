@@ -41,6 +41,25 @@ def _fsync_directory(directory: Path) -> None:
         os.close(descriptor)
 
 
+def _prepare_destination_for_replace(destination: Path) -> None:
+    """Checkpoint an existing SQLite target before removing its WAL sidecars."""
+    if destination.exists():
+        connection = sqlite3.connect(destination, timeout=5.0)
+        try:
+            checkpoint = connection.execute(
+                "PRAGMA wal_checkpoint(TRUNCATE)"
+            ).fetchone()
+            if checkpoint is not None and int(checkpoint[0]) != 0:
+                raise sqlite3.OperationalError(
+                    "Could not checkpoint the existing database before restore"
+                )
+        finally:
+            connection.close()
+    Path(str(destination) + "-wal").unlink(missing_ok=True)
+    Path(str(destination) + "-shm").unlink(missing_ok=True)
+    _fsync_directory(destination.parent)
+
+
 def _verify_database(connection: sqlite3.Connection) -> None:
     """Reject structurally corrupt databases and broken foreign-key references."""
     integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
@@ -254,8 +273,7 @@ def restore_database(
         os.chmod(staged_path, 0o600)
         with staged_path.open("rb") as stream:
             os.fsync(stream.fileno())
-        Path(str(destination_path) + "-wal").unlink(missing_ok=True)
-        Path(str(destination_path) + "-shm").unlink(missing_ok=True)
+        _prepare_destination_for_replace(destination_path)
         os.replace(staged_path, destination_path)
         AccountErasureLedger._fsync_directory(destination_path.parent)
     finally:
