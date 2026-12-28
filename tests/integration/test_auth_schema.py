@@ -44,6 +44,11 @@ def test_auth_migration_creates_account_identity_and_session_tables(tmp_path) ->
             "push_deliveries",
             "notification_worker_leases",
             "personal_notes",
+            "personal_tasks",
+            "personal_tags",
+            "personal_task_tags",
+            "personal_task_items",
+            "personal_task_dependencies",
         } <= tables
 
         token_columns = {
@@ -98,7 +103,7 @@ def test_auth_migration_creates_account_identity_and_session_tables(tmp_path) ->
             row["version"]
             for row in connection.execute("SELECT version FROM schema_migrations").fetchall()
         }
-        assert versions == set(range(1, 27))
+        assert versions == set(range(1, 28))
     finally:
         connection.close()
 
