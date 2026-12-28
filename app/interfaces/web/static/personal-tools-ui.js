@@ -34,7 +34,9 @@
       editingNote: null,
       editingTask: null,
       loadingNotes: false,
-      loadingTasks: false
+      loadingTasks: false,
+      notesRefreshPending: false,
+      tasksRefreshPending: false
     };
 
     const message = (container, className, text) => {
@@ -149,7 +151,11 @@
     };
 
     const loadNotes = async (append = false) => {
-      if (state.loadingNotes || (append && !state.notesCursor)) return;
+      if (state.loadingNotes) {
+        if (!append) state.notesRefreshPending = true;
+        return;
+      }
+      if (append && !state.notesCursor) return;
       state.loadingNotes = true;
       notesMore.disabled = true;
       if (!append) state.notesCursor = null;
@@ -167,6 +173,10 @@
       } finally {
         state.loadingNotes = false;
         notesMore.disabled = false;
+        if (state.notesRefreshPending) {
+          state.notesRefreshPending = false;
+          void loadNotes();
+        }
       }
     };
 
@@ -362,7 +372,11 @@
     };
 
     const loadTasks = async (append = false) => {
-      if (state.loadingTasks || (append && !state.tasksCursor)) return;
+      if (state.loadingTasks) {
+        if (!append) state.tasksRefreshPending = true;
+        return;
+      }
+      if (append && !state.tasksCursor) return;
       state.loadingTasks = true;
       tasksMore.disabled = true;
       if (!append) state.tasksCursor = null;
@@ -380,6 +394,10 @@
       } finally {
         state.loadingTasks = false;
         tasksMore.disabled = false;
+        if (state.tasksRefreshPending) {
+          state.tasksRefreshPending = false;
+          void loadTasks();
+        }
       }
     };
 
