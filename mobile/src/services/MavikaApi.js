@@ -2,7 +2,6 @@ import * as SecureStore from "expo-secure-store";
 
 export const MAVIKA_API_URL = "https://mavika-api-test.onrender.com";
 const SESSION_KEY = "mavika.native.session.v1";
-const SESSION_COOKIE = "gatherly_session";
 
 async function readSession() {
   return SecureStore.getItemAsync(SESSION_KEY);
@@ -11,7 +10,7 @@ async function readSession() {
 async function request(path, { method = "GET", body, session, allow401 = false } = {}) {
   const headers = { Accept: "application/json", Origin: MAVIKA_API_URL };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (session) headers.Cookie = `${SESSION_COOKIE}=${session}`;
+  if (session) headers.Authorization = `Bearer ${session}`;
   let response;
   try {
     response = await fetch(`${MAVIKA_API_URL}${path}`, {
@@ -43,52 +42,54 @@ async function request(path, { method = "GET", body, session, allow401 = false }
   return response.json();
 }
 
-export async function signIn(email, password) {
-  const headers = {
-    Accept: "application/json",
-    "Content-Type": "application/json",
-    Origin: MAVIKA_API_URL
-  };
+export async function activateAccount(username, promoCode) {
   let response;
   try {
-    response = await fetch(`${MAVIKA_API_URL}/auth/login`, {
+    response = await fetch(`${MAVIKA_API_URL}/mavika/auth/activate`, {
       method: "POST",
-      headers,
-      body: JSON.stringify({ email: email.trim(), password })
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Origin: MAVIKA_API_URL
+      },
+      body: JSON.stringify({
+        username: username.trim(),
+        promo_code: promoCode.trim()
+      })
     });
   } catch {
     throw new Error("Не удалось связаться с сервером. Проверь интернет-соединение.");
   }
   if (!response.ok) {
-    if (response.status === 401) throw new Error("Неверная почта или пароль либо аккаунт не подтверждён.");
-    throw new Error(`Не удалось войти: HTTP ${response.status}`);
+    let detail = "";
+    try {
+      const payload = await response.json();
+      detail = payload.detail || "";
+    } catch {}
+    const messages = {
+      401: "Неверный или уже использованный код приглашения.",
+      409: "Это имя уже занято или код уже использован.",
+      422: "Проверь имя: от 3 до 32 символов."
+    };
+    throw new Error(detail || messages[response.status] || `Не удалось активировать аккаунт: HTTP ${response.status}`);
   }
-  const setCookie = response.headers.get("set-cookie") || "";
-  const match = setCookie.match(/(?:^|[,;]\\s*)gatherly_session=([^;]+)/i);
-  if (!match) {
-    throw new Error("Сервер принял пароль, но Android не получил cookie сессии. Нужен отдельный native-token endpoint.");
-  }
-  const token = match[1];
-  await SecureStore.setItemAsync(SESSION_KEY, token, {
+  const account = await response.json();
+  if (!account.access_token) throw new Error("Сервер не выдал токен доступа.");
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
   });
-  const profile = await request("/auth/me", { session: token });
-  return profile;
+  return account;
 }
 
 export async function getSessionProfile() {
   const session = await readSession();
   if (!session) return null;
-  const profile = await request("/auth/me", { session, allow401: true });
+  const profile = await request("/mavika/auth/me", { session, allow401: true });
   if (!profile) await SecureStore.deleteItemAsync(SESSION_KEY);
   return profile;
 }
 
 export async function signOut() {
-  const session = await readSession();
-  if (session) {
-    try { await request("/auth/logout", { method: "POST", session }); } catch {}
-  }
   await SecureStore.deleteItemAsync(SESSION_KEY);
 }
 
@@ -99,7 +100,7 @@ async function authenticated(path, options = {}) {
 }
 
 export const mavikaApi = {
-  myProfile: () => authenticated("/mavika/me"),
+  myProfile: () => authenticated("/mavika/auth/me"),
   findUser: id => authenticated(`/mavika/users/${encodeURIComponent(id)}`),
   sendRequest: id => authenticated("/mavika/friend-requests", { method: "POST", body: { mavika_id: id } }),
   friends: () => authenticated("/mavika/friends"),
