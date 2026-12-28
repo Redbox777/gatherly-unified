@@ -169,7 +169,6 @@ class PrivacyRepository:
             "notification_preferences": notification_preferences,
             "event_reminder_preferences": reminder_preferences,
             "personal_notes": personal_notes,
-            "personal_notes": personal_notes,
             "excluded_secrets": [
                 "password hashes",
                 "session token hashes",
