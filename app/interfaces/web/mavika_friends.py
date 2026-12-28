@@ -223,8 +223,8 @@ def create_mavika_friends_router(
     @router.get("/friend-requests")
     def list_friend_requests(
         request: Request,
+        deps: ServiceDependency,
         direction: Literal["incoming", "outgoing"] = "incoming",
-        deps: ServiceDependency = None,
     ) -> list[dict[str, str]]:
         user_id = _user_id(request, deps)
         if direction == "incoming":
