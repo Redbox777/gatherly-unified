@@ -12,7 +12,7 @@ from app.domain.personal_tasks import (
     normalize_personal_task,
     validate_task_dependencies,
 )
-from app.infrastructure.database.connection import transaction
+from app.infrastructure.database.connection import read_transaction, transaction
 
 
 class PersonalTaskVersionConflict(Exception):
@@ -46,7 +46,7 @@ class PersonalTasksRepository:
     ) -> list[dict[str, object]]:
         if not 1 <= limit <= 101:
             raise ValueError("Personal task page limit must be between 1 and 101")
-        with transaction(self._connection):
+        with read_transaction(self._connection):
             if cursor is None:
                 rows = self._connection.execute(
                     """SELECT id, title, description, due_on, completed, priority,
@@ -69,7 +69,7 @@ class PersonalTasksRepository:
             return self._serialize_many(rows, owner_id=owner_id)
 
     def get(self, *, task_id: str, owner_id: str) -> dict[str, object] | None:
-        with transaction(self._connection):
+        with read_transaction(self._connection):
             return self._get_for_owner(task_id=task_id, owner_id=owner_id)
 
     def _get_for_owner(
