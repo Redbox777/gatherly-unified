@@ -58,7 +58,11 @@ class OfflineSyncRepository:
             normalized_event_id = str(UUID(event_id))
         except (ValueError, TypeError, AttributeError) as error:
             raise OfflineSyncError(422, "Invalid operation or event identifier") from error
-        if isinstance(base_revision, bool) or not isinstance(base_revision, int) or base_revision < 1:
+        if (
+            isinstance(base_revision, bool)
+            or not isinstance(base_revision, int)
+            or base_revision < 1
+        ):
             raise OfflineSyncError(422, "base_revision must be a positive integer")
         if not isinstance(kind, str):
             raise OfflineSyncError(422, "Command kind must be text")
