@@ -1,0 +1,114 @@
+"""Private personal-note HTTP endpoints."""
+
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+
+from app.application.personal_notes_service import PersonalNotesService
+from app.infrastructure.database.personal_notes_repository import PersonalNoteVersionConflict
+from app.interfaces.web.constants import SESSION_COOKIE
+from app.interfaces.web.dependencies import Dependencies
+from app.interfaces.web.schemas import PersonalNoteRequest, UpdatePersonalNoteRequest
+
+
+def create_personal_notes_router(
+    services: Callable[..., Iterator[Dependencies]],
+) -> APIRouter:
+    """Build owner-scoped personal-note endpoints."""
+    router = APIRouter()
+    ServiceDependency = Annotated[Dependencies, Depends(services)]
+
+    def _owner_id(request: Request, deps: Dependencies) -> str:
+        owner_id = deps.authentication.resolve_session(
+            raw_token=request.cookies.get(SESSION_COOKIE, ""),
+            now=datetime.now(UTC),
+        )
+        if owner_id is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        return owner_id
+
+    @router.get("/personal-notes")
+    def list_personal_notes(
+        request: Request,
+        deps: ServiceDependency,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ) -> dict[str, object]:
+        owner_id = _owner_id(request, deps)
+        return {
+            "items": deps.personal_notes.list_for_owner(owner_id=owner_id, limit=limit),
+            "limit": limit,
+        }
+
+    @router.get("/personal-notes/{note_id}")
+    def get_personal_note(
+        note_id: UUID, request: Request, deps: ServiceDependency
+    ) -> dict[str, object]:
+        owner_id = _owner_id(request, deps)
+        note = deps.personal_notes.get(note_id=str(note_id), owner_id=owner_id)
+        if note is None:
+            raise HTTPException(status_code=404, detail="Note not found")
+        return note
+
+    @router.post("/personal-notes", status_code=status.HTTP_201_CREATED)
+    def create_personal_note(
+        payload: PersonalNoteRequest, request: Request, deps: ServiceDependency
+    ) -> dict[str, object]:
+        owner_id = _owner_id(request, deps)
+        try:
+            return deps.personal_notes.create(
+                owner_id=owner_id,
+                title=payload.title,
+                body=payload.body,
+                note_date=payload.note_date,
+                now=datetime.now(UTC),
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail="Invalid personal note") from error
+
+    @router.patch("/personal-notes/{note_id}")
+    def update_personal_note(
+        note_id: UUID,
+        payload: UpdatePersonalNoteRequest,
+        request: Request,
+        deps: ServiceDependency,
+    ) -> dict[str, object]:
+        owner_id = _owner_id(request, deps)
+        try:
+            note = deps.personal_notes.update(
+                note_id=str(note_id),
+                owner_id=owner_id,
+                expected_version=payload.expected_version,
+                title=payload.title,
+                body=payload.body,
+                note_date=payload.note_date,
+                now=datetime.now(UTC),
+            )
+        except PersonalNoteVersionConflict as error:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "Personal note has changed",
+                    "current_version": error.current_version,
+                },
+            ) from error
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail="Invalid personal note") from error
+        if note is None:
+            raise HTTPException(status_code=404, detail="Note not found")
+        return note
+
+    @router.delete(
+        "/personal-notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT
+    )
+    def delete_personal_note(
+        note_id: UUID, request: Request, deps: ServiceDependency
+    ) -> Response:
+        owner_id = _owner_id(request, deps)
+        if not deps.personal_notes.delete(note_id=str(note_id), owner_id=owner_id):
+            raise HTTPException(status_code=404, detail="Note not found")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return router
