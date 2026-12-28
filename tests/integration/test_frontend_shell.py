@@ -1,3 +1,5 @@
+import re
+
 from fastapi.testclient import TestClient
 
 from app.interfaces.web.http_api import create_app
@@ -104,6 +106,24 @@ def test_frontend_assets_are_served_by_fastapi(tmp_path) -> None:
     assert "GatherlyPersonalToolsUI" in personal_tools.text
     assert 'id="personal-tools"' in homepage.text
     assert "personal-tools-ui.js" in service_worker.text
+    assert homepage.text.index('src="./personal-tools-ui.js"') < homepage.text.index('src="./app.js"')
+    personal_ids = set(re.findall(r'byId\("([^"]+)"\)', personal_tools.text))
+    document_ids = re.findall(r'\bid="([^"]+)"', homepage.text)
+    assert len(document_ids) == len(set(document_ids)), "HTML element IDs must be unique"
+    assert personal_ids <= set(document_ids)
+    assert {
+        "personal-note-form",
+        "personal-task-form",
+        "personal-notes-list",
+        "personal-tasks-list",
+        "personal-note-status",
+        "personal-task-status",
+    } <= personal_ids
+    assert 'role="status" aria-live="polite"' in homepage.text
+    assert 'name="depends_on_ids" multiple' in homepage.text
+    assert 'name="checklist"' in homepage.text
+    assert 'high: "Высокий"' in personal_tools.text
+    assert 'urgent: "Срочный"' in personal_tools.text
     assert offline.status_code == 200
     assert "Нет подключения" in offline.text
     assert "onclick=" not in offline.text
