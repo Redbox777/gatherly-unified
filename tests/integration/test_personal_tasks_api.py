@@ -126,6 +126,7 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
                     {"title": "Buy wood", "completed": True},
                     {"title": "Check glass", "completed": True},
                 ],
+                "depends_on_ids": [],
                 "expected_version": 1,
             },
         )
