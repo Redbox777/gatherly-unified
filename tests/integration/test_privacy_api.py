@@ -295,6 +295,10 @@ def test_startup_recovers_deletion_interrupted_after_tombstone_commit(
             ("interrupted-delete-user",),
         ).fetchone()[0] == 1
         assert len(ledger.load_events()) == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM pending_account_erasures WHERE user_id = ?",
+            ("interrupted-delete-user",),
+        ).fetchone()[0] == 1
     finally:
         connection.close()
 
@@ -310,6 +314,10 @@ def test_startup_recovers_deletion_interrupted_after_tombstone_commit(
         assert verification.execute(
             "SELECT COUNT(*) FROM personal_notes WHERE id = ?",
             ("interrupted-delete-note",),
+        ).fetchone()[0] == 0
+        assert verification.execute(
+            "SELECT COUNT(*) FROM pending_account_erasures WHERE user_id = ?",
+            ("interrupted-delete-user",),
         ).fetchone()[0] == 0
     finally:
         verification.close()
