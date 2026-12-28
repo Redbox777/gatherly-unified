@@ -87,7 +87,7 @@ def test_personal_task_crud_normalizes_tags_checklist_and_versions(tmp_path):
         assert created["version"] == 1
         assert created["completed"] is False
         assert created["priority"] == "high"
-        assert created["tags"] == ["Work plan", "Focus"]
+        assert created["tags"] == ["Focus", "Work plan"]
         assert [item["title"] for item in created["checklist"]] == [
             "Cut pieces", "Sand edges"
         ]
