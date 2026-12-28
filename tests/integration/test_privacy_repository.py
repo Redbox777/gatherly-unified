@@ -260,3 +260,42 @@ def test_account_export_uses_one_snapshot_during_concurrent_writes(
     finally:
         concurrent_connection.close()
         connection.close()
+
+def test_account_export_does_not_disclose_other_participants_user_ids(tmp_path) -> None:
+    connection = connect(tmp_path / "privacy-participant-export.sqlite3")
+    try:
+        migrate(connection)
+        connection.executemany(
+            "INSERT INTO users(id, created_at) VALUES (?, ?)",
+            [("export-owner", NOW), ("other-user", NOW)],
+        )
+        connection.execute(
+            """INSERT INTO events(id, owner_id, title, starts_at, created_at)
+               VALUES (?, ?, ?, NULL, ?)""",
+            ("owned-event", "export-owner", "Shared event", NOW),
+        )
+        connection.executemany(
+            """INSERT INTO event_participants(
+                id, event_id, display_name, added_at, linked_user_id
+            ) VALUES (?, ?, ?, ?, ?)""",
+            [
+                ("own-participant", "owned-event", "Owner", NOW, "export-owner"),
+                ("other-participant", "owned-event", "Other", NOW, "other-user"),
+            ],
+        )
+        connection.commit()
+
+        exported = PrivacyRepository(connection).export_user_data(
+            user_id="export-owner"
+        )
+
+        assert exported is not None
+        participants = {
+            row["id"]: row["linked_user_id"] for row in exported["participants"]
+        }
+        assert participants == {
+            "own-participant": "export-owner",
+            "other-participant": None,
+        }
+    finally:
+        connection.close()
