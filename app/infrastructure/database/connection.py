@@ -739,9 +739,85 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON personal_notes(owner_id, updated_at DESC, id);
         """,
     ),
+    (
+        27,
+        """
+        CREATE TABLE personal_tasks (
+            id TEXT PRIMARY KEY,
+            owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 100),
+            description TEXT NOT NULL CHECK (length(description) <= 20000),
+            due_on TEXT NULL CHECK (
+                due_on IS NULL OR (
+                    length(due_on) = 10
+                    AND due_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                    AND date(due_on) = due_on
+                )
+            ),
+            completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+            priority TEXT NOT NULL DEFAULT 'normal'
+                CHECK (priority IN ('urgent', 'high', 'normal', 'low')),
+            version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(id, owner_id)
+        );
+        CREATE INDEX idx_personal_tasks_owner_updated
+            ON personal_tasks(owner_id, updated_at DESC, id);
+
+        CREATE TABLE personal_tags (
+            id TEXT PRIMARY KEY,
+            owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 40),
+            normalized_name TEXT NOT NULL CHECK (length(trim(normalized_name)) BETWEEN 1 AND 80),
+            UNIQUE(owner_id, normalized_name),
+            UNIQUE(id, owner_id)
+        );
+
+        CREATE TABLE personal_task_tags (
+            task_id TEXT NOT NULL,
+            tag_id TEXT NOT NULL,
+            owner_id TEXT NOT NULL,
+            PRIMARY KEY(task_id, tag_id),
+            FOREIGN KEY(task_id, owner_id)
+                REFERENCES personal_tasks(id, owner_id) ON DELETE CASCADE,
+            FOREIGN KEY(tag_id, owner_id)
+                REFERENCES personal_tags(id, owner_id) ON DELETE CASCADE
+        );
+        CREATE INDEX idx_personal_task_tags_tag
+            ON personal_task_tags(tag_id);
+
+        CREATE TABLE personal_task_items (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL REFERENCES personal_tasks(id) ON DELETE CASCADE,
+            title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+            position INTEGER NOT NULL CHECK (position >= 0),
+            completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(task_id, position)
+        );
+        CREATE INDEX idx_personal_task_items_task_position
+            ON personal_task_items(task_id, position);
+
+        CREATE TABLE personal_task_dependencies (
+            task_id TEXT NOT NULL,
+            depends_on_task_id TEXT NOT NULL,
+            owner_id TEXT NOT NULL,
+            CHECK (task_id <> depends_on_task_id),
+            PRIMARY KEY(task_id, depends_on_task_id),
+            FOREIGN KEY(task_id, owner_id)
+                REFERENCES personal_tasks(id, owner_id) ON DELETE CASCADE,
+            FOREIGN KEY(depends_on_task_id, owner_id)
+                REFERENCES personal_tasks(id, owner_id) ON DELETE CASCADE
+        );
+        CREATE INDEX idx_personal_task_dependencies_target
+            ON personal_task_dependencies(depends_on_task_id);
+        """,
+    ),
 )
 
- 
+
 def connect(database_path: str | Path) -> sqlite3.Connection:
     """Open an independent SQLite connection for one unit of application work.
 
