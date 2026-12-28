@@ -12,8 +12,10 @@ class PersonalNotesService:
     def __init__(self, repository: PersonalNotesRepository) -> None:
         self._repository = repository
 
-    def list_for_owner(self, *, owner_id: str) -> list[dict[str, object]]:
-        return self._repository.list_for_owner(owner_id=owner_id)
+    def list_for_owner(
+        self, *, owner_id: str, limit: int = 50
+    ) -> list[dict[str, object]]:
+        return self._repository.list_for_owner(owner_id=owner_id, limit=limit)
 
     def get(self, *, note_id: str, owner_id: str) -> dict[str, object] | None:
         return self._repository.get(note_id=note_id, owner_id=owner_id)
