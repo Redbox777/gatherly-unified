@@ -740,15 +740,6 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         """,
     ),
     (
-        28,
-        """
-        CREATE TABLE pending_account_erasures (
-            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-            recorded_at TEXT NOT NULL
-        );
-        """,
-    ),
-    (
         27,
         """
         CREATE TABLE personal_tasks (
@@ -822,6 +813,15 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         );
         CREATE INDEX idx_personal_task_dependencies_target
             ON personal_task_dependencies(depends_on_task_id);
+        """,
+    ),
+    (
+        28,
+        """
+        CREATE TABLE pending_account_erasures (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            recorded_at TEXT NOT NULL
+        );
         """,
     ),
 )
