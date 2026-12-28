@@ -108,9 +108,24 @@ def test_personal_notes_api_enforces_owner_and_version_contract(
         )
         assert spoofed_owner.status_code == 422
         assert owner.get("/personal-notes?limit=101").status_code == 422
+        assert owner.get("/personal-notes?cursor=not-a-cursor").status_code == 422
 
         assert owner.delete(f"/personal-notes/{note_id}").status_code == 204
         assert owner.get(f"/personal-notes/{note_id}").status_code == 404
+
+        first = owner.post("/personal-notes", json={"title": "Page one"}).json()
+        second = owner.post("/personal-notes", json={"title": "Page two"}).json()
+        first_page = owner.get("/personal-notes?limit=1").json()
+        assert len(first_page["items"]) == 1
+        assert first_page["next_cursor"] is not None
+        second_page = owner.get(
+            f"/personal-notes?limit=1&cursor={first_page['next_cursor']}"
+        ).json()
+        assert len(second_page["items"]) == 1
+        assert first_page["items"][0]["id"] != second_page["items"][0]["id"]
+        assert {
+            first["id"], second["id"]
+        } <= {first_page["items"][0]["id"], second_page["items"][0]["id"]}
 
 
 def test_personal_notes_api_requires_authentication(tmp_path) -> None:
