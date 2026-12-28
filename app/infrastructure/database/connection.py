@@ -745,9 +745,40 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON mavika_friendships(user_high_id);
         """,
     ),
+    (
+        26,
+        """
+        CREATE TABLE mavika_accounts (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            username TEXT NOT NULL,
+            username_key TEXT NOT NULL UNIQUE,
+            role TEXT NOT NULL CHECK (role IN ('founder', 'team', 'member')),
+            invited_by TEXT NULL REFERENCES users(id) ON DELETE SET NULL,
+            level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+            experience INTEGER NOT NULL DEFAULT 0 CHECK (experience >= 0),
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_mavika_accounts_invited_by
+            ON mavika_accounts(invited_by);
+
+        CREATE TABLE mavika_invite_codes (
+            id TEXT PRIMARY KEY,
+            code_hash TEXT NOT NULL UNIQUE,
+            created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NULL,
+            redeemed_by TEXT NULL REFERENCES users(id) ON DELETE SET NULL,
+            redeemed_at TEXT NULL,
+            CHECK ((redeemed_by IS NULL) = (redeemed_at IS NULL)),
+            CHECK (expires_at IS NULL OR expires_at > created_at)
+        );
+        CREATE INDEX idx_mavika_invite_codes_creator
+            ON mavika_invite_codes(created_by, created_at);
+        """,
+    ),
 )
 
-
+ 
 def connect(database_path: str | Path) -> sqlite3.Connection:
     """Open an independent SQLite connection for one unit of application work.
 
