@@ -46,28 +46,35 @@ class PersonalTasksRepository:
     ) -> list[dict[str, object]]:
         if not 1 <= limit <= 101:
             raise ValueError("Personal task page limit must be between 1 and 101")
-        if cursor is None:
-            rows = self._connection.execute(
-                """SELECT id, title, description, due_on, completed, priority,
-                          version, created_at, updated_at
-                   FROM personal_tasks WHERE owner_id = ?
-                   ORDER BY updated_at DESC, id DESC LIMIT ?""",
-                (owner_id, limit),
-            ).fetchall()
-        else:
-            updated_at, task_id = cursor
-            rows = self._connection.execute(
-                """SELECT id, title, description, due_on, completed, priority,
-                          version, created_at, updated_at
-                   FROM personal_tasks
-                   WHERE owner_id = ?
-                     AND (updated_at < ? OR (updated_at = ? AND id < ?))
-                   ORDER BY updated_at DESC, id DESC LIMIT ?""",
-                (owner_id, updated_at, updated_at, task_id, limit),
-            ).fetchall()
-        return [self._serialize(row, owner_id=owner_id) for row in rows]
+        with transaction(self._connection):
+            if cursor is None:
+                rows = self._connection.execute(
+                    """SELECT id, title, description, due_on, completed, priority,
+                              version, created_at, updated_at
+                       FROM personal_tasks WHERE owner_id = ?
+                       ORDER BY updated_at DESC, id DESC LIMIT ?""",
+                    (owner_id, limit),
+                ).fetchall()
+            else:
+                updated_at, task_id = cursor
+                rows = self._connection.execute(
+                    """SELECT id, title, description, due_on, completed, priority,
+                              version, created_at, updated_at
+                       FROM personal_tasks
+                       WHERE owner_id = ?
+                         AND (updated_at < ? OR (updated_at = ? AND id < ?))
+                       ORDER BY updated_at DESC, id DESC LIMIT ?""",
+                    (owner_id, updated_at, updated_at, task_id, limit),
+                ).fetchall()
+            return [self._serialize(row, owner_id=owner_id) for row in rows]
 
     def get(self, *, task_id: str, owner_id: str) -> dict[str, object] | None:
+        with transaction(self._connection):
+            return self._get_for_owner(task_id=task_id, owner_id=owner_id)
+
+    def _get_for_owner(
+        self, *, task_id: str, owner_id: str
+    ) -> dict[str, object] | None:
         row = self._connection.execute(
             """SELECT id, title, description, due_on, completed, priority,
                       version, created_at, updated_at
@@ -127,7 +134,7 @@ class PersonalTasksRepository:
                 dependencies=dependencies,
                 timestamp=timestamp,
             )
-            result = self.get(task_id=task_id, owner_id=owner_id)
+            result = self._get_for_owner(task_id=task_id, owner_id=owner_id)
             assert result is not None
             return result
 
