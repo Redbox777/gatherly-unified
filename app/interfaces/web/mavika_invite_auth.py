@@ -72,7 +72,10 @@ def create_mavika_invite_auth_router(
     ) -> dict[str, object]:
         username = payload.username.strip()
         if re.fullmatch(r"[\w.-]{3,32}", username, flags=re.UNICODE) is None:
-            raise HTTPException(status_code=422, detail="Nickname must be 3–32 letters, digits, dots, dashes or underscores")
+            raise HTTPException(
+                status_code=422,
+                detail="Nickname must be 3–32 letters, digits, dots, dashes or underscores",
+            )
         username_key = username.casefold()
         code = payload.promo_code.strip()
         founder_code = os.environ.get("MAVIKA_FOUNDER_CODE", "")
@@ -106,7 +109,10 @@ def create_mavika_invite_auth_router(
                         (_hash_code(code), now_text),
                     ).fetchone()
                     if invite is None:
-                        raise HTTPException(status_code=401, detail="Invalid or already used invitation code")
+                        raise HTTPException(
+                            status_code=401,
+                            detail="Invalid or already used invitation code",
+                        )
                     role = "member"
                     invited_by = str(invite["created_by"])
                     redeemed = deps.connection.execute(
@@ -118,7 +124,10 @@ def create_mavika_invite_auth_router(
                         (user_id, now_text, str(invite["id"])),
                     )
                     if redeemed.rowcount != 1:
-                        raise HTTPException(status_code=409, detail="Invitation code was already used")
+                        raise HTTPException(
+                            status_code=409,
+                            detail="Invitation code was already used",
+                        )
 
                 deps.connection.execute(
                     "INSERT INTO users(id, created_at) VALUES (?, ?)",
