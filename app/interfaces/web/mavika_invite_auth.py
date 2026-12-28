@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -17,6 +18,9 @@ from pydantic import BaseModel, Field
 
 from app.infrastructure.database.connection import transaction
 from app.interfaces.web.dependencies import Dependencies
+
+
+logger = logging.getLogger(__name__)
 
 
 class ActivateAccountPayload(BaseModel):
@@ -150,6 +154,7 @@ def create_mavika_invite_auth_router(
                 )
                 invite_code = _create_invite(deps.connection, user_id)
         except sqlite3.IntegrityError:
+            logger.exception("MAVIKA account activation failed due to a database constraint")
             raise HTTPException(status_code=409, detail="Account or invitation conflict") from None
 
         session = deps.sessions.create(user_id=user_id, now=now)
