@@ -58,7 +58,11 @@ class PersonalNotesRepository:
         self, *, note_id: str, owner_id: str, expected_version: int,
         title: str, body: str, note_date: str | None, now: datetime,
     ) -> dict[str, object] | None:
-        if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 1:
+        if (
+            isinstance(expected_version, bool)
+            or not isinstance(expected_version, int)
+            or expected_version < 1
+        ):
             raise ValueError("Expected version must be a positive integer")
         normalized_title, normalized_body, normalized_date = normalize_personal_note(
             title=title, body=body, note_date=note_date
