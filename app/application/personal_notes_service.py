@@ -13,9 +13,15 @@ class PersonalNotesService:
         self._repository = repository
 
     def list_for_owner(
-        self, *, owner_id: str, limit: int = 50
+        self,
+        *,
+        owner_id: str,
+        limit: int = 50,
+        cursor: tuple[str, str] | None = None,
     ) -> list[dict[str, object]]:
-        return self._repository.list_for_owner(owner_id=owner_id, limit=limit)
+        return self._repository.list_for_owner(
+            owner_id=owner_id, limit=limit, cursor=cursor
+        )
 
     def get(self, *, note_id: str, owner_id: str) -> dict[str, object] | None:
         return self._repository.get(note_id=note_id, owner_id=owner_id)
