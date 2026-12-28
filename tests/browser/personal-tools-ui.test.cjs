@@ -241,8 +241,14 @@ test("editing duplicate checklist titles preserves each item's completion state"
   let checklist = card.children[1].children.find(
     child => child.className === "personal-task-checklist-list"
   );
-  checklist.children[0].children[0].checked = true;
-  await checklist.children[0].children[0].dispatch("change");
+  const secondDuplicate = checklist.children[1].children[0];
+  assert.equal(secondDuplicate.attributes.get("aria-label"), "Пункт 2: Repeat");
+  secondDuplicate.checked = true;
+  await secondDuplicate.dispatch("change");
+  assert.deepEqual(
+    tasks[0].checklist.map(item => item.completed),
+    [false, true]
+  );
 
   card = elements.get("personal-tasks-list").children[0];
   await card.children[2].children[0].dispatch("click");
@@ -250,6 +256,6 @@ test("editing duplicate checklist titles preserves each item's completion state"
 
   assert.deepEqual(
     lastUpdate.checklist.map(item => item.completed),
-    [true, false]
+    [false, true]
   );
 });
