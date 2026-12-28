@@ -82,7 +82,17 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
         assert other.get(f"/personal-tasks/{dependent_id}").status_code == 404
         assert other.patch(
             f"/personal-tasks/{dependent_id}",
-            json={"title": "Intrusion", "expected_version": 1},
+            json={
+                "title": "Intrusion",
+                "description": "",
+                "due_on": None,
+                "completed": False,
+                "priority": "normal",
+                "tags": [],
+                "checklist": [],
+                "depends_on_ids": [],
+                "expected_version": 1,
+            },
         ).status_code == 404
         assert other.delete(f"/personal-tasks/{dependent_id}").status_code == 404
 
@@ -90,7 +100,12 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
             f"/personal-tasks/{dependent_id}",
             json={
                 "title": "Build prototype",
+                "description": "",
+                "due_on": None,
                 "completed": True,
+                "priority": "normal",
+                "tags": [],
+                "checklist": [],
                 "depends_on_ids": [prerequisite_id],
                 "expected_version": 1,
             },
