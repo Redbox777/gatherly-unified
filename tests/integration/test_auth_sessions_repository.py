@@ -75,16 +75,22 @@ def test_blank_tokens_fail_closed(repository) -> None:
 
 
 
-def test_pending_account_erasure_blocks_existing_sessions(repository) -> None:
+def test_pending_account_erasure_blocks_sessions_across_connections(
+    repository, tmp_path
+) -> None:
     session = repository.create(
         user_id="user-1", now=NOW, expires_at=NOW + timedelta(hours=1)
     )
-    repository.connection.execute(
-        """INSERT INTO pending_account_erasures(user_id, recorded_at)
-           VALUES (?, ?)""",
-        ("user-1", NOW.isoformat()),
-    )
-    repository.connection.commit()
+    other_process_connection = connect(tmp_path / "auth.sqlite3")
+    try:
+        other_process_connection.execute(
+            """INSERT INTO pending_account_erasures(user_id, recorded_at)
+               VALUES (?, ?)""",
+            ("user-1", NOW.isoformat()),
+        )
+        other_process_connection.commit()
+    finally:
+        other_process_connection.close()
 
     assert repository.get_active_user_id(raw_token=session.raw_token, now=NOW) is None
     assert not repository.is_recently_authenticated(
