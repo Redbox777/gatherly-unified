@@ -12,7 +12,6 @@ from app.application.events import EventsService
 from app.application.event_tasks_service import EventTasksService
 from app.application.notes_service import NotesService
 from app.application.personal_notes_service import PersonalNotesService
-from app.application.personal_notes_service import PersonalNotesService
 from app.application.participants import ParticipantsService
 from app.application.participant_invitations import ParticipantInvitationsService
 from app.application.password_reset_request_service import PasswordResetRequestService
@@ -28,7 +27,6 @@ from app.infrastructure.database.event_expense_splits_repository import EventExp
 from app.infrastructure.database.event_finance_repository import EventFinanceRepository
 from app.infrastructure.database.event_venues_repository import EventVenuesRepository
 from app.infrastructure.database.notes_repository import NotesRepository
-from app.infrastructure.database.personal_notes_repository import PersonalNotesRepository
 from app.infrastructure.database.personal_notes_repository import PersonalNotesRepository
 from app.infrastructure.database.offline_sync_repository import OfflineSyncRepository
 from app.infrastructure.database.notifications_repository import NotificationsRepository
