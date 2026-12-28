@@ -129,6 +129,18 @@ class UpdateNoteRequest(BaseModel):
     visibility: str = Field(pattern="^(private|shared)$")
 
 
+class PersonalNoteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=100)
+    body: str = Field(default="", max_length=20000)
+    note_date: str | None = Field(default=None, max_length=10)
+
+
+class UpdatePersonalNoteRequest(PersonalNoteRequest):
+    expected_version: int = Field(ge=1, strict=True)
+
+
 class AcceptParticipantInvitationRequest(BaseModel):
     token: str = Field(min_length=1, max_length=512)
 
