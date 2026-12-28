@@ -492,3 +492,6 @@ button:disabled{opacity:.55;cursor:wait}
   .calendar-controls{gap:3px}
   .calendar-control-button{min-width:31px;padding:5px 7px}
 }
+
+/* Keep anchored screens clear of the mobile navigation and top chrome. */
+#calendar,#meetings,#personal-notes-panel,#personal-tasks-panel,#profile{scroll-margin-top:20px}
