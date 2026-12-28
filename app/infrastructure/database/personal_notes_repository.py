@@ -22,12 +22,14 @@ class PersonalNotesRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
 
-    def list_for_owner(self, *, owner_id: str) -> list[dict[str, object]]:
+    def list_for_owner(
+        self, *, owner_id: str, limit: int = 50
+    ) -> list[dict[str, object]]:
         rows = self._connection.execute(
             """SELECT id, title, body, note_date, version, created_at, updated_at
                FROM personal_notes WHERE owner_id = ?
-               ORDER BY updated_at DESC, id DESC""",
-            (owner_id,),
+               ORDER BY updated_at DESC, id DESC LIMIT ?""",
+            (owner_id, limit),
         ).fetchall()
         return [dict(row) for row in rows]
 
