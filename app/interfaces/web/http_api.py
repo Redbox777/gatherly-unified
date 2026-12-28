@@ -260,6 +260,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         "/account/link/telegram",
         "/push-subscriptions",
         "/offline-sync/commands",
+        "/mavika/friend-requests",
     }
 
     @app.middleware("http")
@@ -297,13 +298,21 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
             return secured
 
         try:
-            if request.method in {"POST", "DELETE"} and request.url.path in rate_limit_paths:
+            rate_limit_route = request.url.path
+            if rate_limit_route.startswith("/mavika/friend-requests/"):
+                rate_limit_route = "/mavika/friend-requests"
+            elif rate_limit_route.startswith("/mavika/friends/"):
+                rate_limit_route = "/mavika/friends"
+            if request.method in {"POST", "DELETE"} and (
+                rate_limit_route in rate_limit_paths
+                or rate_limit_route == "/mavika/friends"
+            ):
                 requester = _requester_ip(request)
                 retry_after = await run_in_threadpool(
                     _consume_http_rate_limit,
                     request.app.state.database_path,
                     requester,
-                    request.url.path,
+                    rate_limit_route,
                 )
                 if retry_after is not None:
                     return finish(
