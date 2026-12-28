@@ -143,6 +143,30 @@ class PrivacyRepository:
                ORDER BY created_at, id""",
             (user_id,),
         )
+        personal_tasks = self._rows(
+            """SELECT id, title, description, due_on, completed, priority,
+                      version, created_at, updated_at
+               FROM personal_tasks WHERE owner_id = ?
+               ORDER BY created_at, id""",
+            (user_id,),
+        )
+        personal_task_ids = [str(row["id"]) for row in personal_tasks]
+        personal_tags = self._rows(
+            """SELECT id, name, normalized_name FROM personal_tags
+               WHERE owner_id = ? ORDER BY normalized_name, id""",
+            (user_id,),
+        )
+        personal_task_tags = self._rows_for_ids(
+            "personal_task_tags", "task_id", personal_task_ids, "task_id, tag_id"
+        )
+        personal_task_items = self._rows_for_ids(
+            "personal_task_items", "task_id", personal_task_ids,
+            "id, task_id, title, position, completed, created_at, updated_at",
+        )
+        personal_task_dependencies = self._rows_for_ids(
+            "personal_task_dependencies", "task_id", personal_task_ids,
+            "task_id, depends_on_task_id",
+        )
         personal_notes = self._rows(
             """SELECT id, title, body, note_date, version, created_at, updated_at
                FROM personal_notes WHERE owner_id = ?
@@ -169,6 +193,11 @@ class PrivacyRepository:
             "notification_preferences": notification_preferences,
             "event_reminder_preferences": reminder_preferences,
             "personal_notes": personal_notes,
+            "personal_tasks": personal_tasks,
+            "personal_tags": personal_tags,
+            "personal_task_tags": personal_task_tags,
+            "personal_task_items": personal_task_items,
+            "personal_task_dependencies": personal_task_dependencies,
             "excluded_secrets": [
                 "password hashes",
                 "session token hashes",
