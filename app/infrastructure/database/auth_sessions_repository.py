@@ -115,8 +115,13 @@ class AuthSessionsRepository:
         if not raw_token or not raw_token.strip():
             return None
         row = self._connection.execute(
-            """SELECT user_id FROM auth_sessions
-            WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?""",
+            """SELECT session.user_id FROM auth_sessions AS session
+            WHERE session.token_hash = ? AND session.revoked_at IS NULL
+              AND session.expires_at > ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM pending_account_erasures AS pending
+                  WHERE pending.user_id = session.user_id
+              )""",
             (hash_token(raw_token), self._format(now)),
         ).fetchone()
         return str(row["user_id"]) if row is not None else None
@@ -136,9 +141,14 @@ class AuthSessionsRepository:
             return False
         cutoff = self._format(now - timedelta(seconds=max_age_seconds))
         row = self._connection.execute(
-            """SELECT 1 FROM auth_sessions
-               WHERE token_hash = ? AND revoked_at IS NULL
-                 AND expires_at > ? AND created_at >= ? AND created_at <= ?""",
+            """SELECT 1 FROM auth_sessions AS session
+               WHERE session.token_hash = ? AND session.revoked_at IS NULL
+                 AND session.expires_at > ?
+                 AND session.created_at >= ? AND session.created_at <= ?
+                 AND NOT EXISTS (
+                     SELECT 1 FROM pending_account_erasures AS pending
+                     WHERE pending.user_id = session.user_id
+                 )""",
             (
                 hash_token(raw_token),
                 self._format(now),
