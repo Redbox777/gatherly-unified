@@ -122,3 +122,35 @@ def test_note_membership_checks_are_inside_the_database_transaction(notes_db) ->
     )
     assert created is not None
     assert checked_in_transaction == [True, True]
+
+
+
+def test_note_mutations_read_their_result_before_releasing_write_lock(notes_db) -> None:
+    repository = NotesRepository(notes_db)
+    original_get = repository.get
+    transaction_states: list[bool] = []
+
+    def tracked_get(*, note_id: str, user_id: str):
+        transaction_states.append(notes_db.in_transaction)
+        return original_get(note_id=note_id, user_id=user_id)
+
+    repository.get = tracked_get  # type: ignore[method-assign]
+    now = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
+    created = repository.create(
+        event_id="event-1",
+        author_id="owner",
+        content="Draft",
+        visibility="private",
+        now=now,
+    )
+    assert created is not None
+    updated = repository.update(
+        event_id="event-1",
+        note_id=str(created["id"]),
+        user_id="owner",
+        content="Final",
+        visibility="private",
+        now=datetime(2026, 11, 13, 12, 1, tzinfo=UTC),
+    )
+    assert updated is not None
+    assert transaction_states == [True, True]

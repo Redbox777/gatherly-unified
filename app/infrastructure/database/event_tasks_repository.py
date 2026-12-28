@@ -74,9 +74,11 @@ class EventTasksRepository:
                     now.isoformat(),
                 ),
             )
-        return self.get_for_owner(
-            task_id=task_id, event_id=event_id, owner_id=owner_id
-        )
+            # Read the inserted row before releasing the write lock so the
+            # returned representation belongs to this exact operation.
+            return self.get_for_owner(
+                task_id=task_id, event_id=event_id, owner_id=owner_id
+            )
 
     def update(
         self,
@@ -114,9 +116,9 @@ class EventTasksRepository:
             )
             if cursor.rowcount != 1:
                 return None
-        return self.get_for_owner(
-            task_id=task_id, event_id=event_id, owner_id=owner_id
-        )
+            return self.get_for_owner(
+                task_id=task_id, event_id=event_id, owner_id=owner_id
+            )
 
     def set_completed(
         self, *, task_id: str, event_id: str, owner_id: str, completed: bool
@@ -133,9 +135,9 @@ class EventTasksRepository:
             )
             if cursor.rowcount != 1:
                 return None
-        return self.get_for_owner(
-            task_id=task_id, event_id=event_id, owner_id=owner_id
-        )
+            return self.get_for_owner(
+                task_id=task_id, event_id=event_id, owner_id=owner_id
+            )
 
     def delete(self, *, task_id: str, event_id: str, owner_id: str) -> bool:
         with transaction(self._connection):

@@ -56,7 +56,8 @@ class NotesRepository:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (note_id, event_id, author_id, normalized, visibility, timestamp, timestamp),
             )
-        return self.get(note_id=note_id, user_id=author_id)
+            # Return the inserted row from the same transaction snapshot.
+            return self.get(note_id=note_id, user_id=author_id)
 
     def update(
         self, *, event_id: str, note_id: str, user_id: str,
@@ -82,9 +83,9 @@ class NotesRepository:
                     event_id, user_id, user_id, user_id,
                 ),
             )
-        if cursor.rowcount != 1:
-            return None
-        return self.get(note_id=note_id, user_id=user_id)
+            if cursor.rowcount != 1:
+                return None
+            return self.get(note_id=note_id, user_id=user_id)
 
     def delete(self, *, event_id: str, note_id: str, user_id: str) -> bool:
         with transaction(self._connection):

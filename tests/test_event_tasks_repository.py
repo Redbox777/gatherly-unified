@@ -203,3 +203,44 @@ def test_empty_task_list_checks_event_ownership_in_same_transaction(repository):
 
     assert repository.list_for_owner(event_id="event-1", owner_id="owner") == []
     assert transaction_states == [True]
+
+
+
+def test_task_mutations_read_their_result_before_releasing_write_lock(repository):
+    original_get = repository.get_for_owner
+    transaction_states = []
+
+    def tracked_get(**kwargs):
+        transaction_states.append(repository._connection.in_transaction)
+        return original_get(**kwargs)
+
+    repository.get_for_owner = tracked_get
+
+    created = repository.create(
+        event_id="event-1",
+        owner_id="owner",
+        title="Prepare agenda",
+        description="",
+        due_at=None,
+        assignee_participant_id=None,
+        now=datetime.now(UTC),
+    )
+    assert created is not None
+    updated = repository.update(
+        task_id=str(created["id"]),
+        event_id="event-1",
+        owner_id="owner",
+        title="Finalize agenda",
+        description="",
+        due_at=None,
+        assignee_participant_id=None,
+    )
+    assert updated is not None
+    completed = repository.set_completed(
+        task_id=str(created["id"]),
+        event_id="event-1",
+        owner_id="owner",
+        completed=True,
+    )
+    assert completed is not None
+    assert transaction_states == [True, True, True]
