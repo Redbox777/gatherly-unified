@@ -90,3 +90,17 @@ test("calendar keeps the selected day aligned when navigating months", () => {
   assert.match(heading, /28/);
   assert.match(findAll(container, "calendar-month-title")[0].textContent, /2027/);
 });
+
+
+test("calendar switches to the month of an adjacent-day selection", () => {
+  const Calendar = loadCalendar();
+  const container = new MockElement("section");
+  const calendar = Calendar.create({ container, formatTime: () => "" });
+  calendar.render([]);
+  const adjacentDay = findAll(container, "calendar-day").find(day =>
+    day.className.includes("outside-month") && day.textContent === "30"
+  );
+  adjacentDay.click();
+  assert.match(findAll(container, "calendar-month-title")[0].textContent, /ноябрь 2026/);
+  assert.match(findAll(container, "calendar-selected")[0].children[0].textContent, /30/);
+});
