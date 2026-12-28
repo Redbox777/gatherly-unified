@@ -9,6 +9,8 @@ from app.application.auth_sessions_service import AuthSessionsService
 from app.application.authentication_service import AuthenticationService
 from app.application.email_verification_service import EmailVerificationService
 from app.application.events import EventsService
+from app.application.event_tasks_service import EventTasksService
+from app.application.notes_service import NotesService
 from app.application.participants import ParticipantsService
 from app.application.participant_invitations import ParticipantInvitationsService
 from app.application.password_reset_request_service import PasswordResetRequestService
@@ -92,9 +94,11 @@ class Dependencies:
         )
         self.email_sender = (email_sender_factory or _email_sender)()
         self.notifications = NotificationsRepository(connection)
-        self.notes = NotesRepository(connection)
+        self.notes_repository = NotesRepository(connection)
+        self.notes = NotesService(self.notes_repository)
         self.offline_sync = OfflineSyncRepository(connection)
-        self.event_tasks = EventTasksRepository(connection)
+        self.event_tasks_repository = EventTasksRepository(connection)
+        self.event_tasks = EventTasksService(self.event_tasks_repository)
         self.event_venues = EventVenuesRepository(connection)
         self.event_expenses = EventExpensesRepository(connection)
         self.event_expense_splits = EventExpenseSplitsRepository(connection)
