@@ -4,7 +4,10 @@ import pytest
 
 from app.infrastructure.database.connection import connect, migrate
 from app.infrastructure.database.erasure_ledger import AccountErasureLedger
-from app.infrastructure.database.personal_notes_repository import PersonalNotesRepository
+from app.infrastructure.database.personal_notes_repository import (
+    PersonalNoteVersionConflict,
+    PersonalNotesRepository,
+)
 from app.infrastructure.database.privacy_repository import PrivacyRepository
 
 
@@ -48,10 +51,12 @@ def test_personal_note_crud_is_owner_scoped_and_versioned(tmp_path):
         assert updated is not None
         assert updated["version"] == 2
         assert updated["body"] == ""
-        assert repository.update(
-            note_id=created["id"], owner_id="owner-a", expected_version=1,
-            title="Stale", body="", note_date=None, now=NOW,
-        ) is None
+        with pytest.raises(PersonalNoteVersionConflict) as conflict:
+            repository.update(
+                note_id=created["id"], owner_id="owner-a", expected_version=1,
+                title="Stale", body="", note_date=None, now=NOW,
+            )
+        assert conflict.value.current_version == 2
         assert repository.update(
             note_id=created["id"], owner_id="owner-b", expected_version=2,
             title="Intrusion", body="", note_date=None, now=NOW,
