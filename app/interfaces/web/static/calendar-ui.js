@@ -85,6 +85,9 @@
         const dayEvents = eventsByDate.get(key) || [];
         const day = button(String(date.getDate()), "calendar-day", () => {
           selectedDate = key;
+          if (date.getMonth() !== visibleMonth.getMonth() || date.getFullYear() !== visibleMonth.getFullYear()) {
+            visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+          }
           draw();
         });
         if (date.getMonth() !== visibleMonth.getMonth()) day.classList.add("outside-month");
