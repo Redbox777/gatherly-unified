@@ -1,7 +1,10 @@
 """Private personal-note HTTP endpoints."""
 
 from collections.abc import Callable, Iterator
+import base64
+import binascii
 from datetime import UTC, datetime
+import json
 from typing import Annotated
 from uuid import UUID
 
@@ -34,12 +37,42 @@ def create_personal_notes_router(
         request: Request,
         deps: ServiceDependency,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> dict[str, object]:
         owner_id = _owner_id(request, deps)
-        return {
-            "items": deps.personal_notes.list_for_owner(owner_id=owner_id, limit=limit),
-            "limit": limit,
-        }
+        decoded_cursor: tuple[str, str] | None = None
+        if cursor is not None:
+            try:
+                padding = "=" * (-len(cursor) % 4)
+                raw = base64.b64decode(cursor + padding, altchars=b"-_", validate=True)
+                payload = json.loads(raw)
+                if (
+                    not isinstance(payload, dict)
+                    or set(payload) != {"updated_at", "id"}
+                    or not isinstance(payload["updated_at"], str)
+                    or not isinstance(payload["id"], str)
+                    or not payload["updated_at"]
+                    or not payload["id"]
+                ):
+                    raise ValueError("Invalid cursor")
+                decoded_cursor = (payload["updated_at"], payload["id"])
+            except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                raise HTTPException(status_code=422, detail="Invalid pagination cursor")
+
+        records = deps.personal_notes.list_for_owner(
+            owner_id=owner_id, limit=limit + 1, cursor=decoded_cursor
+        )
+        has_more = len(records) > limit
+        items = records[:limit]
+        next_cursor = None
+        if has_more and items:
+            last = items[-1]
+            raw_cursor = json.dumps(
+                {"updated_at": last["updated_at"], "id": last["id"]},
+                separators=(",", ":"),
+            ).encode()
+            next_cursor = base64.urlsafe_b64encode(raw_cursor).decode().rstrip("=")
+        return {"items": items, "next_cursor": next_cursor, "limit": limit}
 
     @router.get("/personal-notes/{note_id}")
     def get_personal_note(
