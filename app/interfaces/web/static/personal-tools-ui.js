@@ -283,12 +283,12 @@
         if (task.checklist?.length) {
           const checklist = document.createElement("ul");
           checklist.className = "personal-task-checklist-list";
-          task.checklist.forEach(item => {
+          task.checklist.forEach((item, index) => {
             const row = document.createElement("li");
             const itemCheck = document.createElement("input");
             itemCheck.type = "checkbox";
             itemCheck.checked = Boolean(item.completed);
-            itemCheck.setAttribute("aria-label", item.title);
+            itemCheck.setAttribute("aria-label", "Пункт " + (index + 1) + ": " + item.title);
             const itemTitle = document.createElement("span");
             itemTitle.textContent = item.title;
             if (item.completed) itemTitle.className = "completed";
