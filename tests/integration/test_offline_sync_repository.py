@@ -289,3 +289,48 @@ def test_concurrent_duplicate_requests_apply_once(tmp_path) -> None:
         ).fetchone()[0] == 1
     finally:
         verify.close()
+
+
+def test_offline_sync_reuses_note_and_task_domain_rules(database, monkeypatch) -> None:
+    import app.infrastructure.database.offline_sync_repository as offline_sync_module
+
+    _, connection = database
+    repository = OfflineSyncRepository(connection)
+    note_calls = []
+    task_calls = []
+    original_note_rule = offline_sync_module.normalize_note
+    original_task_rule = offline_sync_module.normalize_task_text
+
+    def track_note_rule(*, content: str, visibility: str):
+        note_calls.append((content, visibility))
+        return original_note_rule(content=content, visibility=visibility)
+
+    def track_task_rule(*, title: str, description: str):
+        task_calls.append((title, description))
+        return original_task_rule(title=title, description=description)
+
+    monkeypatch.setattr(offline_sync_module, "normalize_note", track_note_rule)
+    monkeypatch.setattr(offline_sync_module, "normalize_task_text", track_task_rule)
+
+    note_status, note_result = _command(
+        repository,
+        payload={"content": "  Offline note  ", "visibility": "shared"},
+    )
+    assert note_status == 201
+    assert note_calls == [("Offline note", "shared")]
+    assert connection.execute(
+        "SELECT content FROM event_notes"
+    ).fetchone()[0] == "Offline note"
+
+    task_status, task_result = _command(
+        repository,
+        revision=3,
+        kind="task.create",
+        payload={"title": "  Offline task  ", "description": "  Details  "},
+    )
+    assert task_status == 201
+    assert task_calls == [("Offline task", "Details")]
+    assert connection.execute(
+        "SELECT title, description FROM event_tasks"
+    ).fetchone() == ("Offline task", "Details")
+    assert task_result["revision"] == note_result["revision"] + 1
