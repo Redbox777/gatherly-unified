@@ -138,6 +138,8 @@ class PersonalNoteRequest(BaseModel):
 
 
 class UpdatePersonalNoteRequest(PersonalNoteRequest):
+    body: str = Field(max_length=20000)
+    note_date: str | None = Field(max_length=10)
     expected_version: int = Field(ge=1, strict=True)
 
 
@@ -163,7 +165,17 @@ class PersonalTaskRequest(BaseModel):
     depends_on_ids: list[UUID] = Field(default_factory=list, max_length=100)
 
 
-class UpdatePersonalTaskRequest(PersonalTaskRequest):
+class UpdatePersonalTaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(max_length=20000)
+    due_on: str | None = Field(max_length=10)
+    completed: bool
+    priority: str = Field(pattern="^(urgent|high|normal|low)$")
+    tags: list[str] = Field(max_length=10)
+    checklist: list[PersonalTaskChecklistItemRequest] = Field(max_length=50)
+    depends_on_ids: list[UUID] = Field(max_length=100)
     expected_version: int = Field(ge=1, strict=True)
 
 
