@@ -29,6 +29,7 @@ import { migrateSnapshot } from "./src/domain/MavikaMigrations";
 import { createMavikaId } from "./src/domain/MavikaIds";
 import { MAVIKA_TABS, MAVIKA_SHARED_MODULES } from "./src/navigation/MavikaNavigation";
 import { MAVIKA_LIGHT_THEME, MAVIKA_DARK_THEME } from "./src/theme/MavikaDesignSystem";
+import FriendsScreen from "./src/screens/FriendsScreen";
 
 const THEMES = { light: MAVIKA_LIGHT_THEME, emerald: MAVIKA_DARK_THEME };
 
@@ -77,6 +78,7 @@ export default function App() {
   const [storageError, setStorageError] = useState(null);
   const [activeTab, setActiveTab] = useState("home");
   const [activeSpace, setActiveSpace] = useState("personal");
+  const [activeSharedModule, setActiveSharedModule] = useState(null);
   useEffect(() => {
     setSearchQuery("");
     setCategoryFilter("");
@@ -665,7 +667,9 @@ export default function App() {
     </>
   );
 
-  const renderSharedSpace = () => (
+  const renderSharedSpace = () => {
+    if (activeSharedModule === "friends") return <FriendsScreen theme={theme} onBack={() => setActiveSharedModule(null)} />;
+    return (
     <>
       <View style={[styles.sharedHero, { backgroundColor: theme.hero }]}>
         <View style={styles.sharedHeroTop}>
@@ -688,7 +692,7 @@ export default function App() {
       <SectionTitle eyebrow="СТРУКТУРА" title="Общие разделы" theme={theme} />
       <View style={styles.sharedModulesGrid}>
         {MAVIKA_SHARED_MODULES.map(module => (
-          <View key={module.key} style={[styles.sharedModuleCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
+          <Pressable key={module.key} onPress={() => module.key === "friends" ? setActiveSharedModule("friends") : null} accessibilityRole="button" accessibilityLabel={"Открыть раздел " + module.title} disabled={module.key !== "friends"} style={[styles.sharedModuleCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line, opacity: module.key === "friends" ? 1 : 0.82 }]}>
             <View>
               <View style={[styles.sharedModuleIcon, { backgroundColor: theme.primarySoft }]}>
                 <MavikaIcon name={module.icon} size={20} color={theme.primary} />
@@ -697,7 +701,7 @@ export default function App() {
               <Text style={[styles.sharedModuleCopy, { color: theme.muted }]}>{module.description}</Text>
             </View>
             <Text style={[styles.sharedModuleStatus, { color: theme.primary }]}>СЛЕДУЮЩИЙ ЭТАП</Text>
-          </View>
+          </Pressable>
         ))}
       </View>
       <View style={[styles.sharedLinkNote, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
@@ -707,7 +711,8 @@ export default function App() {
         </Text>
       </View>
     </>
-  );
+    );
+  };
 
   const renderCalendar = () => {
     const year = calendarDate.getFullYear();
