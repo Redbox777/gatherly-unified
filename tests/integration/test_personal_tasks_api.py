@@ -77,6 +77,14 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
         assert dependent_task["depends_on_ids"] == [prerequisite_id]
 
         assert owner.get("/personal-tasks").json()["items"][0]["id"] == dependent_id
+        first_page = owner.get("/personal-tasks?limit=1").json()
+        assert len(first_page["items"]) == 1
+        assert first_page["next_cursor"] is not None
+        second_page = owner.get(
+            f"/personal-tasks?limit=1&cursor={first_page['next_cursor']}"
+        ).json()
+        assert len(second_page["items"]) == 1
+        assert first_page["items"][0]["id"] != second_page["items"][0]["id"]
         assert owner.get(f"/personal-tasks/{dependent_id}").status_code == 200
         assert other.get("/personal-tasks").json()["items"] == []
         assert other.get(f"/personal-tasks/{dependent_id}").status_code == 404
