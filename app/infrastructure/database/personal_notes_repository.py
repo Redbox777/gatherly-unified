@@ -8,6 +8,14 @@ from app.domain.personal_notes import normalize_personal_note
 from app.infrastructure.database.connection import transaction
 
 
+class PersonalNoteVersionConflict(Exception):
+    """Raised when an update targets an older personal-note version."""
+
+    def __init__(self, current_version: int) -> None:
+        super().__init__("Personal note has changed")
+        self.current_version = current_version
+
+
 class PersonalNotesRepository:
     """Persist personal notes with SQL-enforced owner isolation."""
 
@@ -68,6 +76,14 @@ class PersonalNotesRepository:
             title=title, body=body, note_date=note_date
         )
         with transaction(self._connection):
+            current = self._connection.execute(
+                "SELECT version FROM personal_notes WHERE id = ? AND owner_id = ?",
+                (note_id, owner_id),
+            ).fetchone()
+            if current is None:
+                return None
+            if int(current["version"]) != expected_version:
+                raise PersonalNoteVersionConflict(int(current["version"]))
             cursor = self._connection.execute(
                 """UPDATE personal_notes
                    SET title = ?, body = ?, note_date = ?, version = version + 1,
