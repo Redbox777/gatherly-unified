@@ -267,7 +267,7 @@
         const priority = document.createElement("span");
         const priorityLabels = {
           urgent: "Срочный",
-          high: "Высокий,
+          high: "Высокий",
           normal: "Обычный",
           low: "Низкий"
         };
