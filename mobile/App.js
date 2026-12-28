@@ -22,7 +22,7 @@ import {
   useWindowDimensions
 } from "react-native";
 import * as Notifications from "expo-notifications";
-import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, SpaceSwitcher, MavikaIcon } from "./src/components/MavikaUI";
+import { BrandMark, ActionButton, SectionTitle, formatMeetingDate, MeetingCard, EmptyState, TabButton, SpaceSwitcher, MavikaIcon, GlassSurface } from "./src/components/MavikaUI";
 import { styles } from "./src/theme/MavikaStyles";
 import { loadLocalData, saveLocalData, diagnoseLocalRepository } from "./src/storage/MavikaLocalRepository";
 import { migrateSnapshot } from "./src/domain/MavikaMigrations";
@@ -588,7 +588,7 @@ export default function App() {
 
     const report = {
       createdAt: new Date().toISOString(),
-      appVersion: "0.4.0-build-17",
+      appVersion: "0.4.0-build-18",
       checks,
       totals: { meetings: data.meetings.length, notes: data.notes.length, tasks: data.tasks.length, relations: collections.reduce((n, item) => n + (Array.isArray(item.relatedIds) ? item.relatedIds.length : 0), 0) }
     };
@@ -638,7 +638,7 @@ export default function App() {
       <SectionTitle eyebrow="ВАШ РИТМ" title="Ближайшие встречи" theme={theme} action="Все ›" onAction={() => setActiveTab("meetings")} />
       {upcomingMeetings(data.meetings).length ? upcomingMeetings(data.meetings).slice(0, 2).map(meeting => <MeetingCard key={meeting.occurrenceKey} meeting={meeting} theme={theme} onPress={() => setSelectedMeeting(data.meetings.find(item => item.id === meeting.seriesId) || meeting)} />) : <EmptyState title="Пока нет встреч" copy="Создай первую встречу — она сохранится на устройстве." theme={theme} action="Создать встречу" onAction={() => openForm("meeting")} />}
 
-      <View style={[styles.pikaCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.pikaCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <View style={[styles.pikaAvatar, { backgroundColor: theme.primarySoft }]}>
           <BrandMark theme={theme} small />
         </View>
@@ -654,7 +654,7 @@ export default function App() {
         accessibilityRole="button"
         accessibilityLabel="Открыть Наше пространство"
         onPress={() => setActiveSpace("shared")}
-        style={({ pressed }) => [styles.sharedSpaceCard, { backgroundColor: theme.surface, borderColor: theme.line }, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.sharedSpaceCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }, pressed && styles.pressed]}
       >
         <View style={styles.sharedSpaceTop}>
           <Text style={[styles.pikaTitle, { color: theme.ink }]}>Наше пространство</Text>
@@ -688,7 +688,7 @@ export default function App() {
       <SectionTitle eyebrow="СТРУКТУРА" title="Общие разделы" theme={theme} />
       <View style={styles.sharedModulesGrid}>
         {MAVIKA_SHARED_MODULES.map(module => (
-          <View key={module.key} style={[styles.sharedModuleCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <View key={module.key} style={[styles.sharedModuleCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
             <View>
               <View style={[styles.sharedModuleIcon, { backgroundColor: theme.primarySoft }]}>
                 <MavikaIcon name={module.icon} size={20} color={theme.primary} />
@@ -700,7 +700,7 @@ export default function App() {
           </View>
         ))}
       </View>
-      <View style={[styles.sharedLinkNote, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.sharedLinkNote, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.sharedModuleTitle, { color: theme.ink }]}>Связь с личным пространством</Text>
         <Text style={[styles.sharedModuleCopy, { color: theme.muted }]}>
           Встречи, заметки, задачи и материалы смогут связываться между пространствами через явный выбор доступа. Пока данные остаются локальными: ничего не отправляется в сеть и не становится общим автоматически.
@@ -745,7 +745,7 @@ export default function App() {
     return (
       <>
         <SectionTitle eyebrow="ПЛАНИРОВАНИЕ" title="Календарь" theme={theme} />
-        <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
           <View style={styles.calendarHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel="Предыдущий месяц" style={styles.calendarArrow} onPress={() => changeMonth(-1)}>
               <MavikaIcon name="previous" size={22} color={theme.primary} />
@@ -806,7 +806,7 @@ export default function App() {
         ))}
         {dayTasks.length ? <SectionTitle eyebrow="ЗАДАЧИ" title="Сроки на этот день" theme={theme} /> : null}
         {dayTasks.map(task => (
-          <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
             <View style={styles.taskMainRow}>
               <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
                 <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
@@ -873,7 +873,7 @@ export default function App() {
         {visibleNotes.length ? visibleNotes.map(note => {
           const related = getRelatedTitles(note);
           return (
-            <View key={note.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <View key={note.id} style={[styles.card, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
               <Text style={[styles.cardTitle, { color: theme.ink }]}>{note.title}</Text>
               {note.category ? <Text style={[styles.smallMeta,{color:theme.primary}]}>{note.category}</Text> : null}
               {(note.attachments || []).map(attachment => <Pressable key={attachment.id} onPress={() => previewAttachment(attachment)}><Text style={[styles.textLink,{color:theme.primary}]}>{attachment.name}</Text></Pressable>)}
@@ -913,7 +913,7 @@ export default function App() {
         {visibleTasks.length ? visibleTasks.map(task => {
           const related = getRelatedTitles(task);
           return (
-            <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+            <View key={task.id} style={[styles.taskCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
               <View style={styles.taskMainRow}>
                 <Pressable accessibilityRole="checkbox" accessibilityLabel={task.title} accessibilityState={{ checked: task.done }} onPress={() => toggleTask(task.id)} style={styles.taskCheckTouch}>
                   <View style={[styles.taskCheck, { borderColor: task.done ? theme.primary : theme.muted, backgroundColor: task.done ? theme.primary : "transparent" }]}>
@@ -945,7 +945,7 @@ export default function App() {
   const renderProfile = () => (
     <>
       <SectionTitle eyebrow="ПРОФИЛЬ И ПАРАМЕТРЫ" title="Моё пространство" theme={theme} />
-      <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.profileCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <View style={[styles.profileAvatar, { backgroundColor: theme.primarySoft }]}><BrandMark theme={theme} /></View>
         <TextInput
           value={data.profile.displayName}
@@ -964,7 +964,7 @@ export default function App() {
       </View>
 
       <Text style={[styles.settingsLabel, { color: theme.muted }]}>ОФОРМЛЕНИЕ</Text>
-      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Рабочий стол</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Выбери цветовую среду MAVIKA.</Text>
         <View style={styles.themeChoices}>
@@ -978,7 +978,7 @@ export default function App() {
       </View>
 
       <Text style={[styles.settingsLabel, { color: theme.muted }]}>УВЕДОМЛЕНИЯ</Text>
-      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Напоминания</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Локальные уведомления планируются за 30 минут до встречи и на 09:00 в день срока задачи. Android может задержать доставку из-за энергосбережения и системных ограничений.</Text>
         <Pressable onPress={async () => {
@@ -1033,18 +1033,18 @@ export default function App() {
       </View>
 
       <Text style={[styles.settingsLabel, { color: theme.muted }]}>АККАУНТ И ДАННЫЕ</Text>
-      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Локальный режим</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Регистрация, почта, облако и совместная работа отключены. Профиль существует только на этом устройстве.</Text>
         <ActionButton label="Подробнее" onPress={showAccountInfo} theme={theme} secondary />
       </View>
-      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Резервная копия</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Создавай переносимую зашифрованную копию с отдельным паролем. Она не привязана к ключу текущей установки. Пароль нельзя восстановить — сохрани его отдельно.</Text>
         <ActionButton label="Создать резервную копию" onPress={exportBackup} theme={theme} secondary />
         <ActionButton label="Восстановить из копии" onPress={() => setShowRestore(true)} theme={theme} secondary />
       </View>
-      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Диагностика и безопасность</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Проверка хранилища, структуры, уникальности ID, связей, дат, профиля и формирования резервной копии. Отчёт отдельно показывает ограничения локальной защиты.</Text>
         <ActionButton label="Запустить полную диагностику" onPress={runDiagnostics} theme={theme} secondary />
@@ -1056,7 +1056,7 @@ export default function App() {
           <ActionButton label="Поделиться отчётом" onPress={shareDiagnosticReport} theme={theme} secondary />
         </> : null}
       </View>
-      <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.settingCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line }]}>
         <Text style={[styles.settingTitle, { color: theme.ink }]}>Демо-данные</Text>
         <Text style={[styles.bodyCopy, { color: theme.muted }]}>Можно вернуть исходные примеры встреч, заметок и задач.</Text>
         <ActionButton label="Сбросить демо-данные" onPress={resetDemo} theme={theme} secondary />
@@ -1068,7 +1068,7 @@ export default function App() {
           <Text style={[styles.smallMeta,{color:theme.muted}]}>{new Date(entry.at).toLocaleString("ru-RU")}</Text>
         </View>) : <Text style={[styles.bodyCopy,{color:theme.muted}]}>Изменения записей будут отображаться здесь.</Text>}
       </View>
-      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 17 · локальная версия</Text>
+      <Text style={[styles.versionText, { color: theme.muted }]}>MAVIKA · 0.4.0 · Build 18 · локальная версия</Text>
     </>
   );
 
@@ -1104,7 +1104,7 @@ export default function App() {
 
       <View style={styles.workspace}>
         {activeSpace === "personal" && isTablet ? (
-          <View style={[styles.sideNav, { backgroundColor: theme.surface, borderRightColor: theme.line }]}>
+          <View style={[styles.sideNav, { backgroundColor: theme.glassCard || theme.surface, borderRightColor: theme.glassBorder || theme.line }]}>
             <Text style={[styles.sideNavCaption, { color: theme.muted }]}>ПРОСТРАНСТВО</Text>
             {MAVIKA_TABS.map(({ key, icon, label }) => (
               <Pressable key={key} onPress={() => setActiveTab(key)} style={[styles.sideNavItem, activeTab === key && { backgroundColor: theme.primarySoft }]}>
@@ -1118,7 +1118,7 @@ export default function App() {
             </View>
           </View>
         ) : null}
-        <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.mainScroll} contentContainerStyle={[styles.content, !isTablet && activeSpace === "personal" && styles.mobileContent, isTablet && styles.tabletContent]} showsVerticalScrollIndicator={false}>
           {activeSpace === "shared" ? renderSharedSpace() : (
             activeTab === "home" ? renderHome() :
             activeTab === "meetings" ? renderMeetings() :
@@ -1134,10 +1134,10 @@ export default function App() {
       </View>
 
       {activeSpace === "personal" && !isTablet ? (
-        <View style={[styles.tabBarDock, { backgroundColor: theme.background }]}>
-          <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.line, shadowColor: theme.shadow }]}>
+        <View style={[styles.tabBarDock, { backgroundColor: "transparent" }]}>
+          <GlassSurface theme={theme} style={[styles.tabBar, { shadowColor: theme.shadow }]} intensity={58}>
             {MAVIKA_TABS.map(({ key, icon, label }) => <TabButton key={key} label={label} icon={icon} active={activeTab === key} onPress={() => setActiveTab(key)} theme={theme} />)}
-          </View>
+          </GlassSurface>
         </View>
       ) : null}
 
@@ -1237,7 +1237,7 @@ export default function App() {
             <Text style={[styles.modalTitle, { color: theme.ink }]}>Выбери запись</Text>
             <ScrollView>
               {(linkPicker ? data[collectionKey(linkPicker.targetType)] : []).map(item => (
-                <Pressable key={item.id} onPress={() => linkRecords(linkPicker.sourceType, linkPicker.sourceId, linkPicker.targetType, item.id)} style={[styles.linkChoice, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+                <Pressable key={item.id} onPress={() => linkRecords(linkPicker.sourceType, linkPicker.sourceId, linkPicker.targetType, item.id)} style={[styles.linkChoice, { borderColor: theme.glassBorder || theme.line, backgroundColor: theme.glassCard || theme.surface }]}>
                   <Text style={[styles.cardTitle, { color: theme.ink }]}>{item.title}</Text>
                   <Text style={[styles.smallMeta, { color: theme.muted }]}>{linkPicker.targetType === "meeting" ? "Встреча" : linkPicker.targetType === "note" ? "Заметка" : "Задача"}</Text>
                 </Pressable>
