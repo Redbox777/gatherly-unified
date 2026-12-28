@@ -481,10 +481,12 @@ def test_failed_restore_preserves_committed_wal_data_in_existing_target(
         connection.commit()
         wal_path = Path(str(destination) + "-wal")
         wal_snapshot = wal_path.read_bytes()
+        main_snapshot = destination.read_bytes()
     finally:
         connection.close()
 
-    # Simulate a crash-left WAL containing committed frames but no live connection.
+    # Simulate a crash: restore the pre-checkpoint main file plus committed WAL frames.
+    destination.write_bytes(main_snapshot)
     Path(str(destination) + "-wal").write_bytes(wal_snapshot)
     Path(str(destination) + "-shm").unlink(missing_ok=True)
 
