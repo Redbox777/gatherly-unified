@@ -150,8 +150,8 @@ test("personal tools create notes and tasks, render checklist and localized prio
   });
 
   assert.equal(tasks.length, 1);
-  assert.deepEqual(tasks[0].tags, ["Workshop", "Focus"]);
-  assert.deepEqual(tasks[0].checklist.map(item => item.title), ["Buy wood", "Check glass"]);
+  assert.equal(JSON.stringify(tasks[0].tags), JSON.stringify(["Workshop", "Focus"]));
+  assert.equal(JSON.stringify(tasks[0].checklist.map(item => item.title)), JSON.stringify(["Buy wood", "Check glass"]));
   const taskCard = elements.get("personal-tasks-list").children[0];
   const taskMain = taskCard.children[1];
   const meta = taskMain.children.find(child => child.className === "task-meta");
