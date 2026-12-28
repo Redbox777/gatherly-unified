@@ -43,7 +43,6 @@ def test_auth_migration_creates_account_identity_and_session_tables(tmp_path) ->
             "push_deliveries",
             "notification_worker_leases",
             "personal_notes",
-            "personal_notes",
         } <= tables
 
         token_columns = {
