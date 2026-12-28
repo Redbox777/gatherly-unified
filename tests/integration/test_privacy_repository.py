@@ -195,3 +195,68 @@ def test_account_export_returns_none_for_missing_user(tmp_path) -> None:
         ) is None
     finally:
         connection.close()
+
+def test_account_export_uses_one_snapshot_during_concurrent_writes(
+    tmp_path, monkeypatch
+) -> None:
+    database_path = tmp_path / "privacy-export-snapshot.sqlite3"
+    connection = connect(database_path)
+    concurrent_connection = connect(database_path)
+    try:
+        connection.execute("PRAGMA journal_mode = WAL")
+        migrate(connection)
+        connection.execute(
+            "INSERT INTO users(id, created_at) VALUES (?, ?)",
+            ("snapshot-user", NOW),
+        )
+        connection.execute(
+            """INSERT INTO auth_identities(
+                id, user_id, provider, provider_subject, password_hash,
+                verified_at, created_at
+            ) VALUES (?, ?, 'email', ?, ?, ?, ?)""",
+            (
+                "snapshot-identity",
+                "snapshot-user",
+                "snapshot@example.test",
+                "not-exported-hash",
+                NOW,
+                NOW,
+            ),
+        )
+        connection.commit()
+
+        repository = PrivacyRepository(connection)
+        original_rows = repository._rows
+        concurrent_write_done = False
+
+        def delete_identity_before_first_related_read(query, parameters):
+            nonlocal concurrent_write_done
+            if not concurrent_write_done:
+                concurrent_connection.execute(
+                    "DELETE FROM auth_identities WHERE id = ?",
+                    ("snapshot-identity",),
+                )
+                concurrent_connection.commit()
+                concurrent_write_done = True
+            return original_rows(query, parameters)
+
+        monkeypatch.setattr(repository, "_rows", delete_identity_before_first_related_read)
+
+        exported = repository.export_user_data(user_id="snapshot-user")
+
+        assert exported is not None
+        assert exported["identities"] == [
+            {
+                "provider": "email",
+                "provider_subject": "snapshot@example.test",
+                "verified_at": NOW,
+                "created_at": NOW,
+            }
+        ]
+        assert concurrent_connection.execute(
+            "SELECT COUNT(*) FROM auth_identities WHERE id = ?",
+            ("snapshot-identity",),
+        ).fetchone()[0] == 0
+    finally:
+        concurrent_connection.close()
+        connection.close()
