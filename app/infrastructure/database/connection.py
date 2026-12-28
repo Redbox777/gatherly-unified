@@ -740,6 +740,15 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         """,
     ),
     (
+        28,
+        """
+        CREATE TABLE pending_account_erasures (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            recorded_at TEXT NOT NULL
+        );
+        """,
+    ),
+    (
         27,
         """
         CREATE TABLE personal_tasks (
