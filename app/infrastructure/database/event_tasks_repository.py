@@ -110,7 +110,7 @@ class EventTasksRepository:
                 (
                     normalized_title,
                     normalized_description,
-                    due_at,
+                    normalized_due_at,
                     assignee_participant_id,
                     task_id,
                     event_id,

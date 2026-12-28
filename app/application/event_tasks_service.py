@@ -63,7 +63,7 @@ class EventTasksService:
             owner_id=owner_id,
             title=normalized_title,
             description=normalized_description,
-            due_at=due_at,
+            due_at=normalized_due_at,
             assignee_participant_id=assignee_participant_id,
         )
 
