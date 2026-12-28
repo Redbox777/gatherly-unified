@@ -309,6 +309,7 @@
         edit.type = "button";
         edit.textContent = "Изменить";
         edit.addEventListener("click", () => {
+          taskDependencies.replaceChildren();
           state.editingTask = task;
           taskTitle.value = task.title;
           taskDescription.value = task.description || "";
