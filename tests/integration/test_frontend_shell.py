@@ -33,6 +33,7 @@ def test_frontend_assets_are_served_by_fastapi(tmp_path) -> None:
         manifest = client.get("/manifest.webmanifest")
         service_worker = client.get("/service-worker.js")
         pwa_script = client.get("/pwa.js")
+        personal_tools = client.get("/personal-tools-ui.js")
         offline_store = client.get("/offline-store.js")
         offline = client.get("/offline.html")
         pwa_icon = client.get("/icon.svg")
@@ -98,7 +99,11 @@ def test_frontend_assets_are_served_by_fastapi(tmp_path) -> None:
     assert 'id="pwa-install-button"' in homepage.text
     assert 'id="connection-status"' in homepage.text
     assert "navigator.onLine" in pwa_script.text
-    assert "Новые изменения не синхронизируются" in pwa_script.text
+    assert "Личные заметки и задачи требуют подключения к сети." in pwa_script.text
+    assert personal_tools.status_code == 200
+    assert "GatherlyPersonalToolsUI" in personal_tools.text
+    assert 'id="personal-tools"' in homepage.text
+    assert "personal-tools-ui.js" in service_worker.text
     assert offline.status_code == 200
     assert "Нет подключения" in offline.text
     assert "onclick=" not in offline.text
