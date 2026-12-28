@@ -519,6 +519,37 @@ def test_restore_rejects_unrecognized_encrypted_format_without_overwriting_targe
     assert not list(restored.parent.glob(".gatherly-restore-*.tmp"))
 
 
+def test_restore_aborts_without_removing_wal_sidecars_when_checkpoint_is_busy(
+    tmp_path, monkeypatch
+) -> None:
+    import app.infrastructure.database.backup as backup_module
+
+    destination = tmp_path / "destination.sqlite3"
+    _create_database(destination)
+    wal_path = Path(str(destination) + "-wal")
+    shm_path = Path(str(destination) + "-shm")
+    wal_path.write_bytes(b"committed-wal-frames")
+    shm_path.write_bytes(b"shared-memory-state")
+
+    class BusyCheckpointConnection:
+        def execute(self, statement):
+            assert statement == "PRAGMA wal_checkpoint(TRUNCATE)"
+            return (1, 3, 0)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        backup_module.sqlite3, "connect", lambda path, timeout: BusyCheckpointConnection()
+    )
+
+    with pytest.raises(sqlite3.OperationalError, match="Could not checkpoint"):
+        backup_module._prepare_destination_for_replace(destination)
+
+    assert wal_path.read_bytes() == b"committed-wal-frames"
+    assert shm_path.read_bytes() == b"shared-memory-state"
+
+
 def test_failed_restore_preserves_committed_wal_data_in_existing_target(
     tmp_path, monkeypatch
 ) -> None:
