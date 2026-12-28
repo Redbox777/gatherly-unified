@@ -23,14 +23,31 @@ class PersonalNotesRepository:
         self._connection = connection
 
     def list_for_owner(
-        self, *, owner_id: str, limit: int = 50
+        self,
+        *,
+        owner_id: str,
+        limit: int = 50,
+        cursor: tuple[str, str] | None = None,
     ) -> list[dict[str, object]]:
-        rows = self._connection.execute(
-            """SELECT id, title, body, note_date, version, created_at, updated_at
-               FROM personal_notes WHERE owner_id = ?
-               ORDER BY updated_at DESC, id DESC LIMIT ?""",
-            (owner_id, limit),
-        ).fetchall()
+        if not 1 <= limit <= 101:
+            raise ValueError("Personal note page limit must be between 1 and 101")
+        if cursor is None:
+            rows = self._connection.execute(
+                """SELECT id, title, body, note_date, version, created_at, updated_at
+                   FROM personal_notes WHERE owner_id = ?
+                   ORDER BY updated_at DESC, id DESC LIMIT ?""",
+                (owner_id, limit),
+            ).fetchall()
+        else:
+            updated_at, note_id = cursor
+            rows = self._connection.execute(
+                """SELECT id, title, body, note_date, version, created_at, updated_at
+                   FROM personal_notes
+                   WHERE owner_id = ?
+                     AND (updated_at < ? OR (updated_at = ? AND id < ?))
+                   ORDER BY updated_at DESC, id DESC LIMIT ?""",
+                (owner_id, updated_at, updated_at, note_id, limit),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     def get(self, *, note_id: str, owner_id: str) -> dict[str, object] | None:
