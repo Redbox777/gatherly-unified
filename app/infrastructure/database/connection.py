@@ -877,6 +877,23 @@ def migrate(connection: sqlite3.Connection) -> None:
 
 
 @contextmanager
+def read_transaction(connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Run a consistent read without reserving SQLite writer slot.
+
+    Deferred BEGIN still gives multi-query reads a stable snapshot, but unlike
+    BEGIN IMMEDIATE it allows another connection to begin a write transaction.
+    """
+    if connection.in_transaction:
+        raise RuntimeError("Cannot start a transaction while another is active")
+    try:
+        connection.execute("BEGIN")
+        yield connection
+        connection.commit()
+    except BaseException:
+        connection.rollback()
+        raise
+
+@contextmanager
 def transaction(connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """Run a group of database operations atomically.
 
