@@ -219,9 +219,23 @@ class PrivacyRepository:
             return False
         # Do not hold SQLite's global writer lock while waiting for off-host
         # storage. The tombstone is durable before the destructive transaction.
+        recorded_at = datetime.now(UTC)
         erasure_ledger.record_deletion(
-            user_id=user_id, deleted_at=datetime.now(UTC)
+            user_id=user_id, deleted_at=recorded_at
         )
+        # Commit the access-denial marker independently from destructive erasure.
+        # If erasure rolls back or the process crashes, every request connection
+        # can still reject the account until startup replays the durable tombstone.
+        with transaction(self._connection):
+            self._connection.execute(
+                """INSERT INTO pending_account_erasures(user_id, recorded_at)
+                   VALUES (?, ?)
+                   ON CONFLICT(user_id) DO NOTHING""",
+                (
+                    user_id,
+                    recorded_at.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+                ),
+            )
         with transaction(self._connection):
             return self._erase_user_account_in_transaction(user_id)
 
