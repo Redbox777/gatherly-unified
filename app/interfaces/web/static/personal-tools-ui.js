@@ -32,7 +32,9 @@
       notesCursor: null,
       tasksCursor: null,
       editingNote: null,
-      editingTask: null
+      editingTask: null,
+      loadingNotes: false,
+      loadingTasks: false
     };
 
     const message = (container, className, text) => {
@@ -147,9 +149,12 @@
     };
 
     const loadNotes = async (append = false) => {
+      if (state.loadingNotes || (append && !state.notesCursor)) return;
+      state.loadingNotes = true;
+      notesMore.disabled = true;
       if (!append) state.notesCursor = null;
       const query = new URLSearchParams({ limit: "20" });
-      if (append && state.notesCursor) query.set("cursor", state.notesCursor);
+      if (append) query.set("cursor", state.notesCursor);
       try {
         const page = await api("/personal-notes?" + query.toString());
         state.notes = append ? state.notes.concat(page.items) : page.items;
@@ -159,6 +164,9 @@
       } catch (error) {
         if (!append) message(notesList, "notes-empty", error.message);
         noteStatus.textContent = error.message;
+      } finally {
+        state.loadingNotes = false;
+        notesMore.disabled = false;
       }
     };
 
@@ -257,7 +265,13 @@
         const due = document.createElement("span");
         due.textContent = task.due_on || "Без срока";
         const priority = document.createElement("span");
-        priority.textContent = "Приоритет: " + task.priority;
+        const priorityLabels = {
+          urgent: "Срочный",
+          high: "Высокий,
+          normal: "Обычный",
+          low: "Низкий"
+        };
+        priority.textContent = "Приоритет: " + (priorityLabels[task.priority] || "Обычный");
         meta.append(due, priority);
         main.append(meta);
         if (task.tags?.length) {
@@ -348,9 +362,12 @@
     };
 
     const loadTasks = async (append = false) => {
+      if (state.loadingTasks || (append && !state.tasksCursor)) return;
+      state.loadingTasks = true;
+      tasksMore.disabled = true;
       if (!append) state.tasksCursor = null;
       const query = new URLSearchParams({ limit: "20" });
-      if (append && state.tasksCursor) query.set("cursor", state.tasksCursor);
+      if (append) query.set("cursor", state.tasksCursor);
       try {
         const page = await api("/personal-tasks?" + query.toString());
         state.tasks = append ? state.tasks.concat(page.items) : page.items;
@@ -360,6 +377,9 @@
       } catch (error) {
         if (!append) message(tasksList, "tasks-empty", error.message);
         taskStatus.textContent = error.message;
+      } finally {
+        state.loadingTasks = false;
+        tasksMore.disabled = false;
       }
     };
 
