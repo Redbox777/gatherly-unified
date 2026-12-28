@@ -1,0 +1,111 @@
+import * as SecureStore from "expo-secure-store";
+
+export const MAVIKA_API_URL = "https://mavika-api-test.onrender.com";
+const SESSION_KEY = "mavika.native.session.v1";
+
+async function readSession() {
+  return SecureStore.getItemAsync(SESSION_KEY);
+}
+
+async function request(path, { method = "GET", body, session, allow401 = false } = {}) {
+  const headers = { Accept: "application/json", Origin: MAVIKA_API_URL };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (session) headers.Authorization = `Bearer ${session}`;
+  let response;
+  try {
+    response = await fetch(`${MAVIKA_API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  } catch {
+    throw new Error("Не удалось связаться с сервером. Проверь интернет-соединение.");
+  }
+  if (response.status === 401 && allow401) return null;
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const payload = await response.json();
+      detail = payload.detail || payload.message || "";
+    } catch {}
+    const messages = {
+      401: "Сессия истекла. Войди снова.",
+      403: "Сервер отклонил запрос по правилам безопасности.",
+      404: "Пользователь или запрос не найден.",
+      409: "Такой запрос уже существует или действие уже выполнено.",
+      429: "Слишком много запросов. Попробуй позже.",
+      503: "Сервис временно недоступен."
+    };
+    throw new Error(detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+export async function activateAccount(username, promoCode) {
+  let response;
+  try {
+    response = await fetch(`${MAVIKA_API_URL}/mavika/auth/activate`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Origin: MAVIKA_API_URL
+      },
+      body: JSON.stringify({
+        username: username.trim(),
+        promo_code: promoCode.trim()
+      })
+    });
+  } catch {
+    throw new Error("Не удалось связаться с сервером. Проверь интернет-соединение.");
+  }
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const payload = await response.json();
+      detail = payload.detail || "";
+    } catch {}
+    const messages = {
+      401: "Неверный или уже использованный код приглашения.",
+      409: "Это имя уже занято или код уже использован.",
+      422: "Проверь имя: от 3 до 32 символов."
+    };
+    throw new Error(detail || messages[response.status] || `Не удалось активировать аккаунт: HTTP ${response.status}`);
+  }
+  const account = await response.json();
+  if (!account.access_token) throw new Error("Сервер не выдал токен доступа.");
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
+  });
+  return account;
+}
+
+export async function getSessionProfile() {
+  const session = await readSession();
+  if (!session) return null;
+  const profile = await request("/mavika/auth/me", { session, allow401: true });
+  if (!profile) await SecureStore.deleteItemAsync(SESSION_KEY);
+  return profile;
+}
+
+export async function signOut() {
+  await SecureStore.deleteItemAsync(SESSION_KEY);
+}
+
+async function authenticated(path, options = {}) {
+  const session = await readSession();
+  if (!session) throw new Error("Сначала войди в аккаунт.");
+  return request(path, { ...options, session });
+}
+
+export const mavikaApi = {
+  myProfile: () => authenticated("/mavika/auth/me"),
+  findUser: id => authenticated(`/mavika/users/${encodeURIComponent(id)}`),
+  sendRequest: id => authenticated("/mavika/friend-requests", { method: "POST", body: { mavika_id: id } }),
+  friends: () => authenticated("/mavika/friends"),
+  requests: direction => authenticated(`/mavika/friend-requests?direction=${direction}`),
+  accept: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}/accept`, { method: "POST" }),
+  decline: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  removeFriend: id => authenticated(`/mavika/friends/${encodeURIComponent(id)}`, { method: "DELETE" })
+};
