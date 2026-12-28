@@ -144,7 +144,7 @@ test("personal tools create notes and tasks, render checklist and localized prio
   elements.get("personal-task-due-on").value = "2026-12-29";
   elements.get("personal-task-priority").value = "high";
   elements.get("personal-task-tags").value = "Workshop, Focus";
-  elements.get("personal-task-checklist").value = "Buy wood\\nCheck glass";
+  elements.get("personal-task-checklist").value = "Buy wood\nCheck glass";
   await elements.get("personal-task-form").dispatch("submit", {
     preventDefault() {}
   });
