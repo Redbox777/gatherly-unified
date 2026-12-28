@@ -21,6 +21,7 @@
   <script src="./participants-ui.js" defer></script>
   <script src="./notes-ui.js" defer></script>
   <script src="./tasks-ui.js" defer></script>
+  <script src="./personal-tools-ui.js" defer></script>
   <script src="./notifications-ui.js" defer></script>
   <script src="./finance-ui.js" defer></script>
   <script src="./app.js" defer></script>
@@ -66,6 +67,7 @@
       <nav class="nav-list">
         <a class="nav-link active" href="#overview" aria-current="page"><svg class="ui-icon nav-icon" aria-hidden="true"><use href="#icon-home"></use></svg>Обзор</a>
         <a class="nav-link" href="#meetings"><svg class="ui-icon nav-icon" aria-hidden="true"><use href="#icon-calendar"></use></svg>Мои встречи</a>
+        <a class="nav-link" href="#personal-tools"><svg class="ui-icon nav-icon" aria-hidden="true"><use href="#icon-notes"></use></svg>Мои заметки и задачи</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-bird"><svg class="magpie-mark" viewBox="0 0 160 160" aria-hidden="true"><use href="#magpie-mark"></use></svg></div>
@@ -124,6 +126,62 @@
             <svg class="magpie-mark" viewBox="0 0 160 160" role="img" aria-label="Стилизованная сорока Gatherly"><use href="#magpie-mark"></use></svg>
             <span class="art-orbit orbit-one"></span><span class="art-orbit orbit-two"></span>
             <span class="art-caption">Вместе получается больше</span>
+          </div>
+        </section>
+
+        <section class="section-block personal-tools-section" id="personal-tools">
+          <div class="section-heading">
+            <div><p class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО</p><h2>Мои заметки и задачи</h2></div>
+            <p class="personal-tools-intro">Личные записи доступны только вам и не привязаны к встречам.</p>
+          </div>
+          <div class="personal-tools-grid">
+            <section class="notes-panel" aria-labelledby="personal-notes-heading">
+              <div class="participants-heading"><h3 id="personal-notes-heading">Мои заметки</h3><span id="personal-notes-count">0</span></div>
+              <div id="personal-notes-list" class="notes-list" aria-live="polite"><p class="notes-empty">Загружаем личные заметки…</p></div>
+              <button type="button" class="text-button personal-more-button" id="personal-notes-more" hidden>Загрузить ещё заметки</button>
+              <form id="personal-note-form" class="note-form personal-note-form">
+                <label for="personal-note-title">Название</label>
+                <input id="personal-note-title" name="title" type="text" maxlength="100" required placeholder="Например, идея для мастерской">
+                <label for="personal-note-date">Дата заметки</label>
+                <input id="personal-note-date" name="note_date" type="date">
+                <label for="personal-note-body">Текст</label>
+                <textarea id="personal-note-body" name="body" maxlength="20000" rows="4" placeholder="Запишите мысль, план или наблюдение…"></textarea>
+                <div class="personal-form-actions">
+                  <button type="button" class="secondary-button" id="personal-note-cancel" hidden>Отмена</button>
+                  <button type="submit" class="primary-button" id="personal-note-save">Сохранить заметку</button>
+                </div>
+                <p class="participant-status" id="personal-note-status" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+
+            <section class="tasks-panel" aria-labelledby="personal-tasks-heading">
+              <div class="participants-heading"><h3 id="personal-tasks-heading">Мои задачи</h3><span id="personal-tasks-count">0</span></div>
+              <div id="personal-tasks-list" class="tasks-list" aria-live="polite"><p class="tasks-empty">Загружаем личные задачи…</p></div>
+              <button type="button" class="text-button personal-more-button" id="personal-tasks-more" hidden>Загрузить ещё задачи</button>
+              <form id="personal-task-form" class="task-form personal-task-form">
+                <label for="personal-task-title">Название</label>
+                <input id="personal-task-title" name="title" type="text" maxlength="100" required placeholder="Например, подготовить материалы">
+                <label for="personal-task-description">Описание</label>
+                <textarea id="personal-task-description" name="description" maxlength="20000" rows="2" placeholder="Подробности задачи…"></textarea>
+                <div class="personal-task-fields">
+                  <div><label for="personal-task-due-on">Срок</label><input id="personal-task-due-on" name="due_on" type="date"></div>
+                  <div><label for="personal-task-priority">Приоритет</label><select id="personal-task-priority" name="priority"><option value="normal">Обычный</option><option value="low">Низкий</option><option value="high">Высокий</option><option value="urgent">Срочный</option></select></div>
+                </div>
+                <label for="personal-task-tags">Теги через запятую</label>
+                <input id="personal-task-tags" name="tags" type="text" maxlength="420" placeholder="Дом, мастерская, покупки">
+                <label for="personal-task-checklist">Чек-лист — один пункт на строку</label>
+                <textarea id="personal-task-checklist" name="checklist" rows="3" placeholder="Подготовить инструменты&#10;Проверить размеры"></textarea>
+                <label for="personal-task-dependencies">Зависит от других задач</label>
+                <select id="personal-task-dependencies" name="depends_on_ids" multiple size="3" aria-describedby="personal-task-dependencies-help"></select>
+                <p class="form-hint" id="personal-task-dependencies-help">Чтобы увидеть больше задач для выбора, загрузите следующую страницу списка.</p>
+                <label class="personal-task-completed-label" for="personal-task-completed"><input id="personal-task-completed" type="checkbox"> Задача выполнена</label>
+                <div class="personal-form-actions">
+                  <button type="button" class="secondary-button" id="personal-task-cancel" hidden>Отмена</button>
+                  <button type="submit" class="primary-button" id="personal-task-save">Добавить задачу</button>
+                </div>
+                <p class="participant-status" id="personal-task-status" role="status" aria-live="polite"></p>
+              </form>
+            </section>
           </div>
         </section>
 
