@@ -27,6 +27,7 @@
           "enableRemoteNotifications": false
         }
       ]
-    ]
+    ],
+    "description": "MAVIKA 0.4.0 — Android test build 18"
   }
 }
