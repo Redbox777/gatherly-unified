@@ -708,6 +708,43 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         END;
         """,
     ),
+
+    (
+        25,
+        """
+        CREATE TABLE mavika_profiles (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            mavika_id TEXT NOT NULL UNIQUE
+                CHECK (mavika_id GLOB 'MVK-[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]'),
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE mavika_friend_requests (
+            id TEXT PRIMARY KEY,
+            sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (sender_id <> recipient_id),
+            UNIQUE(sender_id, recipient_id)
+        );
+        CREATE INDEX idx_mavika_friend_requests_recipient
+            ON mavika_friend_requests(recipient_id, status, created_at);
+        CREATE INDEX idx_mavika_friend_requests_sender
+            ON mavika_friend_requests(sender_id, status, created_at);
+
+        CREATE TABLE mavika_friendships (
+            user_low_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_high_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY(user_low_id, user_high_id),
+            CHECK (user_low_id < user_high_id)
+        );
+        CREATE INDEX idx_mavika_friendships_high
+            ON mavika_friendships(user_high_id);
+        """,
+    ),
 )
 
 
