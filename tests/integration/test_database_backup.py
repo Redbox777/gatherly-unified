@@ -357,6 +357,48 @@ def test_restore_rejects_tampered_erasure_ledger_without_overwriting_target(
 
 
 
+
+def test_restore_cli_does_not_require_backup_key_for_plaintext_snapshot(
+    tmp_path, monkeypatch
+) -> None:
+    import base64
+    import sys
+
+    import app.infrastructure.database.backup as backup_module
+
+    backup = tmp_path / "plain.sqlite3"
+    backup.write_bytes(b"SQLite plaintext snapshot")
+    destination = tmp_path / "restored.sqlite3"
+    captured = {}
+
+    monkeypatch.setenv(
+        "GATHERLY_ERASURE_LEDGER_KEY",
+        base64.b64encode(b"l" * 32).decode("ascii"),
+    )
+    monkeypatch.setenv("GATHERLY_ERASURE_LEDGER_PATH", str(tmp_path / "ledger"))
+    monkeypatch.delenv("GATHERLY_BACKUP_ENCRYPTION_KEY", raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "gatherly-backup",
+            "restore",
+            str(backup),
+            str(destination),
+            "--confirm-application-stopped",
+        ],
+    )
+    monkeypatch.setattr(
+        backup_module,
+        "restore_database",
+        lambda *args, **kwargs: captured.update(kwargs),
+    )
+
+    backup_module.main()
+
+    assert captured["encryption_key"] is None
+    assert captured["confirm_application_stopped"] is True
+
 def test_restore_replays_committed_account_merge_against_pre_merge_backup(tmp_path) -> None:
     source = tmp_path / "live.sqlite3"
     backup_path = tmp_path / "backups" / "before-merge.sqlite3"
