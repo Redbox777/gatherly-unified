@@ -387,13 +387,19 @@
       event.preventDefault();
       if (!taskTitle.value.trim()) return;
       const task = state.editingTask;
-      const oldChecklist = new Map(
-        (task?.checklist || []).map(item => [item.title, Boolean(item.completed)])
-      );
+      const oldChecklist = new Map();
+      (task?.checklist || []).forEach(item => {
+        const states = oldChecklist.get(item.title) || [];
+        states.push(Boolean(item.completed));
+        oldChecklist.set(item.title, states);
+      });
       const checklist = taskChecklist.value.split(/\r?\n/)
         .map(title => title.trim())
         .filter(Boolean)
-        .map(title => ({ title, completed: oldChecklist.get(title) || false }));
+        .map(title => ({
+          title,
+          completed: oldChecklist.get(title)?.shift() ?? false
+        }));
       const payload = {
         title: taskTitle.value,
         description: taskDescription.value,
