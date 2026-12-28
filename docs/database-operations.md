@@ -124,8 +124,43 @@ Current migration history:
 | 19 | Opt-in Telegram notification delivery state |
 | 20 | Telegram consent timestamp and text version |
 | 21 | Encrypted Web Push subscriptions, deliveries, and consent |
+| 22 | Notification worker leases |
+| 23 | Notification delivery retry scheduling and indexes |
+| 24 | Event synchronization revisions, idempotency receipts, and revision triggers |
+| 25 | Structured client diagnostics on bug reports |
 
 There is no automatic destructive rollback path. For a faulty migration, stop writes, restore a verified backup when data recovery is required, or add a forward-only corrective migration after assessing data impact.
+
+
+## Offline synchronization transaction model
+
+Offline commands are applied by `OfflineSyncRepository`, which owns one
+`BEGIN IMMEDIATE` transaction per command. Keep the following operations in that
+same transaction: live session validation, event authorization, idempotency lookup,
+base-revision comparison, domain mutation, resulting-revision read, and insertion
+of the idempotency receipt. A failure at any point must roll back both the domain
+write and its receipt.
+
+The `event_sync_state` row is maintained by database triggers. Revisions advance
+when an event's owner/title/start time changes, a participant is added/updated/
+removed, or a note, task, or venue is inserted/updated/deleted. Offline clients
+submit the revision they last observed. A stale revision is rejected with a
+conflict response; clients must refresh before retrying.
+
+Idempotency receipts are scoped to the authenticated user and operation ID and
+store the canonical payload hash plus the original response. Repeating the same
+operation ID with the same payload returns the stored response without applying
+the mutation again. Reusing the ID with a different payload is rejected. Live
+session and event membership/ownership authorization is checked before a stored
+response is replayed, so a revoked session or removed participant cannot use an
+old receipt to regain access.
+
+Do not route these commands through repository methods that open their own
+transactions. The offline-sync repository intentionally performs its allowlisted
+SQL mutations directly so authorization, revision checks, writes, and idempotency
+remain atomic. When adding a new synchronized entity or mutation, update the
+revision triggers and add tests for stale revisions, duplicate replay, rollback,
+authorization changes, and concurrent duplicate submissions.
 
 ## Main-branch protection
 
