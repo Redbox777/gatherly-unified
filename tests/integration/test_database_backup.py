@@ -267,6 +267,8 @@ def test_restore_rejects_foreign_key_violations_without_overwriting_target(
         )
 
     assert _event_title(destination) == "Keep this data"
+    assert not list(destination.parent.glob(".gatherly-restore-*.tmp"))
+    assert not list(destination.parent.glob(".gatherly-restore-staged-*.tmp"))
 
 def test_restore_replays_account_erasure_before_replacing_database(tmp_path) -> None:
     source = tmp_path / "live.sqlite3"
