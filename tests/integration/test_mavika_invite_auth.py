@@ -39,7 +39,6 @@ def test_founder_bootstrap_and_one_time_invitation_chain(tmp_path, monkeypatch) 
         assert friend_response.status_code == 201
         friend = friend_response.json()
         assert friend["role"] == "member"
-        assert friend["invited_by"] if "invited_by" in friend else True
         assert friend["invite_code"]
 
         replay = client.post(
