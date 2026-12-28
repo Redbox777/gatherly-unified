@@ -106,7 +106,10 @@ def test_frontend_assets_are_served_by_fastapi(tmp_path) -> None:
     assert "GatherlyPersonalToolsUI" in personal_tools.text
     assert 'id="personal-tools"' in homepage.text
     assert "personal-tools-ui.js" in service_worker.text
-    assert homepage.text.index('src="./personal-tools-ui.js"') < homepage.text.index('src="./app.js"')
+    assert (
+        homepage.text.index('src="./personal-tools-ui.js"')
+        < homepage.text.index('src="./app.js"')
+    )
     personal_ids = set(re.findall(r'byId\("([^"]+)"\)', personal_tools.text))
     document_ids = re.findall(r'\bid="([^"]+)"', homepage.text)
     assert len(document_ids) == len(set(document_ids)), "HTML element IDs must be unique"
