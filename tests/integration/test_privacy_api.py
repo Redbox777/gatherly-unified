@@ -3,11 +3,13 @@ import base64
 import json
 import subprocess
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app.interfaces.web.http_api as http_api
 from app.infrastructure.database.connection import connect, migrate
 from app.infrastructure.database.erasure_ledger import AccountErasureLedger
+from app.infrastructure.database.privacy_repository import PrivacyRepository
 from app.interfaces.web.constants import SESSION_COOKIE
 from app.interfaces.web.http_api import create_app
 
@@ -237,3 +239,58 @@ def test_account_export_requires_authentication(tmp_path, monkeypatch) -> None:
         response = client.get("/account/export")
 
     assert response.status_code == 401
+
+def test_startup_recovers_deletion_interrupted_after_tombstone_commit(
+    tmp_path, monkeypatch
+) -> None:
+    ledger_directory = tmp_path / "erasure-ledger"
+    monkeypatch.setenv("GATHERLY_ERASURE_LEDGER_PATH", str(ledger_directory))
+    monkeypatch.setenv(
+        "GATHERLY_ERASURE_LEDGER_KEY",
+        base64.urlsafe_b64encode(b"e" * 32).decode("ascii"),
+    )
+    database_path = tmp_path / "interrupted-account-deletion.sqlite3"
+    connection = connect(database_path)
+    try:
+        migrate(connection)
+        connection.execute(
+            "INSERT INTO users(id, created_at) VALUES (?, ?)",
+            ("interrupted-delete-user", "2026-11-14T00:00:00Z"),
+        )
+        connection.commit()
+
+        repository = PrivacyRepository(connection)
+        ledger = AccountErasureLedger(ledger_directory, b"e" * 32)
+
+        def simulate_process_failure(user_id: str) -> bool:
+            raise RuntimeError("simulated failure after durable tombstone")
+
+        monkeypatch.setattr(
+            repository, "_erase_user_account_in_transaction", simulate_process_failure
+        )
+        with pytest.raises(RuntimeError, match="simulated failure"):
+            repository.delete_user_account(
+                user_id="interrupted-delete-user",
+                erasure_ledger=ledger,
+            )
+
+        # The SQLite transaction rolled back, while the independent tombstone survived.
+        assert connection.execute(
+            "SELECT COUNT(*) FROM users WHERE id = ?",
+            ("interrupted-delete-user",),
+        ).fetchone()[0] == 1
+        assert len(ledger.load_events()) == 1
+    finally:
+        connection.close()
+
+    # A new application process replays the tombstone before serving requests.
+    create_app(database_path)
+
+    verification = connect(database_path)
+    try:
+        assert verification.execute(
+            "SELECT COUNT(*) FROM users WHERE id = ?",
+            ("interrupted-delete-user",),
+        ).fetchone()[0] == 0
+    finally:
+        verification.close()
