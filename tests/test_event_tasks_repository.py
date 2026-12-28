@@ -244,3 +244,75 @@ def test_task_mutations_read_their_result_before_releasing_write_lock(repository
     )
     assert completed is not None
     assert transaction_states == [True, True, True]
+
+
+
+def test_task_assignment_validation_is_serialized_with_participant_removal(tmp_path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from app.infrastructure.database.connection import connect
+
+    path = tmp_path / "concurrent-tasks.sqlite3"
+    setup = connect(path)
+    migrate(setup)
+    now = datetime.now(UTC).isoformat()
+    setup.execute("INSERT INTO users(id, created_at) VALUES (?, ?)", ("owner", now))
+    setup.execute(
+        "INSERT INTO events(id, owner_id, title, created_at) VALUES (?, ?, ?, ?)",
+        ("event-1", "owner", "Planning", now),
+    )
+    setup.execute(
+        "INSERT INTO event_participants(id, event_id, display_name, added_at) "
+        "VALUES (?, ?, ?, ?)",
+        ("participant-1", "event-1", "Alex", now),
+    )
+    setup.commit()
+
+    existing = EventTasksRepository(setup).create(
+        event_id="event-1",
+        owner_id="owner",
+        title="Existing assignment",
+        description="",
+        due_at=None,
+        assignee_participant_id="participant-1",
+        now=datetime.now(UTC),
+    )
+    assert existing is not None
+
+    worker_connection = connect(path)
+    worker_started = Event()
+    setup.execute("BEGIN IMMEDIATE")
+
+    def create_assigned_task():
+        worker_started.set()
+        return EventTasksRepository(worker_connection).create(
+            event_id="event-1",
+            owner_id="owner",
+            title="Concurrent assignment",
+            description="",
+            due_at=None,
+            assignee_participant_id="participant-1",
+            now=datetime.now(UTC),
+        )
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(create_assigned_task)
+            assert worker_started.wait(timeout=2)
+            setup.execute(
+                "DELETE FROM event_participants WHERE id = ?", ("participant-1",)
+            )
+            setup.commit()
+            with pytest.raises(ValueError, match="Assignee must belong to this event"):
+                future.result(timeout=7)
+
+        rows = setup.execute(
+            "SELECT id, assignee_participant_id FROM event_tasks ORDER BY created_at, id"
+        ).fetchall()
+        assert len(rows) == 1
+        assert rows[0]["id"] == existing["id"]
+        assert rows[0]["assignee_participant_id"] is None
+    finally:
+        worker_connection.close()
+        setup.close()
