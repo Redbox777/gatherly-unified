@@ -237,6 +237,35 @@ def test_invalid_coordinates_and_unknown_fields_are_rejected(database) -> None:
         _command(repository, payload={"content": "x", "visibility": "private", "user_id": "owner"})
 
 
+@pytest.mark.parametrize("visibility", [["private"], {"value": "private"}, None])
+def test_malformed_note_visibility_returns_validation_error(database, visibility) -> None:
+    _, connection = database
+    with pytest.raises(OfflineSyncError, match="visibility") as error:
+        _command(
+            OfflineSyncRepository(connection),
+            payload={"content": "Note", "visibility": visibility},
+        )
+    assert error.value.status_code == 422
+    assert connection.execute("SELECT COUNT(*) FROM event_notes").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("revision", [True, 1.5, "2", 0])
+def test_base_revision_must_be_a_positive_integer(database, revision) -> None:
+    _, connection = database
+    with pytest.raises(OfflineSyncError, match="positive integer") as error:
+        _command(OfflineSyncRepository(connection), revision=revision)
+    assert error.value.status_code == 422
+    assert connection.execute("SELECT COUNT(*) FROM event_notes").fetchone()[0] == 0
+
+
+def test_non_text_command_kind_returns_validation_error(database) -> None:
+    _, connection = database
+    with pytest.raises(OfflineSyncError, match="Command kind") as error:
+        _command(OfflineSyncRepository(connection), kind=42)
+    assert error.value.status_code == 422
+    assert connection.execute("SELECT COUNT(*) FROM event_notes").fetchone()[0] == 0
+
+
 def test_failed_idempotency_receipt_rolls_back_domain_write(database) -> None:
     _, connection = database
     connection.execute(
