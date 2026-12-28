@@ -41,7 +41,8 @@
   "overrides": {
     "css-select": "^7.0.0",
     "css-what": "^8.1.0",
-    "minimatch": "$minimatch"
+    "minimatch": "$minimatch",
+    "node-forge": "^1.4.7"
   },
   "devDependencies": {
     "minimatch": "11.0.10"
