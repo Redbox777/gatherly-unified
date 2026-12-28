@@ -136,7 +136,12 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
             f"/personal-tasks/{dependent_id}",
             json={
                 "title": "Build prototype",
+                "description": "",
+                "due_on": None,
                 "completed": True,
+                "priority": "normal",
+                "tags": [],
+                "checklist": [],
                 "depends_on_ids": [prerequisite_id],
                 "expected_version": 1,
             },
@@ -146,7 +151,20 @@ def test_personal_tasks_api_enforces_owner_dependencies_and_versions(
 
         stale = owner.patch(
             f"/personal-tasks/{prerequisite_id}",
-            json={"title": "Stale edit", "expected_version": 1},
+            json={
+                "title": "Stale edit",
+                "description": "Wood and glass",
+                "due_on": "2026-12-29",
+                "completed": True,
+                "priority": "high",
+                "tags": ["Workshop", "Focus"],
+                "checklist": [
+                    {"title": "Buy wood", "completed": True},
+                    {"title": "Check glass", "completed": True},
+                ],
+                "depends_on_ids": [],
+                "expected_version": 1,
+            },
         )
         assert stale.status_code == 409
         assert stale.json()["detail"]["current_version"] == 2
