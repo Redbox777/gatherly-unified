@@ -11,6 +11,7 @@ from app.application.email_verification_service import EmailVerificationService
 from app.application.events import EventsService
 from app.application.event_tasks_service import EventTasksService
 from app.application.notes_service import NotesService
+from app.application.personal_notes_service import PersonalNotesService
 from app.application.participants import ParticipantsService
 from app.application.participant_invitations import ParticipantInvitationsService
 from app.application.password_reset_request_service import PasswordResetRequestService
@@ -26,6 +27,7 @@ from app.infrastructure.database.event_expense_splits_repository import EventExp
 from app.infrastructure.database.event_finance_repository import EventFinanceRepository
 from app.infrastructure.database.event_venues_repository import EventVenuesRepository
 from app.infrastructure.database.notes_repository import NotesRepository
+from app.infrastructure.database.personal_notes_repository import PersonalNotesRepository
 from app.infrastructure.database.offline_sync_repository import OfflineSyncRepository
 from app.infrastructure.database.notifications_repository import NotificationsRepository
 from app.infrastructure.database.participant_invitations_repository import (
@@ -96,6 +98,8 @@ class Dependencies:
         self.notifications = NotificationsRepository(connection)
         self.notes_repository = NotesRepository(connection)
         self.notes = NotesService(self.notes_repository)
+        self.personal_notes_repository = PersonalNotesRepository(connection)
+        self.personal_notes = PersonalNotesService(self.personal_notes_repository)
         self.offline_sync = OfflineSyncRepository(connection)
         self.event_tasks_repository = EventTasksRepository(connection)
         self.event_tasks = EventTasksService(self.event_tasks_repository)
