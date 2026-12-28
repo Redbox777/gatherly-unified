@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from app.domain.event_tasks import normalize_task_text
 from app.infrastructure.database.event_tasks_repository import EventTasksRepository
 
 
@@ -27,11 +28,14 @@ class EventTasksService:
         assignee_participant_id: str | None,
         now: datetime,
     ) -> dict[str, object] | None:
+        normalized_title, normalized_description = normalize_task_text(
+            title=title, description=description
+        )
         return self._repository.create(
             event_id=event_id,
             owner_id=owner_id,
-            title=title,
-            description=description,
+            title=normalized_title,
+            description=normalized_description,
             due_at=due_at,
             assignee_participant_id=assignee_participant_id,
             now=now,
@@ -48,12 +52,15 @@ class EventTasksService:
         due_at: str | None,
         assignee_participant_id: str | None,
     ) -> dict[str, object] | None:
+        normalized_title, normalized_description = normalize_task_text(
+            title=title, description=description
+        )
         return self._repository.update(
             task_id=task_id,
             event_id=event_id,
             owner_id=owner_id,
-            title=title,
-            description=description,
+            title=normalized_title,
+            description=normalized_description,
             due_at=due_at,
             assignee_participant_id=assignee_participant_id,
         )

@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime
 from uuid import uuid4
 
+from app.domain.event_tasks import normalize_task_text
 from app.infrastructure.database.connection import transaction
 
 
@@ -44,7 +45,7 @@ class EventTasksRepository:
         assignee_participant_id: str | None,
         now: datetime,
     ) -> dict[str, object] | None:
-        normalized_title, normalized_description = self._validate_text(
+        normalized_title, normalized_description = normalize_task_text(
             title=title, description=description
         )
         task_id = str(uuid4())
@@ -84,7 +85,7 @@ class EventTasksRepository:
         due_at: str | None,
         assignee_participant_id: str | None,
     ) -> dict[str, object] | None:
-        normalized_title, normalized_description = self._validate_text(
+        normalized_title, normalized_description = normalize_task_text(
             title=title, description=description
         )
         with transaction(self._connection):
@@ -157,16 +158,6 @@ class EventTasksRepository:
             (task_id, event_id, owner_id.strip()),
         ).fetchone()
         return self._serialize(row) if row is not None else None
-
-    @staticmethod
-    def _validate_text(*, title: str, description: str) -> tuple[str, str]:
-        normalized_title = title.strip()
-        normalized_description = description.strip()
-        if not normalized_title or len(normalized_title) > 160:
-            raise ValueError("Task title must contain 1 to 160 characters")
-        if len(normalized_description) > 2000:
-            raise ValueError("Task description is too long")
-        return normalized_title, normalized_description
 
     def _event_exists(self, *, event_id: str, owner_id: str) -> bool:
         return self._connection.execute(

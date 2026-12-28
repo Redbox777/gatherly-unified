@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime
 from uuid import uuid4
 
+from app.domain.notes import normalize_note
 from app.infrastructure.database.connection import transaction
 
 
@@ -41,11 +42,7 @@ class NotesRepository:
         self, *, event_id: str, author_id: str, content: str,
         visibility: str, now: datetime
     ) -> dict[str, object] | None:
-        normalized = content.strip()
-        if not normalized or len(normalized) > 5000:
-            raise ValueError("Note content must contain 1 to 5000 characters")
-        if visibility not in {"private", "shared"}:
-            raise ValueError("Unsupported note visibility")
+        normalized, visibility = normalize_note(content=content, visibility=visibility)
         note_id = str(uuid4())
         timestamp = self._format(now)
         with transaction(self._connection):
@@ -65,11 +62,7 @@ class NotesRepository:
         self, *, event_id: str, note_id: str, user_id: str,
         content: str, visibility: str, now: datetime
     ) -> dict[str, object] | None:
-        normalized = content.strip()
-        if not normalized or len(normalized) > 5000:
-            raise ValueError("Note content must contain 1 to 5000 characters")
-        if visibility not in {"private", "shared"}:
-            raise ValueError("Unsupported note visibility")
+        normalized, visibility = normalize_note(content=content, visibility=visibility)
         with transaction(self._connection):
             cursor = self._connection.execute(
                 """UPDATE event_notes
