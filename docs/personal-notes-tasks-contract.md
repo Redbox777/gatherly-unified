@@ -1,6 +1,6 @@
 # MAVIKA — контракт автономных заметок и задач
 
-**Статус:** проектный контракт для следующего этапа интеграции; не является миграцией и не изменяет текущую схему SQLite.  
+**Статус:** контракт реализован частично в серверной ветке: PersonalNote и PersonalTask получили отдельные таблицы, repositories, application services, owner-scoped API, экспорт и erasure coverage. Relations, frontend integration и offline sync остаются отдельными этапами.  
 **Ветка:** `refactor/notes-tasks-application-services`  
 **Основание:** `docs/prototype-notes-tasks-mapping.md`, HTML-прототип Modular vNext и аудит текущих repositories, privacy/export/erasure и offline-sync.
 
@@ -80,7 +80,7 @@
 
 **Пока запрещены:** personal↔event связи, ссылки на проекты и материалы, а также совместные ссылки между разными владельцами. Причина — у event objects другой ACL и event-level revision/offline semantics. Разрешить эти связи можно только после отдельной матрицы прав и определения того, какая сторона имеет право раскрывать существование и метаданные другой.
 
-## 6. API-контракт (предлагаемый)
+## 6. API-контракт (текущая реализация)
 
 - `GET /personal-notes`, `POST /personal-notes`
 - `GET /personal-notes/{note_id}`, `PATCH /personal-notes/{note_id}`, `DELETE /personal-notes/{note_id}`
@@ -89,10 +89,12 @@
 - Дочерние операции tasks (tags, checklist items, dependencies) должны иметь явные endpoints/use cases либо входить в один атомарный task update; не разрешать произвольное массовое изменение JSON.
 - Клиент не может назначать `owner_id`, `created_at`, `updated_at` или `version`.
 - PATCH принимает `expected_version`. Несовпадение возвращает 409 с безопасной информацией о текущей версии; сервер не делает молчаливый last-write-wins.
-- `GET /personal-notes` возвращает объект `{items, next_cursor, limit}`; `limit` по умолчанию 50, допустимый диапазон 1–100.
-- Пагинация keyset-based: сортировка `updated_at DESC, id DESC`; непрозрачный Base64URL cursor содержит оба значения последней записи страницы. Запрос с `cursor` продолжает выборку строго после этой пары. `next_cursor` равен null, когда следующей страницы нет.
+- `GET /personal-notes` и `GET /personal-tasks` возвращают объект `{items, next_cursor, limit}`; `limit` по умолчанию 50, допустимый диапазон 1–100.
+- Обе коллекции используют keyset pagination: сортировка `updated_at DESC, id DESC`; непрозрачный Base64URL cursor содержит оба значения последней записи страницы. `next_cursor` равен null, когда следующей страницы нет.
+- PATCH требует полный нормализованный snapshot объекта и `expected_version`; несовпадение версии возвращает 409. Отсутствующий или чужой объект возвращает 404.
+- Для завершения задачи с незавершёнными зависимостями возвращается 409 с `dependency_ids`.
 
-Точные response schemas, error codes и лимиты пагинации фиксируются в OpenAPI/API tests перед реализацией routes.
+Schemas, response shapes, error codes и лимиты зафиксированы в FastAPI routes и integration tests.
 
 ## 7. Удаление аккаунта, экспорт и резервное копирование
 
@@ -117,17 +119,17 @@
 1. Согласовать этот контракт и API schemas.
 2. Добавить domain validators и unit/property tests для date-only, лимитов, priority, tag normalization и DAG dependencies.
 3. Реализовать repositories и application services с owner-scoped SQL и транзакциями; сначала PersonalNote, затем PersonalTask.
-4. Подготовить append-only migration 26 с FK, CHECK, UNIQUE, indexes и cascade semantics. Перед миграцией покрыть upgrade с версии 25, failure atomicity и foreign_key_check.
-5. Расширить account export/erasure и backup/restore integration tests.
-6. Добавить authenticated API routes и OpenAPI contract tests.
+4. Добавлены append-only migration 26 (PersonalNote) и migration 27 (PersonalTask, tags, checklist items, dependencies) с FK, CHECK, UNIQUE, indexes и cascade semantics. Покрыты upgrade, failure atomicity и foreign_key_check.
+5. Account export/erasure и backup/restore integration tests расширены для личных заметок и задач.
+6. Добавлены authenticated API routes для PersonalNote и PersonalTask; integration tests проверяют owner-only ACL, version conflicts, пагинацию и блокировки зависимостей.
 7. Подключить HTML/UI блоки к API; локальное хранилище не становится источником истины.
 8. Связи личных объектов и offline sync включать отдельными проверяемыми подэтапами после базового CRUD.
 
-## 10. Что намеренно не входит в реализацию этого документа
+## 10. Что намеренно остаётся вне текущей реализации
 
-- Нет изменений SQLite schema и нет migration 26.
-- Нет routes, таблиц, repositories или UI изменений.
-- Нет изменения `EventNote`, `EventTask`, существующего event Offline Sync или `main`.
-- Нет общего sharing/ACL, project domain, materials domain или personal↔event links.
+- Нет UI-интеграции личных заметок и задач с HTML-прототипом; серверные API готовы как отдельный блок.
+- Нет общего sharing/ACL, передачи владения, project domain, materials domain и personal↔event links.
+- Нет подключения личных объектов к event Offline Sync; online API остаётся единственным серверным источником истины.
+- `EventNote`, `EventTask`, их ACL, revision model и текущий Offline Sync не расширялись личными объектами.
 
-Этот документ фиксирует рекомендуемый безопасный контракт и границы первой итерации. Следующий инженерный шаг после его ревью — доменные валидаторы и тесты контрактов; миграция остаётся отложенной до подтверждения контрактов.
+Следующий этап — подключение соответствующих UI-блоков к готовым API, затем отдельный проект relations и будущий user-scoped offline sync. `main` не изменялась.
