@@ -141,6 +141,32 @@ class UpdatePersonalNoteRequest(PersonalNoteRequest):
     expected_version: int = Field(ge=1, strict=True)
 
 
+class PersonalTaskChecklistItemRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    completed: bool = False
+
+
+class PersonalTaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=20000)
+    due_on: str | None = Field(default=None, max_length=10)
+    completed: bool = False
+    priority: str = Field(default="normal", pattern="^(urgent|high|normal|low)$")
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    checklist: list[PersonalTaskChecklistItemRequest] = Field(
+        default_factory=list, max_length=50
+    )
+    depends_on_ids: list[UUID] = Field(default_factory=list, max_length=100)
+
+
+class UpdatePersonalTaskRequest(PersonalTaskRequest):
+    expected_version: int = Field(ge=1, strict=True)
+
+
 class AcceptParticipantInvitationRequest(BaseModel):
     token: str = Field(min_length=1, max_length=512)
 
