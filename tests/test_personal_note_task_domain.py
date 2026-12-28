@@ -128,6 +128,21 @@ def test_task_dependencies_accept_acyclic_graph() -> None:
     ) == ("task-b",)
 
 
+def test_task_dependencies_support_chains_beyond_recursion_limit() -> None:
+    chain_length = 1_500
+    graph = {
+        f"task-{index}": [f"task-{index + 1}"]
+        for index in range(chain_length - 1)
+    }
+    graph[f"task-{chain_length - 1}"] = []
+
+    assert validate_task_dependencies(
+        task_id="root",
+        depends_on_ids=["task-0"],
+        graph=graph,
+    ) == ("task-0",)
+
+
 @pytest.mark.parametrize(
     ("task_id", "dependencies", "graph", "message"),
     [
