@@ -1,14 +1,14 @@
 """Persistence and authorization tests for event planning tasks."""
 
 from datetime import UTC, datetime
-from uuid import uuid4
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
+from app.application.event_tasks_service import EventTasksService
 from app.infrastructure.database.connection import connect, migrate
 from app.infrastructure.database.event_tasks_repository import EventTasksRepository
-from app.application.event_tasks_service import EventTasksService
 
 
 @pytest.fixture
