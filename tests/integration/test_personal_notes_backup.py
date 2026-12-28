@@ -29,6 +29,23 @@ def test_backup_restore_preserves_personal_notes_and_replays_erasure(tmp_path):
         connection.close()
 
     backup_database(source, backup)
+    preserved = tmp_path / "restored-preserved.sqlite3"
+    empty_ledger = AccountErasureLedger(tmp_path / "empty-ledger", b"e" * 32)
+    restore_database(
+        backup,
+        preserved,
+        confirm_application_stopped=True,
+        erasure_ledger=empty_ledger,
+    )
+    preserved_connection = connect(preserved)
+    try:
+        assert preserved_connection.execute(
+            "SELECT title FROM personal_notes WHERE owner_id = ?", ("backup-user",)
+        ).fetchone()["title"] == "Private backup note"
+        assert preserved_connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        preserved_connection.close()
+
     ledger = AccountErasureLedger(tmp_path / "ledger", b"z" * 32)
     ledger.record_deletion(
         user_id="backup-user",
