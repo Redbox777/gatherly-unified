@@ -38,6 +38,9 @@ def _now() -> str:
 def _user_id(request: Request, deps: Dependencies) -> str:
     """Resolve the current account from the existing authenticated session."""
     token = request.cookies.get(SESSION_COOKIE, "")
+    authorization = request.headers.get("authorization", "")
+    if not token and authorization.startswith("Bearer "):
+        token = authorization[7:].strip()
     user_id = deps.authentication.resolve_session(
         raw_token=token,
         now=datetime.now(UTC),
