@@ -458,3 +458,51 @@ def test_backup_fsyncs_directory_after_atomic_publish(
         ("fsync", destination.parent.resolve()),
     ]
     assert destination.is_file()
+
+def test_failed_restore_preserves_committed_wal_data_in_existing_target(
+    tmp_path, monkeypatch
+) -> None:
+    import app.infrastructure.database.backup as backup_module
+
+    source = tmp_path / "source.sqlite3"
+    destination = tmp_path / "destination.sqlite3"
+    backup = tmp_path / "backup.sqlite3"
+    _create_database(source, title="Replacement snapshot")
+    _create_database(destination, title="Old checkpointed value")
+
+    connection = connect(destination)
+    try:
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.execute(
+            "UPDATE events SET title = ? WHERE id = ?",
+            ("Keep committed WAL data", "event-1"),
+        )
+        connection.commit()
+        wal_path = Path(str(destination) + "-wal")
+        wal_snapshot = wal_path.read_bytes()
+    finally:
+        connection.close()
+
+    # Simulate a crash-left WAL containing committed frames but no live connection.
+    Path(str(destination) + "-wal").write_bytes(wal_snapshot)
+    Path(str(destination) + "-shm").unlink(missing_ok=True)
+
+    backup_database(source, backup)
+    original_replace = os.replace
+
+    def fail_final_publish(source_path, destination_path):
+        if Path(destination_path) == destination.resolve():
+            raise OSError("simulated failure publishing restored database")
+        original_replace(source_path, destination_path)
+
+    monkeypatch.setattr(backup_module.os, "replace", fail_final_publish)
+
+    with pytest.raises(OSError, match="simulated failure"):
+        restore_database(
+            backup,
+            destination,
+            confirm_application_stopped=True,
+            erasure_ledger=_ledger(tmp_path),
+        )
+
+    assert _event_title(destination) == "Keep committed WAL data"
