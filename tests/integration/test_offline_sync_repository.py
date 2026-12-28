@@ -261,7 +261,7 @@ def test_base_revision_must_be_a_positive_integer(database, revision) -> None:
 def test_non_text_command_kind_returns_validation_error(database) -> None:
     _, connection = database
     with pytest.raises(OfflineSyncError, match="Command kind") as error:
-        _command(OfflineSyncRepository(connection), kind=42)
+        _command(OfflineSyncRepository(connection), kind=42)  # type: ignore[arg-type]
     assert error.value.status_code == 422
     assert connection.execute("SELECT COUNT(*) FROM event_notes").fetchone()[0] == 0
 
