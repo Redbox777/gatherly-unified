@@ -5,6 +5,7 @@ import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "
 import { migrateSnapshot, CURRENT_SCHEMA_VERSION } from "../domain/MavikaMigrations";
 
 const DATABASE_NAME = "mavika-local.db";
+const DATABASE_SCHEMA_VERSION = 4;
 const LEGACY_KEYS = ["@mavika/local-space/encrypted/v1", "@mavika/local-space/v2", "@mavika/local-space/v1"];
 let databasePromise = null;
 
@@ -29,7 +30,7 @@ async function getDatabase() {
 async function migrateDatabase(db) {
   const row = await db.getFirstAsync("PRAGMA user_version");
   let version = Number(row?.user_version || 0);
-  if (version > CURRENT_SCHEMA_VERSION) {
+  if (version > DATABASE_SCHEMA_VERSION) {
     throw makeError("Локальная база создана более новой версией приложения. Запись заблокирована.", "MAVIKA_SCHEMA_NEWER");
   }
   if (version < 1) {
