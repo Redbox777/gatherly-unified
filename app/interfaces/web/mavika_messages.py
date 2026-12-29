@@ -4,8 +4,6 @@ Message bodies are transported over HTTPS and stored server-side for this MVP.
 This is not end-to-end encryption; clients must not advertise it as such.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable, Iterator
 import sqlite3
 from datetime import UTC, datetime
