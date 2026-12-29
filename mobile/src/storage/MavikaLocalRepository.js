@@ -5,7 +5,7 @@ import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "
 import { migrateSnapshot, CURRENT_SCHEMA_VERSION } from "../domain/MavikaMigrations";
 
 const DATABASE_NAME = "mavika-local.db";
-const DATABASE_SCHEMA_VERSION = 4;
+const DATABASE_SCHEMA_VERSION = 5;
 const LEGACY_KEYS = ["@mavika/local-space/encrypted/v1", "@mavika/local-space/v2", "@mavika/local-space/v1"];
 let databasePromise = null;
 
