@@ -18,7 +18,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.infrastructure.database.connection import transaction
+from app.infrastructure.database.mavika_postgres import mavika_transaction
 from app.interfaces.web.dependencies import Dependencies
 
 
@@ -63,7 +63,7 @@ def _create_invite(connection: sqlite3.Connection, creator_id: str) -> str:
 def _resolve_user(request: Request, deps: Dependencies) -> str:
     authorization = request.headers.get("authorization", "")
     token = authorization[7:].strip() if authorization.startswith("Bearer ") else ""
-    user_id = deps.authentication.resolve_session(
+    user_id = deps.mavika_authentication.resolve_session(
         raw_token=token, now=datetime.now(UTC)
     )
     if user_id is None:
@@ -101,8 +101,8 @@ def create_mavika_invite_auth_router(
         mavika_id = "MVK-" + "".join(secrets.choice(alphabet) for _ in range(6))
 
         try:
-            with transaction(deps.connection):
-                if deps.connection.execute(
+            with mavika_transaction(deps.mavika_connection):
+                if deps.mavika_connection.execute(
                     "SELECT 1 FROM mavika_accounts WHERE username_key = ?",
                     (username_key,),
                 ).fetchone():
@@ -110,19 +110,19 @@ def create_mavika_invite_auth_router(
 
                 # The invite's redeemed_by column references users(id), so the
                 # user row must exist before the one-time redemption update.
-                deps.connection.execute(
+                deps.mavika_connection.execute(
                     "INSERT INTO users(id, created_at) VALUES (?, ?)",
                     (user_id, now_text),
                 )
 
-                founder_exists = deps.connection.execute(
+                founder_exists = deps.mavika_connection.execute(
                     "SELECT 1 FROM mavika_accounts WHERE role = 'founder' LIMIT 1"
                 ).fetchone() is not None
                 invited_by: str | None = None
                 if founder_code and not founder_exists and hmac.compare_digest(code, founder_code):
                     role = "founder"
                 else:
-                    invite = deps.connection.execute(
+                    invite = deps.mavika_connection.execute(
                         """
                         SELECT id, created_by FROM mavika_invite_codes
                         WHERE code_hash = ? AND redeemed_at IS NULL
@@ -137,7 +137,7 @@ def create_mavika_invite_auth_router(
                         )
                     role = "member"
                     invited_by = str(invite["created_by"])
-                    redeemed = deps.connection.execute(
+                    redeemed = deps.mavika_connection.execute(
                         """
                         UPDATE mavika_invite_codes
                         SET redeemed_by = ?, redeemed_at = ?
@@ -151,7 +151,7 @@ def create_mavika_invite_auth_router(
                             detail="Invitation code was already used",
                         )
 
-                deps.connection.execute(
+                deps.mavika_connection.execute(
                     """
                     INSERT INTO mavika_accounts(
                         user_id, username, username_key, role, invited_by,
@@ -161,19 +161,19 @@ def create_mavika_invite_auth_router(
                     (user_id, username, username_key, role, invited_by,
                      password_hash, recovery_key_hash, now_text),
                 )
-                deps.connection.execute(
+                deps.mavika_connection.execute(
                     """
                     INSERT INTO mavika_profiles(user_id, mavika_id, created_at)
                     VALUES (?, ?, ?)
                     """,
                     (user_id, mavika_id, now_text),
                 )
-                invite_code = _create_invite(deps.connection, user_id)
+                invite_code = _create_invite(deps.mavika_connection, user_id)
         except sqlite3.IntegrityError:
             logger.exception("MAVIKA account activation failed due to a database constraint")
             raise HTTPException(status_code=409, detail="Account or invitation conflict") from None
 
-        session = deps.sessions.create(user_id=user_id, now=now)
+        session = deps.mavika_sessions.create(user_id=user_id, now=now)
         return {
             "user_id": user_id,
             "username": username,
@@ -194,7 +194,7 @@ def create_mavika_invite_auth_router(
         deps: Dependencies = ServiceDependency,
     ) -> dict[str, object]:
         user_id = _resolve_user(request, deps)
-        row = deps.connection.execute(
+        row = deps.mavika_connection.execute(
             """
             SELECT a.username, a.role, a.level, a.experience, p.mavika_id
             FROM mavika_accounts AS a
@@ -220,15 +220,15 @@ def create_mavika_invite_auth_router(
         deps: Dependencies = ServiceDependency,
     ) -> dict[str, str]:
         user_id = _resolve_user(request, deps)
-        if deps.connection.execute(
+        if deps.mavika_connection.execute(
             "SELECT 1 FROM mavika_accounts WHERE user_id = ?", (user_id,)
         ).fetchone() is None:
             raise HTTPException(status_code=404, detail="MAVIKA account not found")
-        with transaction(deps.connection):
+        with mavika_transaction(deps.mavika_connection):
             # Keep one active invitation per account. Issuing a replacement
             # immediately expires any older, unredeemed codes.
             now_text = _now()
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 """
                 UPDATE mavika_invite_codes
                 SET expires_at = ?
@@ -237,7 +237,7 @@ def create_mavika_invite_auth_router(
                 """,
                 (now_text, user_id, now_text),
             )
-            code = _create_invite(deps.connection, user_id)
+            code = _create_invite(deps.mavika_connection, user_id)
         return {"invite_code": code, "uses": "1"}
 
     return router
