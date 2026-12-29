@@ -147,7 +147,9 @@ def create_mavika_password_auth_router(
             raise HTTPException(status_code=401, detail="Session is no longer active")
 
     @router.get("/sessions")
-    def list_sessions(request: Request, deps: Dependencies = ServiceDependency) -> list[dict[str, object]]:
+    def list_sessions(
+        request: Request, deps: Dependencies = ServiceDependency
+    ) -> list[dict[str, object]]:
         user_id, _ = _user_id(request, deps)
         rows = deps.mavika_connection.execute(
             """SELECT id, created_at, expires_at, revoked_at FROM auth_sessions
