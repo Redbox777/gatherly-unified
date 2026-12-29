@@ -119,6 +119,12 @@ def test_authenticated_account_can_issue_a_fresh_one_time_invitation(
         assert invite_code.startswith("MVK-")
         assert issued.json()["uses"] == "1"
 
+        expired_previous = client.post(
+            "/mavika/auth/activate",
+            json={"username": "OldInviteUser", "promo_code": founder["invite_code"]},
+        )
+        assert expired_previous.status_code == 401
+
         member = client.post(
             "/mavika/auth/activate",
             json={"username": "InvitedMember", "promo_code": invite_code},
