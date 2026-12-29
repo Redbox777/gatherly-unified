@@ -141,6 +141,10 @@ export async function getSessionProfile() {
 }
 
 export async function signOut() {
+  const session = await readSession();
+  if (session) {
+    try { await request("/mavika/auth/logout", { method: "POST", session }); } catch {}
+  }
   await SecureStore.deleteItemAsync(SESSION_KEY);
   await SecureStore.deleteItemAsync(PROFILE_KEY);
 }
@@ -161,6 +165,8 @@ export const mavikaApi = {
   decline: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}`, { method: "DELETE" }),
   removeFriend: id => authenticated(`/mavika/friends/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createInvitation: () => authenticated("/mavika/invitations", { method: "POST" }),
+  sessions: () => authenticated("/mavika/auth/sessions"),
+  revokeSession: sessionId => authenticated(`/mavika/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
   conversations: () => authenticated("/mavika/conversations"),
   openDirectConversation: mavikaId => authenticated("/mavika/conversations/direct", {
     method: "POST", body: { mavika_id: mavikaId }
