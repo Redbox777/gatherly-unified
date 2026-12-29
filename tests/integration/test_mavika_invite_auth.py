@@ -23,6 +23,7 @@ def test_founder_bootstrap_and_one_time_invitation_chain(tmp_path, monkeypatch) 
             json={
                 "username": "Founder",
                 "promo_code": "founder-bootstrap-secret-2026",
+                "password": "test-password-long-enough-2026",
             },
         )
         assert founder_response.status_code == 201
@@ -35,6 +36,7 @@ def test_founder_bootstrap_and_one_time_invitation_chain(tmp_path, monkeypatch) 
         friend_response = client.post(
             "/mavika/auth/activate",
             json={"username": "FriendOne", "promo_code": founder["invite_code"]},
+                "password": "test-password-long-enough-2026",
         )
         assert friend_response.status_code == 201
         friend = friend_response.json()
@@ -44,12 +46,14 @@ def test_founder_bootstrap_and_one_time_invitation_chain(tmp_path, monkeypatch) 
         replay = client.post(
             "/mavika/auth/activate",
             json={"username": "FriendTwo", "promo_code": founder["invite_code"]},
+                "password": "test-password-long-enough-2026",
         )
         assert replay.status_code == 401
 
         third_response = client.post(
             "/mavika/auth/activate",
             json={"username": "FriendTwo", "promo_code": friend["invite_code"]},
+                "password": "test-password-long-enough-2026",
         )
         assert third_response.status_code == 201
         third = third_response.json()
@@ -81,11 +85,13 @@ def test_founder_bootstrap_code_cannot_create_second_founder(tmp_path, monkeypat
         first = client.post(
             "/mavika/auth/activate",
             json={"username": "FirstFounder", "promo_code": "founder-bootstrap-secret-2026"},
+                "password": "test-password-long-enough-2026",
         )
         assert first.status_code == 201
         second = client.post(
             "/mavika/auth/activate",
             json={"username": "SecondFounder", "promo_code": "founder-bootstrap-secret-2026"},
+                "password": "test-password-long-enough-2026",
         )
         assert second.status_code == 401
 
@@ -107,6 +113,7 @@ def test_authenticated_account_can_issue_a_fresh_one_time_invitation(
             json={
                 "username": "Founder",
                 "promo_code": "founder-bootstrap-secret-2026",
+                "password": "test-password-long-enough-2026",
             },
         )
         assert founder_response.status_code == 201
@@ -122,12 +129,14 @@ def test_authenticated_account_can_issue_a_fresh_one_time_invitation(
         expired_previous = client.post(
             "/mavika/auth/activate",
             json={"username": "OldInviteUser", "promo_code": founder["invite_code"]},
+                "password": "test-password-long-enough-2026",
         )
         assert expired_previous.status_code == 401
 
         member = client.post(
             "/mavika/auth/activate",
             json={"username": "InvitedMember", "promo_code": invite_code},
+                "password": "test-password-long-enough-2026",
         )
         assert member.status_code == 201
         assert member.json()["role"] == "member"
@@ -135,5 +144,6 @@ def test_authenticated_account_can_issue_a_fresh_one_time_invitation(
         replay = client.post(
             "/mavika/auth/activate",
             json={"username": "ReplayMember", "promo_code": invite_code},
+                "password": "test-password-long-enough-2026",
         )
         assert replay.status_code == 401
