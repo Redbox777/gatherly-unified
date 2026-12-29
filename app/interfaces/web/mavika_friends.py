@@ -289,9 +289,10 @@ def create_mavika_friends_router(
             low_id, high_id = sorted((sender_id, user_id))
             deps.mavika_connection.execute(
                 """
-                INSERT OR IGNORE INTO mavika_friendships(
+                INSERT INTO mavika_friendships(
                     user_low_id, user_high_id, created_at
                 ) VALUES (?, ?, ?)
+                ON CONFLICT DO NOTHING
                 """,
                 (low_id, high_id, _now()),
             )
