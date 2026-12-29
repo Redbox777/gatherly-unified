@@ -73,7 +73,7 @@ export async function activateAccount(username, promoCode, password) {
     const messages = {
       401: "Неверный или уже использованный код приглашения.",
       409: "Это имя уже занято или код уже использован.",
-      422: "Проверь имя: от 3 до 32 символов."
+      422: "Проверь имя (3–32 символа) и пароль (не менее 12 символов)."
     };
     throw new Error(detail || messages[response.status] || `Не удалось активировать аккаунт: HTTP ${response.status}`);
   }
