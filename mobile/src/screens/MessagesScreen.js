@@ -94,7 +94,7 @@ export default function MessagesScreen({ theme, onBack }) {
     setError("");
     try {
       await refreshLocalConversations();
-      const cachedFriends = await listLocalFriends();
+      const cachedFriends = await listLocalFriends(current?.user_id);
       setFriends(cachedFriends);
       const current = await getSessionProfile();
       setProfile(current);
@@ -115,7 +115,7 @@ export default function MessagesScreen({ theme, onBack }) {
       }
       if (results[1].status === "fulfilled") {
         const friendRows = Array.isArray(results[1].value) ? results[1].value : [];
-        await saveLocalFriends(friendRows);
+        await saveLocalFriends(friendRows, current.user_id);
         setFriends(friendRows);
       } else {
         connectionFailed = true;
