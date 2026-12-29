@@ -44,6 +44,7 @@ _SCHEMA: tuple[str, ...] = (
         password_hash TEXT NULL, recovery_key_hash TEXT NULL, created_at TEXT NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_mavika_accounts_invited_by ON mavika_accounts(invited_by)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_single_founder ON mavika_accounts(role) WHERE role = 'founder'",
     """CREATE TABLE IF NOT EXISTS mavika_profiles (
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         mavika_id TEXT NOT NULL UNIQUE CHECK (mavika_id ~ '^MVK-[A-Z0-9]{6}$'),
