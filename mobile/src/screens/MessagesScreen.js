@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, Pressable, ScrollView, Text, TextInput, View
 } from "react-native";
@@ -29,6 +29,7 @@ export default function MessagesScreen({ theme, onBack }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const syncLock = useRef(false);
   const [error, setError] = useState("");
 
   const refreshLocalConversations = useCallback(async () => {
@@ -43,7 +44,8 @@ export default function MessagesScreen({ theme, onBack }) {
   }, []);
 
   const syncPending = useCallback(async currentProfile => {
-    if (!currentProfile?.user_id || syncing) return;
+    if (!currentProfile?.user_id || syncLock.current) return;
+    syncLock.current = true;
     setSyncing(true);
     try {
       const pending = await getPendingMessageOperations(20);
@@ -67,9 +69,10 @@ export default function MessagesScreen({ theme, onBack }) {
         }
       }
     } finally {
+      syncLock.current = false;
       setSyncing(false);
     }
-  }, [syncing]);
+  }, []);
 
   const initialize = useCallback(async () => {
     setLoading(true);
