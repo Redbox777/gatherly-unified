@@ -47,6 +47,7 @@ from app.interfaces.web.finance import create_finance_router
 from app.interfaces.web.event_tools import create_event_tools_router
 from app.interfaces.web.notifications import create_notifications_router
 from app.interfaces.web.mavika_friends import create_mavika_friends_router
+from app.interfaces.web.mavika_invite_auth import create_mavika_invite_auth_router
 from app.interfaces.web.schemas import (
     AcceptParticipantInvitationRequest,
     AddParticipantRequest,
@@ -245,6 +246,8 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     )
     rate_limit_paths = {
         "/auth/login",
+        "/mavika/auth/activate",
+        "/mavika/invitations",
         "/auth/demo/login",
         "/auth/telegram/login",
         "/auth/register",
@@ -435,6 +438,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     app.include_router(create_event_tools_router(services))
     app.include_router(create_notifications_router(services))
     app.include_router(create_mavika_friends_router(services))
+    app.include_router(create_mavika_invite_auth_router(services))
 
     @app.get("/verify-email", response_class=HTMLResponse)
     def verify_email_page() -> HTMLResponse:
