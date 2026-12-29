@@ -42,6 +42,7 @@ def test_direct_message_round_trip_and_idempotent_retry(tmp_path, monkeypatch) -
     monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("MAVIKA_FOUNDER_CODE", "founder-bootstrap-secret-2026")
     monkeypatch.setattr(http_api, "_email_sender", FakeEmailSender)
+    monkeypatch.setattr(http_api, "_consume_http_rate_limit", lambda *args, **kwargs: None)
     app = create_app(tmp_path / "mavika-messages.sqlite3")
 
     with TestClient(app) as client:
@@ -124,6 +125,7 @@ def test_messages_require_auth_membership_and_active_friendship(tmp_path, monkey
     monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv("MAVIKA_FOUNDER_CODE", "founder-bootstrap-secret-2026")
     monkeypatch.setattr(http_api, "_email_sender", FakeEmailSender)
+    monkeypatch.setattr(http_api, "_consume_http_rate_limit", lambda *args, **kwargs: None)
     app = create_app(tmp_path / "mavika-messages-access.sqlite3")
 
     with TestClient(app) as client:
