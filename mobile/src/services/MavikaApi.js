@@ -45,7 +45,7 @@ async function request(path, { method = "GET", body, session, allow401 = false }
   return response.json();
 }
 
-export async function activateAccount(username, promoCode) {
+export async function activateAccount(username, promoCode, password) {
   let response;
   try {
     response = await fetch(`${MAVIKA_API_URL}/mavika/auth/activate`, {
@@ -85,7 +85,38 @@ export async function activateAccount(username, promoCode) {
     user_id: account.user_id, username: account.username, mavika_id: account.mavika_id,
     role: account.role, level: account.level, experience: account.experience
   }));
+  if (password) {
+    const credentials = await request("/mavika/auth/set-password", {
+      method: "POST", session: account.access_token, body: { password }
+    });
+    account.recovery_key = credentials.recovery_key;
+  }
   return account;
+}
+
+export async function loginAccount(username, password) {
+  const account = await request("/mavika/auth/login", {
+    method: "POST", body: { username: username.trim(), password }
+  });
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
+  });
+  const profile = await request("/mavika/auth/me", { session: account.access_token });
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+  return { ...account, ...profile };
+}
+
+export async function recoverAccount(username, recoveryKey, newPassword) {
+  const account = await request("/mavika/auth/recover", {
+    method: "POST",
+    body: { username: username.trim(), recovery_key: recoveryKey.trim(), new_password: newPassword }
+  });
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
+  });
+  const profile = await request("/mavika/auth/me", { session: account.access_token });
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+  return { ...account, ...profile };
 }
 
 export async function getSessionProfile() {
