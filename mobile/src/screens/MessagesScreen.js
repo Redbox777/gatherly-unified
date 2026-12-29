@@ -122,9 +122,9 @@ export default function MessagesScreen({ theme, onBack }) {
       }
       if (connectionFailed) {
         setError("Нет связи с сервером. Доступны сохранённые друзья и диалоги. Новые диалоги и сообщения синхронизируются после подключения.");
-      } else {
-        await syncPending(current);
       }
+      await syncPending(current);
+      await refreshLocalConversations();
     } catch (e) {
       setError(e.message || "Не удалось открыть сообщения.");
     } finally {
@@ -250,11 +250,6 @@ export default function MessagesScreen({ theme, onBack }) {
           <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>{selected ? selected.peerMavikaId : "Сообщения"}</Text>
           <Text style={{ color: theme.muted, fontSize: 11 }}>{selected ? "Личный диалог" : "Переписки с друзьями"}</Text>
         </View>
-        {!selected ? (
-          <Pressable onPress={() => setShowFriendPicker(value => !value)} style={{ ...button, minHeight: 40, paddingHorizontal: 12 }}>
-            <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>{showFriendPicker ? "Скрыть" : "+ Новый диалог"}</Text>
-          </Pressable>
-        ) : null}
         <Pressable onPress={initialize} disabled={loading || syncing} style={secondary}>
           <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>Обновить</Text>
         </Pressable>
@@ -300,7 +295,12 @@ export default function MessagesScreen({ theme, onBack }) {
         </>
       ) : (
         <>
-          <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800" }}>Мои диалоги</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800" }}>Мои диалоги</Text>
+            <Pressable onPress={() => setShowFriendPicker(value => !value)} style={{ ...button, minHeight: 42, paddingHorizontal: 14 }}>
+              <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>{showFriendPicker ? "Скрыть друзей" : "+ Новый диалог"}</Text>
+            </Pressable>
+          </View>
           {conversations.length ? conversations.map(conversation => (
             <Pressable key={conversation.conversationId} onPress={() => openConversation(conversation)} style={card}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
