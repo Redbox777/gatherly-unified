@@ -108,5 +108,22 @@ export const mavikaApi = {
   accept: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}/accept`, { method: "POST" }),
   decline: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}`, { method: "DELETE" }),
   removeFriend: id => authenticated(`/mavika/friends/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  createInvitation: () => authenticated("/mavika/invitations", { method: "POST" })
+  createInvitation: () => authenticated("/mavika/invitations", { method: "POST" }),
+  conversations: () => authenticated("/mavika/conversations"),
+  openDirectConversation: mavikaId => authenticated("/mavika/conversations/direct", {
+    method: "POST", body: { mavika_id: mavikaId }
+  }),
+  messages: (conversationId, beforeSequence, limit = 50) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (beforeSequence) params.set("before_sequence", String(beforeSequence));
+    return authenticated(`/mavika/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`);
+  },
+  sendMessage: (conversationId, payload) => authenticated(
+    `/mavika/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { method: "POST", body: payload }
+  ),
+  markConversationRead: (conversationId, sequence) => authenticated(
+    `/mavika/conversations/${encodeURIComponent(conversationId)}/read`,
+    { method: "POST", body: { sequence } }
+  )
 };
