@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
-import { Alert, Pressable, Text, TextInput, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, Share, Text, TextInput, View } from "react-native";
 import { MavikaIcon } from "../components/MavikaUI";
+import { activateAccount, getSessionProfile, mavikaApi, signOut } from "../services/MavikaApi";
 
 const FILTERS = [
   { key: "friends", label: "Мои друзья" },
@@ -11,129 +12,302 @@ const FILTERS = [
 export default function FriendsScreen({ theme, onBack }) {
   const [activeFilter, setActiveFilter] = useState("friends");
   const [mavikaId, setMavikaId] = useState("");
+  const [username, setUsername] = useState("");
+  const [promoCode, setPromoCode] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [myId, setMyId] = useState("");
+  const [items, setItems] = useState([]);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
   const normalizedId = useMemo(
     () => mavikaId.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10),
     [mavikaId]
   );
   const validId = /^MVK-[A-Z0-9]{6}$/.test(normalizedId);
 
-  const submitSearch = () => {
-    if (!validId) {
-      Alert.alert("Проверь MAVIKA ID", "Введи идентификатор в формате MVK-XXXXXX.");
+  const refresh = useCallback(async (filter = activeFilter) => {
+    const data = filter === "friends"
+      ? await mavikaApi.friends()
+      : await mavikaApi.requests(filter);
+    setItems(Array.isArray(data) ? data : []);
+  }, [activeFilter]);
+
+  const initialize = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const profile = await getSessionProfile();
+      if (profile) {
+        setMyId(profile.mavika_id);
+        setAuthenticated(true);
+        const data = activeFilter === "friends"
+          ? await mavikaApi.friends()
+          : await mavikaApi.requests(activeFilter);
+        setItems(Array.isArray(data) ? data : []);
+      }
+    } catch (e) {
+      setError(e.message || "Не удалось загрузить данные.");
+    } finally {
+      setLoading(false);
+    }
+  }, [activeFilter]);
+
+  useEffect(() => { initialize(); }, [initialize]);
+
+  const handleActivate = async () => {
+    if (!username.trim() || !promoCode.trim()) {
+      setError("Введи имя пользователя и код приглашения.");
       return;
     }
-    Alert.alert(
-      "Сетевой модуль пока не подключён",
-      "ID выглядит корректно, но поиск и отправка запроса станут доступны после подключения Online Core. Запрос не отправлен."
-    );
+    setBusy(true);
+    setError("");
+    try {
+      const account = await activateAccount(username, promoCode);
+      setMyId(account.mavika_id);
+      setInviteCode(account.invite_code || "");
+      setAuthenticated(true);
+      setPromoCode("");
+      await refresh("friends");
+      setActiveFilter("friends");
+    } catch (e) {
+      setError(e.message || "Не удалось активировать аккаунт.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const emptyContent = {
-    friends: {
-      icon: "friends",
-      title: "Здесь появятся твои друзья",
-      copy: "Добавляй людей по их MAVIKA ID. Контакт появится в списке только после взаимного подтверждения."
-    },
-    incoming: {
-      icon: "inbox",
-      title: "Входящих запросов пока нет",
-      copy: "Когда кто-нибудь отправит тебе запрос и Online Core будет подключён, он появится здесь."
-    },
-    outgoing: {
-      icon: "send",
-      title: "Отправленных запросов пока нет",
-      copy: "Запросы, которые ты отправишь, будут отображаться здесь до ответа пользователя."
+  const handleFilter = async key => {
+    setActiveFilter(key);
+    if (!authenticated) return;
+    setBusy(true);
+    setError("");
+    try {
+      const data = key === "friends"
+        ? await mavikaApi.friends()
+        : await mavikaApi.requests(key);
+      setItems(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setError(e.message || "Не удалось обновить список.");
+    } finally {
+      setBusy(false);
     }
-  }[activeFilter];
+  };
+
+  const submitSearch = async () => {
+    if (!validId) {
+      setError("Введи MAVIKA ID в формате MVK-XXXXXX.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const found = await mavikaApi.findUser(normalizedId);
+      Alert.alert("Пользователь найден", `MAVIKA ID: ${found.mavika_id}`, [
+        { text: "Отмена", style: "cancel" },
+        { text: "Отправить запрос", onPress: async () => {
+          setBusy(true);
+          try {
+            await mavikaApi.sendRequest(normalizedId);
+            setMavikaId("");
+            Alert.alert("Готово", "Запрос на добавление в друзья отправлен.");
+            await refresh("outgoing");
+            setActiveFilter("outgoing");
+          } catch (e) {
+            setError(e.message || "Не удалось отправить запрос.");
+          } finally { setBusy(false); }
+        }}
+      ]);
+    } catch (e) {
+      setError(e.message || "Пользователь не найден.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAccept = async requestId => {
+    setBusy(true);
+    setError("");
+    try {
+      await mavikaApi.accept(requestId);
+      await refresh("incoming");
+    } catch (e) { setError(e.message || "Не удалось принять запрос."); }
+    finally { setBusy(false); }
+  };
+
+  const handleDecline = async requestId => {
+    setBusy(true);
+    setError("");
+    try {
+      await mavikaApi.decline(requestId);
+      await refresh(activeFilter);
+    } catch (e) { setError(e.message || "Не удалось отклонить запрос."); }
+    finally { setBusy(false); }
+  };
+
+  const handleRemove = mavikaIdToRemove => {
+    Alert.alert("Удалить из друзей?", mavikaIdToRemove, [
+      { text: "Отмена", style: "cancel" },
+      { text: "Удалить", style: "destructive", onPress: async () => {
+        setBusy(true);
+        try {
+          await mavikaApi.removeFriend(mavikaIdToRemove);
+          await refresh("friends");
+        } catch (e) { setError(e.message || "Не удалось удалить друга."); }
+        finally { setBusy(false); }
+      }}
+    ]);
+  };
+
+  const handleCreateInvite = async () => {
+    setInviteBusy(true);
+    setError("");
+    try {
+      const result = await mavikaApi.createInvitation();
+      if (!result.invite_code) throw new Error("Сервер не вернул код приглашения.");
+      setInviteCode(result.invite_code);
+    } catch (e) {
+      setError(e.message || "Не удалось создать приглашение.");
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (!inviteCode) return;
+    try {
+      await Share.share({
+        title: "Приглашение в MAVIKA",
+        message: `Тебя приглашают в MAVIKA. Одноразовый код активации: ${inviteCode}`
+      });
+    } catch (e) {
+      setError(e.message || "Не удалось открыть меню отправки.");
+    }
+  };
+
+  const handleSignOut = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await signOut();
+      setAuthenticated(false);
+      setMyId("");
+      setInviteCode("");
+      setItems([]);
+    } catch (e) {
+      setError(e.message || "Не удалось завершить локальную сессию.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const card = { padding: 16, borderRadius: 18, backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line, gap: 10 };
+  const buttonStyle = { minHeight: 42, borderRadius: 12, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", backgroundColor: theme.primary };
+  const secondaryButton = { ...buttonStyle, backgroundColor: theme.primarySoft };
+  const inputStyle = { minHeight: 48, borderRadius: 12, paddingHorizontal: 13, color: theme.ink, backgroundColor: theme.background, borderWidth: 1, borderColor: theme.line, fontSize: 14 };
 
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 16 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Pressable
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Назад к общему пространству"
-          hitSlop={10}
-          style={{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line }}
-        >
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Назад" hitSlop={10} style={{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line }}>
           <MavikaIcon name="previous" size={20} color={theme.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={{ color: theme.ink, fontSize: 24, fontWeight: "800" }}>Друзья</Text>
-          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 3 }}>Твои контакты в MAVIKA</Text>
+          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 3 }}>Контакты MAVIKA через Online Core</Text>
         </View>
         <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
           <MavikaIcon name="friends" size={21} color={theme.primary} />
         </View>
       </View>
 
-      <View style={{ padding: 16, borderRadius: 20, backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line, gap: 12 }}>
-        <View style={{ gap: 4 }}>
-          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Добавить друга</Text>
-          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Найди человека по его уникальному MAVIKA ID. Номер телефона и доступ к контактам не требуются.</Text>
+      {!authenticated ? (
+        <View style={card}>
+          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Активация MAVIKA Online</Text>
+          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Создай аккаунт по имени и одноразовому коду. Первый код выдаётся основателю; следующие — участникам для приглашения друзей. Личные заметки, встречи и файлы остаются на устройстве.</Text>
+          <TextInput value={username} onChangeText={setUsername} placeholder="Имя пользователя" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} maxLength={32} style={inputStyle} />
+          <TextInput value={promoCode} onChangeText={setPromoCode} placeholder="Одноразовый код приглашения" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} />
+          <Pressable disabled={busy} onPress={handleActivate} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Активация…" : "Создать аккаунт"}</Text>
+          </Pressable>
+          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>После активации приложение сохранит токен на устройстве. Никому не передавай свой код приглашения до его использования.</Text>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.background }}>
-          <MavikaIcon name="search" size={18} color={theme.muted} />
-          <TextInput
-            value={mavikaId}
-            onChangeText={setMavikaId}
-            placeholder="MVK-XXXXXX"
-            placeholderTextColor={theme.muted}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={10}
-            returnKeyType="search"
-            onSubmitEditing={submitSearch}
-            accessibilityLabel="MAVIKA ID друга"
-            style={{ flex: 1, color: theme.ink, fontSize: 15, paddingVertical: 10 }}
-          />
-          {mavikaId.length > 0 ? (
-            <Pressable onPress={() => setMavikaId("")} accessibilityRole="button" accessibilityLabel="Очистить MAVIKA ID" hitSlop={8}>
-              <MavikaIcon name="delete" size={17} color={theme.muted} />
+      ) : (
+        <>
+          <View style={card}>
+            <Text style={{ color: theme.muted, fontSize: 11 }}>Твой MAVIKA ID</Text>
+            <Text selectable style={{ color: theme.ink, fontSize: 23, fontWeight: "800", letterSpacing: 1 }}>{myId || "—"}</Text>
+            <View style={{ gap: 8 }}>
+              <Text style={{ color: theme.muted, fontSize: 11 }}>Одноразовый код приглашения</Text>
+              {inviteCode ? (
+                <>
+                  <Text selectable style={{ color: theme.primary, fontSize: 14, fontWeight: "800" }}>{inviteCode}</Text>
+                  <Pressable disabled={inviteBusy} onPress={handleShareInvite} style={secondaryButton}>
+                    <Text style={{ color: theme.primary, fontWeight: "800" }}>Поделиться кодом</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Text style={{ color: theme.muted, fontSize: 12 }}>Код показывается при выпуске. Если он потерян, выпусти новый.</Text>
+              )}
+              <Pressable disabled={inviteBusy} onPress={handleCreateInvite} style={({ pressed }) => ({ ...secondaryButton, opacity: inviteBusy ? 0.6 : pressed ? 0.85 : 1 })}>
+                <Text style={{ color: theme.primary, fontWeight: "800" }}>{inviteBusy ? "Создание…" : inviteCode ? "Выпустить новый код" : "Создать код приглашения"}</Text>
+              </Pressable>
+            </View>
+            <Pressable onPress={handleSignOut} style={{ alignSelf: "flex-start", paddingVertical: 6 }}>
+              <Text style={{ color: theme.primary, fontSize: 12, fontWeight: "700" }}>Выйти из Online Core</Text>
             </Pressable>
-          ) : null}
-        </View>
-        <Pressable
-          onPress={submitSearch}
-          accessibilityRole="button"
-          accessibilityLabel="Найти друга"
-          style={({ pressed }) => ({ minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, backgroundColor: theme.primary, opacity: pressed ? 0.86 : 1 })}
-        >
-          <MavikaIcon name="userPlus" size={17} color={theme.primaryText || "#FFFFFF"} />
-          <Text style={{ color: theme.primaryText || "#FFFFFF", fontSize: 14, fontWeight: "800" }}>Найти друга</Text>
-        </Pressable>
-      </View>
-
-      <View style={{ flexDirection: "row", padding: 4, borderRadius: 15, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, gap: 3 }}>
-        {FILTERS.map(filter => {
-          const selected = activeFilter === filter.key;
-          return (
-            <Pressable
-              key={filter.key}
-              onPress={() => setActiveFilter(filter.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              style={{ flex: 1, minHeight: 42, paddingHorizontal: 4, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: selected ? theme.primarySoft : "transparent" }}
-            >
-              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: selected ? theme.primary : theme.muted, fontSize: 11, fontWeight: selected ? "800" : "600" }}>{filter.label}</Text>
+          </View>
+          <View style={card}>
+            <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Добавить друга</Text>
+            <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Найди пользователя по его MAVIKA ID. Номер телефона и доступ к контактам не нужны.</Text>
+            <TextInput value={mavikaId} onChangeText={setMavikaId} placeholder="MVK-XXXXXX" placeholderTextColor={theme.muted} autoCapitalize="characters" autoCorrect={false} maxLength={10} onSubmitEditing={submitSearch} style={inputStyle} />
+            <Pressable disabled={busy} onPress={submitSearch} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+              <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>Найти друга</Text>
             </Pressable>
-          );
-        })}
-      </View>
+          </View>
+          <View style={{ flexDirection: "row", padding: 4, borderRadius: 14, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, gap: 3 }}>
+            {FILTERS.map(filter => {
+              const selected = activeFilter === filter.key;
+              return <Pressable key={filter.key} onPress={() => handleFilter(filter.key)} accessibilityRole="tab" accessibilityState={{ selected }} style={{ flex: 1, minHeight: 42, paddingHorizontal: 3, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: selected ? theme.primarySoft : "transparent" }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: selected ? theme.primary : theme.muted, fontSize: 11, fontWeight: selected ? "800" : "600" }}>{filter.label}</Text>
+              </Pressable>;
+            })}
+          </View>
+          {busy ? <ActivityIndicator color={theme.primary} /> : null}
+          {items.length ? items.map(item => {
+            const id = item.mavika_id || item.from || item.to || "—";
+            return <View key={item.request_id || id} style={{ ...card, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 14 }}>{id}</Text>
+                {item.created_at ? <Text style={{ color: theme.muted, fontSize: 10, marginTop: 3 }}>{new Date(item.created_at).toLocaleDateString()}</Text> : null}
+              </View>
+              {activeFilter === "incoming" ? <>
+                <Pressable disabled={busy} onPress={() => handleAccept(item.request_id)} style={buttonStyle}><Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "700", fontSize: 11 }}>Принять</Text></Pressable>
+                <Pressable disabled={busy} onPress={() => handleDecline(item.request_id)} style={secondaryButton}><Text style={{ color: theme.primary, fontWeight: "700", fontSize: 11 }}>Отклонить</Text></Pressable>
+              </> : activeFilter === "outgoing" ? (
+                <Pressable disabled={busy} onPress={() => handleDecline(item.request_id)} style={secondaryButton}><Text style={{ color: theme.primary, fontWeight: "700", fontSize: 11 }}>Отменить</Text></Pressable>
+              ) : (
+                <Pressable disabled={busy} onPress={() => handleRemove(id)} style={secondaryButton}><Text style={{ color: theme.primary, fontWeight: "700", fontSize: 11 }}>Удалить</Text></Pressable>
+              )}
+            </View>;
+          }) : !busy ? <View style={{ ...card, alignItems: "center", paddingVertical: 24 }}>
+            <MavikaIcon name={activeFilter === "friends" ? "friends" : activeFilter === "incoming" ? "inbox" : "send"} size={28} color={theme.primary} />
+            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800", textAlign: "center" }}>{activeFilter === "friends" ? "Друзей пока нет" : activeFilter === "incoming" ? "Входящих запросов нет" : "Отправленных запросов нет"}</Text>
+            <Text style={{ color: theme.muted, fontSize: 12, textAlign: "center" }}>Здесь отобразятся реальные данные Online Core.</Text>
+          </View> : null}
+        </>
+      )}
 
-      <View style={{ alignItems: "center", paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, borderRadius: 20, backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line, gap: 10 }}>
-        <View style={{ width: 58, height: 58, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
-          <MavikaIcon name={emptyContent.icon} size={26} color={theme.primary} />
-        </View>
-        <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800", textAlign: "center" }}>{emptyContent.title}</Text>
-        <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 19, textAlign: "center" }}>{emptyContent.copy}</Text>
-      </View>
-
+      {loading ? <ActivityIndicator color={theme.primary} /> : null}
+      {error ? <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.primarySoft }}><Text style={{ color: theme.danger || theme.ink, fontSize: 12 }}>{error}</Text></View> : null}
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 13, borderRadius: 15, backgroundColor: theme.primarySoft }}>
         <MavikaIcon name="shield" size={18} color={theme.primary} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: theme.ink, fontSize: 12, fontWeight: "800" }}>Приватность под контролем</Text>
-          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Дружба — только по взаимному согласию. Пока сетевой модуль не подключён, поиск и запросы не отправляются, а личные данные остаются на устройстве.</Text>
+          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Сервер хранит только учётную запись, MAVIKA ID и явно созданные связи дружбы. Личные данные пространства автоматически не передаются.</Text>
         </View>
       </View>
     </View>

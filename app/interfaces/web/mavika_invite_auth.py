@@ -211,6 +211,18 @@ def create_mavika_invite_auth_router(
         ).fetchone() is None:
             raise HTTPException(status_code=404, detail="MAVIKA account not found")
         with transaction(deps.connection):
+            # Keep one active invitation per account. Issuing a replacement
+            # immediately expires any older, unredeemed codes.
+            now_text = _now()
+            deps.connection.execute(
+                """
+                UPDATE mavika_invite_codes
+                SET expires_at = ?
+                WHERE created_by = ? AND redeemed_at IS NULL
+                  AND (expires_at IS NULL OR expires_at > ?)
+                """,
+                (now_text, user_id, now_text),
+            )
             code = _create_invite(deps.connection, user_id)
         return {"invite_code": code, "uses": "1"}
 
