@@ -82,7 +82,9 @@ export default function FriendsScreen({ theme, onBack }) {
       setInviteCode(account.invite_code || "");
       setAuthenticated(true);
       setPromoCode("");
-      await refresh("friends");
+      const friendRows = await mavikaApi.friends();
+      await saveLocalFriends(friendRows, account.user_id);
+      setItems(Array.isArray(friendRows) ? friendRows : []);
       setActiveFilter("friends");
     } catch (e) {
       setError(e.message || "Не удалось активировать аккаунт.");
