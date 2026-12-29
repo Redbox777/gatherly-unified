@@ -48,6 +48,7 @@ from app.interfaces.web.event_tools import create_event_tools_router
 from app.interfaces.web.notifications import create_notifications_router
 from app.interfaces.web.mavika_friends import create_mavika_friends_router
 from app.interfaces.web.mavika_invite_auth import create_mavika_invite_auth_router
+from app.interfaces.web.mavika_messages import create_mavika_messages_router
 from app.interfaces.web.schemas import (
     AcceptParticipantInvitationRequest,
     AddParticipantRequest,
@@ -168,7 +169,7 @@ def _consume_http_rate_limit(
             requester=requester,
             route=route,
             now=datetime.now(UTC),
-            limit=60 if route == "/offline-sync/commands" else 5,
+            limit=60 if route in {"/offline-sync/commands", "/mavika/conversations"} else 5,
             window_seconds=60,
         )
     finally:
@@ -264,6 +265,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         "/push-subscriptions",
         "/offline-sync/commands",
         "/mavika/friend-requests",
+        "/mavika/conversations",
     }
 
     @app.middleware("http")
@@ -302,7 +304,9 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
 
         try:
             rate_limit_route = request.url.path
-            if rate_limit_route.startswith("/mavika/friend-requests/"):
+            if rate_limit_route.startswith("/mavika/conversations/"):
+                rate_limit_route = "/mavika/conversations"
+            elif rate_limit_route.startswith("/mavika/friend-requests/"):
                 rate_limit_route = "/mavika/friend-requests"
             elif rate_limit_route.startswith("/mavika/friends/"):
                 rate_limit_route = "/mavika/friends"
@@ -439,6 +443,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     app.include_router(create_notifications_router(services))
     app.include_router(create_mavika_friends_router(services))
     app.include_router(create_mavika_invite_auth_router(services))
+    app.include_router(create_mavika_messages_router(services))
 
     @app.get("/verify-email", response_class=HTMLResponse)
     def verify_email_page() -> HTMLResponse:

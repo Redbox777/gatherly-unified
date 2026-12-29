@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 
 export const MAVIKA_API_URL = "https://mavika-api-test.onrender.com";
 const SESSION_KEY = "mavika.native.session.v1";
+const PROFILE_KEY = "mavika.native.profile.v1";
 
 async function readSession() {
   return SecureStore.getItemAsync(SESSION_KEY);
@@ -36,7 +37,9 @@ async function request(path, { method = "GET", body, session, allow401 = false }
       429: "Слишком много запросов. Попробуй позже.",
       503: "Сервис временно недоступен."
     };
-    throw new Error(detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
+    const error = new Error(detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
   if (response.status === 204) return null;
   return response.json();
@@ -78,19 +81,37 @@ export async function activateAccount(username, promoCode) {
   await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
   });
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify({
+    user_id: account.user_id, username: account.username, mavika_id: account.mavika_id,
+    role: account.role, level: account.level, experience: account.experience
+  }));
   return account;
 }
 
 export async function getSessionProfile() {
   const session = await readSession();
   if (!session) return null;
-  const profile = await request("/mavika/auth/me", { session, allow401: true });
-  if (!profile) await SecureStore.deleteItemAsync(SESSION_KEY);
-  return profile;
+  try {
+    const profile = await request("/mavika/auth/me", { session, allow401: true });
+    if (!profile) {
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+      await SecureStore.deleteItemAsync(PROFILE_KEY);
+      return null;
+    }
+    await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+    return profile;
+  } catch (error) {
+    const cached = await SecureStore.getItemAsync(PROFILE_KEY);
+    if (cached) {
+      try { return JSON.parse(cached); } catch {}
+    }
+    throw error;
+  }
 }
 
 export async function signOut() {
   await SecureStore.deleteItemAsync(SESSION_KEY);
+  await SecureStore.deleteItemAsync(PROFILE_KEY);
 }
 
 async function authenticated(path, options = {}) {
@@ -108,5 +129,22 @@ export const mavikaApi = {
   accept: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}/accept`, { method: "POST" }),
   decline: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}`, { method: "DELETE" }),
   removeFriend: id => authenticated(`/mavika/friends/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  createInvitation: () => authenticated("/mavika/invitations", { method: "POST" })
+  createInvitation: () => authenticated("/mavika/invitations", { method: "POST" }),
+  conversations: () => authenticated("/mavika/conversations"),
+  openDirectConversation: mavikaId => authenticated("/mavika/conversations/direct", {
+    method: "POST", body: { mavika_id: mavikaId }
+  }),
+  messages: (conversationId, beforeSequence, limit = 50) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (beforeSequence) params.set("before_sequence", String(beforeSequence));
+    return authenticated(`/mavika/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`);
+  },
+  sendMessage: (conversationId, payload) => authenticated(
+    `/mavika/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { method: "POST", body: payload }
+  ),
+  markConversationRead: (conversationId, sequence) => authenticated(
+    `/mavika/conversations/${encodeURIComponent(conversationId)}/read`,
+    { method: "POST", body: { sequence } }
+  )
 };

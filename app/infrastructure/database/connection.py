@@ -776,6 +776,65 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON mavika_invite_codes(created_by, created_at);
         """,
     ),
+
+    (
+        27,
+        """
+        CREATE TABLE mavika_conversations (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('direct', 'group')),
+            pair_low_user_id TEXT NULL REFERENCES users(id) ON DELETE CASCADE,
+            pair_high_user_id TEXT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            last_message_sequence INTEGER NOT NULL DEFAULT 0
+                CHECK (last_message_sequence >= 0),
+            CHECK (
+                (kind = 'direct' AND pair_low_user_id IS NOT NULL
+                 AND pair_high_user_id IS NOT NULL
+                 AND pair_low_user_id < pair_high_user_id)
+                OR
+                (kind = 'group' AND pair_low_user_id IS NULL
+                 AND pair_high_user_id IS NULL)
+            )
+        );
+        CREATE UNIQUE INDEX idx_mavika_direct_pair
+            ON mavika_conversations(pair_low_user_id, pair_high_user_id)
+            WHERE kind = 'direct';
+
+        CREATE TABLE mavika_conversation_members (
+            conversation_id TEXT NOT NULL
+                REFERENCES mavika_conversations(id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            joined_at TEXT NOT NULL,
+            left_at TEXT NULL,
+            last_read_sequence INTEGER NOT NULL DEFAULT 0
+                CHECK (last_read_sequence >= 0),
+            PRIMARY KEY(conversation_id, user_id)
+        );
+        CREATE INDEX idx_mavika_conversation_members_user
+            ON mavika_conversation_members(user_id, left_at, conversation_id);
+
+        CREATE TABLE mavika_messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL
+                REFERENCES mavika_conversations(id) ON DELETE CASCADE,
+            sequence INTEGER NOT NULL CHECK (sequence >= 1),
+            sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            client_operation_id TEXT NOT NULL
+                CHECK (length(trim(client_operation_id)) BETWEEN 1 AND 80),
+            body TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 4000),
+            created_at TEXT NOT NULL,
+            UNIQUE(conversation_id, sequence),
+            UNIQUE(sender_id, client_operation_id)
+        );
+        CREATE INDEX idx_mavika_messages_conversation_sequence
+            ON mavika_messages(conversation_id, sequence DESC);
+        CREATE INDEX idx_mavika_messages_sender_created
+            ON mavika_messages(sender_id, created_at DESC);
+        """,
+    ),
 )
 
  
