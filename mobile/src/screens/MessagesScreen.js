@@ -251,7 +251,7 @@ export default function MessagesScreen({ theme, onBack }) {
           <Text style={{ color: theme.muted, fontSize: 11 }}>{selected ? "Личный диалог" : "Переписки с друзьями"}</Text>
         </View>
         <Pressable onPress={initialize} disabled={loading || syncing} style={secondary}>
-          <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>Обновить</Text>
+          <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>{error ? "Повторить" : "Обновить"}</Text>
         </Pressable>
       </View>
 
@@ -309,7 +309,7 @@ export default function MessagesScreen({ theme, onBack }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: theme.ink, fontWeight: "800" }}>{conversation.peerMavikaId}</Text>
-                  <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12 }}>{conversation.lastMessage?.body || "Открой диалог"}</Text>
+                  <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12 }}>{conversation.lastMessage?.body || (conversation.syncStatus === "pending" ? "Ожидает подключения к серверу" : "Открой диалог")}</Text>
                 </View>
                 <Text style={{ color: theme.muted, fontSize: 10 }}>{timeLabel(conversation.updatedAt)}</Text>
               </View>
