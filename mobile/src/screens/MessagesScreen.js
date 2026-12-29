@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, Pressable, ScrollView, Text, TextInput, View
+  ActivityIndicator, AppState, Pressable, ScrollView, Text, TextInput, View
 } from "react-native";
 import * as Crypto from "expo-crypto";
 import { MavikaIcon } from "../components/MavikaUI";
@@ -133,6 +133,53 @@ export default function MessagesScreen({ theme, onBack }) {
   }, [refreshLocalConversations, syncPending]);
 
   useEffect(() => { initialize(); }, [initialize]);
+  useEffect(() => {
+    if (!profile?.user_id) return undefined;
+    let mounted = true;
+    let inFlight = false;
+
+    const refreshInBackground = async () => {
+      if (inFlight || AppState.currentState !== "active") return;
+      inFlight = true;
+      try {
+        await syncPending(profile);
+        const current = selected;
+        if (current) {
+          const conversationId = current.conversationId || current.conversation_id;
+          const serverId = current.serverConversationId || await getLocalConversationServerId(conversationId);
+          if (serverId) {
+            const remote = await mavikaApi.messages(serverId, null, 50);
+            for (const message of remote.messages || []) {
+              await saveIncomingMessage(conversationId, message, profile.user_id);
+            }
+            if (mounted) {
+              await refreshMessages(conversationId);
+              await refreshLocalConversations();
+            }
+          }
+        }
+      } catch {
+        // Preserve local history and retry on the next active cycle.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") refreshInBackground();
+    });
+    const timer = setInterval(refreshInBackground, 15000);
+    refreshInBackground();
+
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [
+    profile?.user_id, selected?.conversationId, selected?.conversation_id,
+    selected?.serverConversationId, syncPending, refreshMessages, refreshLocalConversations
+  ]);
 
   const openConversation = async conversation => {
     setSelected(conversation);
@@ -199,9 +246,14 @@ export default function MessagesScreen({ theme, onBack }) {
       setDraft("");
       await refreshMessages(conversationId);
       await refreshLocalConversations();
-      await syncPending(profile);
-      await refreshMessages(conversationId);
-      await refreshLocalConversations();
+      // The local message is already visible. Deliver it in the background so
+      // a slow or unavailable server never blocks the composer.
+      void syncPending(profile).then(async () => {
+        await refreshMessages(conversationId);
+        await refreshLocalConversations();
+      }).catch(syncError => {
+        setError(syncError.message || "Сообщение сохранено и будет отправлено при подключении.");
+      });
     } catch (e) {
       setError(e.message || "Не удалось сохранить сообщение на устройстве.");
     } finally {
