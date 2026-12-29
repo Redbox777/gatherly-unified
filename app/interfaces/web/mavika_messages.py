@@ -324,8 +324,11 @@ def create_mavika_messages_router(
                     "replayed": True,
                 }
 
+            sequence_sql = "SELECT last_message_sequence FROM mavika_conversations WHERE id = ?"
+            if not isinstance(deps.mavika_connection, sqlite3.Connection):
+                sequence_sql += " FOR UPDATE"
             row = deps.mavika_connection.execute(
-                "SELECT last_message_sequence FROM mavika_conversations WHERE id = ?",
+                sequence_sql,
                 (conversation_key,),
             ).fetchone()
             sequence = int(row["last_message_sequence"]) + 1
