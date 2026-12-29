@@ -94,10 +94,10 @@ export default function MessagesScreen({ theme, onBack }) {
     setError("");
     try {
       await refreshLocalConversations();
-      const cachedFriends = await listLocalFriends(current?.user_id);
-      setFriends(cachedFriends);
       const current = await getSessionProfile();
       setProfile(current);
+      const cachedFriends = await listLocalFriends(current?.user_id);
+      setFriends(cachedFriends);
       if (!current) {
         setLoading(false);
         return;
