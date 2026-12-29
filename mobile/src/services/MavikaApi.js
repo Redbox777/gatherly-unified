@@ -36,7 +36,9 @@ async function request(path, { method = "GET", body, session, allow401 = false }
       429: "Слишком много запросов. Попробуй позже.",
       503: "Сервис временно недоступен."
     };
-    throw new Error(detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
+    const error = new Error(detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
   if (response.status === 204) return null;
   return response.json();
