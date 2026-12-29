@@ -33,7 +33,8 @@ _SCHEMA: tuple[str, ...] = (
         expires_at TEXT NOT NULL, revoked_at TEXT NULL,
         CHECK (expires_at > created_at)
     )""",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_auth_sessions_user_expiry ON auth_sessions(user_id, expires_at)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_auth_sessions_user_expiry "
+    "ON auth_sessions(user_id, expires_at)",
     """CREATE TABLE IF NOT EXISTS mavika_accounts (
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE,
@@ -44,7 +45,8 @@ _SCHEMA: tuple[str, ...] = (
         password_hash TEXT NULL, recovery_key_hash TEXT NULL, created_at TEXT NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_mavika_accounts_invited_by ON mavika_accounts(invited_by)",
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_single_founder ON mavika_accounts(role) WHERE role = 'founder'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_single_founder "
+    "ON mavika_accounts(role) WHERE role = 'founder'", 
     """CREATE TABLE IF NOT EXISTS mavika_profiles (
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         mavika_id TEXT NOT NULL UNIQUE CHECK (mavika_id ~ '^MVK-[A-Z0-9]{6}$'),
@@ -59,7 +61,8 @@ _SCHEMA: tuple[str, ...] = (
         CHECK ((redeemed_by IS NULL) = (redeemed_at IS NULL)),
         CHECK (expires_at IS NULL OR expires_at > created_at)
     )""",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_invite_codes_creator ON mavika_invite_codes(created_by, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_invite_codes_creator "
+    "ON mavika_invite_codes(created_by, created_at)",
     """CREATE TABLE IF NOT EXISTS mavika_friend_requests (
         id TEXT PRIMARY KEY, sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -67,8 +70,10 @@ _SCHEMA: tuple[str, ...] = (
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
         CHECK (sender_id <> recipient_id), UNIQUE(sender_id, recipient_id)
     )""",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_friend_requests_recipient ON mavika_friend_requests(recipient_id, status, created_at)",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_friend_requests_sender ON mavika_friend_requests(sender_id, status, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_friend_requests_recipient "
+    "ON mavika_friend_requests(recipient_id, status, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_friend_requests_sender "
+    "ON mavika_friend_requests(sender_id, status, created_at)",
     """CREATE TABLE IF NOT EXISTS mavika_friendships (
         user_low_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         user_high_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -87,7 +92,8 @@ _SCHEMA: tuple[str, ...] = (
                 AND pair_low_user_id < pair_high_user_id)
             OR (kind = 'group' AND pair_low_user_id IS NULL AND pair_high_user_id IS NULL))
     )""",
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_direct_pair ON mavika_conversations(pair_low_user_id, pair_high_user_id) WHERE kind = 'direct'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_direct_pair "
+    "ON mavika_conversations(pair_low_user_id, pair_high_user_id) WHERE kind = 'direct'",
     """CREATE TABLE IF NOT EXISTS mavika_conversation_members (
         conversation_id TEXT NOT NULL REFERENCES mavika_conversations(id) ON DELETE CASCADE,
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -95,19 +101,24 @@ _SCHEMA: tuple[str, ...] = (
         last_read_sequence BIGINT NOT NULL DEFAULT 0 CHECK (last_read_sequence >= 0),
         PRIMARY KEY(conversation_id, user_id)
     )""",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_conversation_members_user ON mavika_conversation_members(user_id, left_at, conversation_id)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_conversation_members_user "
+    "ON mavika_conversation_members(user_id, left_at, conversation_id)",
     """CREATE TABLE IF NOT EXISTS mavika_messages (
         id TEXT PRIMARY KEY,
         conversation_id TEXT NOT NULL REFERENCES mavika_conversations(id) ON DELETE CASCADE,
         sequence BIGINT NOT NULL CHECK (sequence >= 1),
         sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        client_operation_id TEXT NOT NULL CHECK (length(trim(client_operation_id)) BETWEEN 1 AND 80),
+        client_operation_id TEXT NOT NULL CHECK (
+            length(trim(client_operation_id)) BETWEEN 1 AND 80
+        ),
         body TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 4000),
         created_at TEXT NOT NULL, UNIQUE(conversation_id, sequence),
         UNIQUE(sender_id, client_operation_id)
     )""",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_messages_conversation_sequence ON mavika_messages(conversation_id, sequence DESC)",
-    "CREATE INDEX IF NOT EXISTS idx_mavika_messages_sender_created ON mavika_messages(sender_id, created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_messages_conversation_sequence "
+    "ON mavika_messages(conversation_id, sequence DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_mavika_messages_sender_created "
+    "ON mavika_messages(sender_id, created_at DESC)",
 )
 
 
@@ -155,13 +166,15 @@ def connect_mavika_postgres(database_url: str | None = None) -> MavikaPostgresCo
 def migrate_mavika_postgres(connection: MavikaPostgresConnection) -> None:
     """Create/update the isolated MAVIKA Online Core schema idempotently."""
     connection.execute(
-        "CREATE TABLE IF NOT EXISTS mavika_schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS mavika_schema_migrations "
+        "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
     )
     with mavika_transaction(connection):
         for statement in _SCHEMA:
             connection.execute(statement)
         connection.execute(
-            "INSERT INTO mavika_schema_migrations(version, applied_at) VALUES (?, ?) ON CONFLICT(version) DO NOTHING",
+            "INSERT INTO mavika_schema_migrations(version, applied_at) "
+            "VALUES (?, ?) ON CONFLICT(version) DO NOTHING",
             (1, datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")),
         )
 
@@ -196,7 +209,8 @@ class MavikaPostgresSessions:
         expires_at = now + timedelta(days=14)
         with mavika_transaction(self.connection):
             self.connection.execute(
-                "INSERT INTO auth_sessions(id,user_id,token_hash,created_at,expires_at,revoked_at) VALUES (?,?,?,?,?,NULL)",
+                "INSERT INTO auth_sessions(id,user_id,token_hash,created_at,expires_at,revoked_at) "
+                "VALUES (?,?,?,?,?,NULL)",
                 (session_id, user_id, issued.digest, self._format(now), self._format(expires_at)),
             )
         return CreatedSession(session_id, user_id, issued.raw, now, expires_at)
@@ -205,7 +219,8 @@ class MavikaPostgresSessions:
         if not raw_token.strip():
             return None
         row = self.connection.execute(
-            "SELECT user_id FROM auth_sessions WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?",
+            "SELECT user_id FROM auth_sessions WHERE token_hash = ? "
+            "AND revoked_at IS NULL AND expires_at > ?",
             (hash_token(raw_token), self._format(now)),
         ).fetchone()
         return str(row["user_id"]) if row else None
@@ -215,7 +230,8 @@ class MavikaPostgresSessions:
             return False
         with mavika_transaction(self.connection):
             result = self.connection.execute(
-                "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL",
+                "UPDATE auth_sessions SET revoked_at = ? "
+                "WHERE token_hash = ? AND revoked_at IS NULL",
                 (self._format(now), hash_token(raw_token)),
             )
         return result.rowcount == 1
