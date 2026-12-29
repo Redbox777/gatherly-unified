@@ -57,7 +57,8 @@ export async function activateAccount(username, promoCode, password) {
       },
       body: JSON.stringify({
         username: username.trim(),
-        promo_code: promoCode.trim()
+        promo_code: promoCode.trim(),
+        password
       })
     });
   } catch {
@@ -85,12 +86,6 @@ export async function activateAccount(username, promoCode, password) {
     user_id: account.user_id, username: account.username, mavika_id: account.mavika_id,
     role: account.role, level: account.level, experience: account.experience
   }));
-  if (password) {
-    const credentials = await request("/mavika/auth/set-password", {
-      method: "POST", session: account.access_token, body: { password }
-    });
-    account.recovery_key = credentials.recovery_key;
-  }
   return account;
 }
 
