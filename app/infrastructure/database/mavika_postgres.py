@@ -258,7 +258,7 @@ class MavikaPostgresSessions:
                 "WHERE token_hash = ? AND revoked_at IS NULL",
                 (self._format(now), hash_token(raw_token)),
             )
-        return result.rowcount == 1
+        return bool(result.rowcount == 1)
 
     @staticmethod
     def _format(value: datetime) -> str:
