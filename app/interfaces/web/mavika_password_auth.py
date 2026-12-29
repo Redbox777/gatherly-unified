@@ -11,7 +11,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.infrastructure.database.connection import transaction
+from app.infrastructure.database.mavika_postgres import mavika_transaction
 from app.interfaces.web.dependencies import Dependencies
 
 _HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
@@ -47,7 +47,7 @@ def _digest(value: str) -> str:
 def _user_id(request: Request, deps: Dependencies) -> tuple[str, str]:
     header = request.headers.get("authorization", "")
     token = header[7:].strip() if header.startswith("Bearer ") else ""
-    user_id = deps.authentication.resolve_session(raw_token=token, now=datetime.now(UTC))
+    user_id = deps.mavika_authentication.resolve_session(raw_token=token, now=datetime.now(UTC))
     if user_id is None:
         raise HTTPException(status_code=401, detail="Authentication required")
     return user_id, token
@@ -64,7 +64,7 @@ def create_mavika_password_auth_router(
         payload: SetPasswordPayload, request: Request, deps: Dependencies = ServiceDependency
     ) -> dict[str, str]:
         user_id, _ = _user_id(request, deps)
-        row = deps.connection.execute(
+        row = deps.mavika_connection.execute(
             "SELECT password_hash FROM mavika_accounts WHERE user_id = ?", (user_id,)
         ).fetchone()
         if row is None:
@@ -72,8 +72,8 @@ def create_mavika_password_auth_router(
         if row["password_hash"] is not None:
             raise HTTPException(status_code=409, detail="Password is already configured")
         recovery = _recovery_key()
-        with transaction(deps.connection):
-            cursor = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            cursor = deps.mavika_connection.execute(
                 """UPDATE mavika_accounts SET password_hash = ?, recovery_key_hash = ?
                    WHERE user_id = ? AND password_hash IS NULL""",
                 (_HASHER.hash(payload.password), _digest(recovery), user_id),
@@ -84,7 +84,7 @@ def create_mavika_password_auth_router(
 
     @router.post("/login")
     def login(payload: LoginPayload, deps: Dependencies = ServiceDependency) -> dict[str, str]:
-        row = deps.connection.execute(
+        row = deps.mavika_connection.execute(
             "SELECT user_id, password_hash FROM mavika_accounts WHERE username_key = ?",
             (payload.username.strip().casefold(),),
         ).fetchone()
@@ -99,11 +99,11 @@ def create_mavika_password_auth_router(
             raise HTTPException(status_code=401, detail="Invalid username or password")
         user_id = str(row["user_id"])
         if _HASHER.check_needs_rehash(stored):
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 "UPDATE mavika_accounts SET password_hash = ? WHERE user_id = ?",
                 (_HASHER.hash(payload.password), user_id),
             )
-        session = deps.sessions.create(user_id=user_id, now=datetime.now(UTC))
+        session = deps.mavika_sessions.create(user_id=user_id, now=datetime.now(UTC))
         return {
             "user_id": user_id, "access_token": session.raw_token,
             "token_type": "Bearer", "expires_at": session.expires_at.isoformat(),
@@ -111,7 +111,7 @@ def create_mavika_password_auth_router(
 
     @router.post("/recover")
     def recover(payload: RecoverPayload, deps: Dependencies = ServiceDependency) -> dict[str, str]:
-        row = deps.connection.execute(
+        row = deps.mavika_connection.execute(
             "SELECT user_id, recovery_key_hash FROM mavika_accounts WHERE username_key = ?",
             (payload.username.strip().casefold(),),
         ).fetchone()
@@ -121,19 +121,19 @@ def create_mavika_password_auth_router(
         user_id = str(row["user_id"])
         replacement = _recovery_key()
         now = datetime.now(UTC)
-        with transaction(deps.connection):
-            changed = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            changed = deps.mavika_connection.execute(
                 """UPDATE mavika_accounts SET password_hash = ?, recovery_key_hash = ?
                    WHERE user_id = ? AND recovery_key_hash = ?""",
                 (_HASHER.hash(payload.new_password), _digest(replacement), user_id, supplied),
             )
             if changed.rowcount != 1:
                 raise HTTPException(status_code=409, detail="Recovery key was already used")
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 "UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
                 (now.isoformat(), user_id),
             )
-        session = deps.sessions.create(user_id=user_id, now=now)
+        session = deps.mavika_sessions.create(user_id=user_id, now=now)
         return {
             "user_id": user_id, "access_token": session.raw_token,
             "token_type": "Bearer", "expires_at": session.expires_at.isoformat(),
@@ -143,13 +143,13 @@ def create_mavika_password_auth_router(
     @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
     def logout(request: Request, deps: Dependencies = ServiceDependency) -> None:
         _, token = _user_id(request, deps)
-        if not deps.sessions.revoke(raw_token=token, now=datetime.now(UTC)):
+        if not deps.mavika_sessions.revoke(raw_token=token, now=datetime.now(UTC)):
             raise HTTPException(status_code=401, detail="Session is no longer active")
 
     @router.get("/sessions")
     def list_sessions(request: Request, deps: Dependencies = ServiceDependency) -> list[dict[str, object]]:
         user_id, _ = _user_id(request, deps)
-        rows = deps.connection.execute(
+        rows = deps.mavika_connection.execute(
             """SELECT id, created_at, expires_at, revoked_at FROM auth_sessions
                WHERE user_id = ? ORDER BY created_at DESC""",
             (user_id,),
@@ -165,8 +165,8 @@ def create_mavika_password_auth_router(
         session_id: str, request: Request, deps: Dependencies = ServiceDependency
     ) -> None:
         user_id, _ = _user_id(request, deps)
-        with transaction(deps.connection):
-            changed = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            changed = deps.mavika_connection.execute(
                 """UPDATE auth_sessions SET revoked_at = ?
                    WHERE id = ? AND user_id = ? AND revoked_at IS NULL""",
                 (_now(), session_id, user_id),
