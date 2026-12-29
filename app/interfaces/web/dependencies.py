@@ -86,12 +86,15 @@ class Dependencies:
         self.sessions = AuthSessionsService(session_repository)
         self.authentication = AuthenticationService(self.identities, self.sessions)
         self.mavika_connection = mavika_connection or connection
+        self.mavika_sessions: AuthSessionsService | MavikaPostgresSessions
+        self.mavika_authentication: AuthenticationService | MavikaPostgresAuthentication
         if mavika_connection is None:
             self.mavika_sessions = self.sessions
             self.mavika_authentication = self.authentication
         else:
-            self.mavika_sessions = MavikaPostgresSessions(mavika_connection)
-            self.mavika_authentication = MavikaPostgresAuthentication(self.mavika_sessions)
+            postgres_sessions = MavikaPostgresSessions(mavika_connection)
+            self.mavika_sessions = postgres_sessions
+            self.mavika_authentication = MavikaPostgresAuthentication(postgres_sessions)
         self.events = EventsService(EventsRepository(connection))
         participant_repository = ParticipantsRepository(connection)
         self.participants = ParticipantsService(self.events, participant_repository)
