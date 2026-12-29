@@ -30,6 +30,7 @@ import { createMavikaId } from "./src/domain/MavikaIds";
 import { MAVIKA_TABS, MAVIKA_SHARED_MODULES } from "./src/navigation/MavikaNavigation";
 import { MAVIKA_LIGHT_THEME, MAVIKA_DARK_THEME } from "./src/theme/MavikaDesignSystem";
 import FriendsScreen from "./src/screens/FriendsScreen";
+import MessagesScreen from "./src/screens/MessagesScreen";
 
 const THEMES = { light: MAVIKA_LIGHT_THEME, emerald: MAVIKA_DARK_THEME };
 
@@ -669,6 +670,7 @@ export default function App() {
 
   const renderSharedSpace = () => {
     if (activeSharedModule === "friends") return <FriendsScreen theme={theme} onBack={() => setActiveSharedModule(null)} />;
+    if (activeSharedModule === "messages") return <MessagesScreen theme={theme} onBack={() => setActiveSharedModule(null)} />;
     return (
     <>
       <View style={[styles.sharedHero, { backgroundColor: theme.hero }]}>
@@ -692,7 +694,7 @@ export default function App() {
       <SectionTitle eyebrow="СТРУКТУРА" title="Общие разделы" theme={theme} />
       <View style={styles.sharedModulesGrid}>
         {MAVIKA_SHARED_MODULES.map(module => (
-          <Pressable key={module.key} onPress={() => module.key === "friends" ? setActiveSharedModule("friends") : null} accessibilityRole="button" accessibilityLabel={"Открыть раздел " + module.title} disabled={module.key !== "friends"} style={[styles.sharedModuleCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line, opacity: module.key === "friends" ? 1 : 0.82 }]}>
+          <Pressable key={module.key} onPress={() => ["friends", "messages"].includes(module.key) ? setActiveSharedModule(module.key) : null} accessibilityRole="button" accessibilityLabel={"Открыть раздел " + module.title} disabled={!["friends", "messages"].includes(module.key)} style={[styles.sharedModuleCard, { backgroundColor: theme.glassCard || theme.surface, borderColor: theme.glassBorder || theme.line, opacity: ["friends", "messages"].includes(module.key) ? 1 : 0.82 }]}>
             <View>
               <View style={[styles.sharedModuleIcon, { backgroundColor: theme.primarySoft }]}>
                 <MavikaIcon name={module.icon} size={20} color={theme.primary} />
@@ -700,7 +702,7 @@ export default function App() {
               <Text style={[styles.sharedModuleTitle, { color: theme.ink }]}>{module.title}</Text>
               <Text style={[styles.sharedModuleCopy, { color: theme.muted }]}>{module.description}</Text>
             </View>
-            <Text style={[styles.sharedModuleStatus, { color: theme.primary }]}>СЛЕДУЮЩИЙ ЭТАП</Text>
+            <Text style={[styles.sharedModuleStatus, { color: theme.primary }]}>{["friends", "messages"].includes(module.key) ? "ОТКРЫТЬ" : "СЛЕДУЮЩИЙ ЭТАП"}</Text>
           </Pressable>
         ))}
       </View>
