@@ -395,32 +395,73 @@ export async function getLocalConversationServerId(localConversationId) {
 export async function saveLocalConversation(conversation) {
   const db = await getDatabase();
   const now = new Date().toISOString();
-  await db.runAsync(
-    `INSERT INTO mavika_local_conversations(
-      id, peer_mavika_id, created_at, updated_at, last_message_sequence, last_read_sequence,
-      server_conversation_id, sync_status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'synced')
-    ON CONFLICT(id) DO UPDATE SET
-      peer_mavika_id = excluded.peer_mavika_id,
-      updated_at = excluded.updated_at,
-      server_conversation_id = excluded.id,
-      sync_status = 'synced',
-      last_message_sequence = MAX(mavika_local_conversations.last_message_sequence, excluded.last_message_sequence),
-      last_read_sequence = MAX(mavika_local_conversations.last_read_sequence, excluded.last_read_sequence)`,
-    conversation.conversation_id,
-    conversation.peer_mavika_id,
-    conversation.created_at || now,
-    conversation.updated_at || now,
-    Number(conversation.last_message_sequence || 0),
-    Number(conversation.last_read_sequence || 0),
-    conversation.conversation_id
-  );
-  await db.runAsync(
-    `INSERT OR IGNORE INTO mavika_local_sync_state(conversation_id, last_fetched_sequence, updated_at)
-     VALUES (?, 0, ?)`,
-    conversation.conversation_id,
-    now
-  );
+  const serverConversationId = String(conversation?.conversation_id || "").trim();
+  const peerMavikaId = String(conversation?.peer_mavika_id || "").trim();
+  if (!serverConversationId || !peerMavikaId) {
+    throw makeError("Сервер вернул неполные данные диалога.", "MAVIKA_INVALID_CONVERSATION");
+  }
+
+  // A locally-created draft keeps its local primary key after server sync.
+  // Resolve by server ID first so a refresh updates that row instead of
+  // inserting a second row with the same unique server_conversation_id.
+  let localConversationId = serverConversationId;
+  await db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync(
+      `SELECT id FROM mavika_local_conversations
+       WHERE server_conversation_id = ? OR id = ?
+       ORDER BY CASE WHEN server_conversation_id = ? THEN 0 ELSE 1 END
+       LIMIT 1`,
+      serverConversationId, serverConversationId, serverConversationId
+    );
+
+    if (existing?.id) {
+      localConversationId = existing.id;
+      await db.runAsync(
+        `UPDATE mavika_local_conversations
+         SET peer_mavika_id = ?,
+             server_conversation_id = ?,
+             sync_status = 'synced',
+             updated_at = CASE
+               WHEN updated_at < ? THEN ?
+               ELSE updated_at
+             END,
+             last_message_sequence = MAX(last_message_sequence, ?),
+             last_read_sequence = MAX(last_read_sequence, ?)
+         WHERE id = ?`,
+        peerMavikaId,
+        serverConversationId,
+        conversation.updated_at || now,
+        conversation.updated_at || now,
+        Number(conversation.last_message_sequence || 0),
+        Number(conversation.last_read_sequence || 0),
+        localConversationId
+      );
+    } else {
+      await db.runAsync(
+        `INSERT INTO mavika_local_conversations(
+          id, peer_mavika_id, created_at, updated_at, last_message_sequence,
+          last_read_sequence, server_conversation_id, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'synced')`,
+        serverConversationId,
+        peerMavikaId,
+        conversation.created_at || now,
+        conversation.updated_at || now,
+        Number(conversation.last_message_sequence || 0),
+        Number(conversation.last_read_sequence || 0),
+        serverConversationId
+      );
+    }
+
+    await db.runAsync(
+      `INSERT OR IGNORE INTO mavika_local_sync_state(
+        conversation_id, last_fetched_sequence, updated_at
+      ) VALUES (?, 0, ?)`,
+      localConversationId,
+      now
+    );
+  });
+
+  return localConversationId;
 }
 
 export async function listLocalConversations() {
