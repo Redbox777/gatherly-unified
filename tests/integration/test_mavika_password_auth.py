@@ -25,7 +25,6 @@ def test_password_login_single_use_recovery_and_session_revocation(tmp_path, mon
         )
         assert activated.status_code == 201
         founder = activated.json()
-        bearer = {"Authorization": f"Bearer {founder['access_token']}"}
 
         recovery_key = founder["recovery_key"]
         assert recovery_key.startswith("MVK-REC-")
