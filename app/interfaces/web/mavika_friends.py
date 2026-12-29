@@ -68,22 +68,22 @@ def _profile_id(connection: Any, user_id: str) -> str:
             candidate = "MVK-" + "".join(
                 secrets.choice(alphabet) for _ in range(6)
             )
-            try:
-                connection.execute(
-                    """
-                    INSERT INTO mavika_profiles(user_id, mavika_id, created_at)
-                    VALUES (?, ?, ?)
-                    """,
-                    (user_id, candidate, _now()),
-                )
+            inserted = connection.execute(
+                """
+                INSERT INTO mavika_profiles(user_id, mavika_id, created_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT DO NOTHING
+                """,
+                (user_id, candidate, _now()),
+            )
+            if inserted.rowcount == 1:
                 return candidate
-            except sqlite3.IntegrityError:
-                existing = connection.execute(
-                    "SELECT mavika_id FROM mavika_profiles WHERE user_id = ?",
-                    (user_id,),
-                ).fetchone()
-                if existing is not None:
-                    return str(existing["mavika_id"])
+            existing = connection.execute(
+                "SELECT mavika_id FROM mavika_profiles WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+            if existing is not None:
+                return str(existing["mavika_id"])
 
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
