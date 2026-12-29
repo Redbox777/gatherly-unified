@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import sqlite3
+from typing import Any
 
 from argon2 import PasswordHasher
 from collections.abc import Callable, Iterator
@@ -48,7 +49,7 @@ def _new_invite_code() -> str:
     return "MVK-" + secrets.token_urlsafe(24)
 
 
-def _create_invite(connection: sqlite3.Connection, creator_id: str) -> str:
+def _create_invite(connection: Any, creator_id: str) -> str:
     code = _new_invite_code()
     connection.execute(
         """
