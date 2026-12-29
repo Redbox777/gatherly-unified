@@ -27,6 +27,7 @@ from app.infrastructure.database.connection import (
     transaction,
 )
 from app.infrastructure.database.mavika_postgres import (
+    clear_legacy_mavika_sqlite,
     connect_mavika_postgres,
     migrate_mavika_postgres,
 )
@@ -436,6 +437,12 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
             migrate_mavika_postgres(mavika_migration_connection)
         finally:
             mavika_migration_connection.close()
+
+        legacy_connection = connect(path)
+        try:
+            clear_legacy_mavika_sqlite(legacy_connection)
+        finally:
+            legacy_connection.close()
 
     app.state.database_path = path
     app.state.use_mavika_postgres = use_mavika_postgres
