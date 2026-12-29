@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 import sqlite3
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -47,7 +47,7 @@ def _require_member(
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    return row
+    return cast(sqlite3.Row, row)
 
 
 class DirectConversationPayload(BaseModel):
