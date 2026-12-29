@@ -46,6 +46,8 @@ from app.interfaces.web.operations import router as operations_router
 from app.interfaces.web.finance import create_finance_router
 from app.interfaces.web.event_tools import create_event_tools_router
 from app.interfaces.web.notifications import create_notifications_router
+from app.interfaces.web.mavika_friends import create_mavika_friends_router
+from app.interfaces.web.mavika_invite_auth import create_mavika_invite_auth_router
 from app.interfaces.web.schemas import (
     AcceptParticipantInvitationRequest,
     AddParticipantRequest,
@@ -244,6 +246,8 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     )
     rate_limit_paths = {
         "/auth/login",
+        "/mavika/auth/activate",
+        "/mavika/invitations",
         "/auth/demo/login",
         "/auth/telegram/login",
         "/auth/register",
@@ -259,6 +263,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         "/account/link/telegram",
         "/push-subscriptions",
         "/offline-sync/commands",
+        "/mavika/friend-requests",
     }
 
     @app.middleware("http")
@@ -296,13 +301,21 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
             return secured
 
         try:
-            if request.method in {"POST", "DELETE"} and request.url.path in rate_limit_paths:
+            rate_limit_route = request.url.path
+            if rate_limit_route.startswith("/mavika/friend-requests/"):
+                rate_limit_route = "/mavika/friend-requests"
+            elif rate_limit_route.startswith("/mavika/friends/"):
+                rate_limit_route = "/mavika/friends"
+            if request.method in {"POST", "DELETE"} and (
+                rate_limit_route in rate_limit_paths
+                or rate_limit_route == "/mavika/friends"
+            ):
                 requester = _requester_ip(request)
                 retry_after = await run_in_threadpool(
                     _consume_http_rate_limit,
                     request.app.state.database_path,
                     requester,
-                    request.url.path,
+                    rate_limit_route,
                 )
                 if retry_after is not None:
                     return finish(
@@ -424,6 +437,8 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     app.include_router(create_finance_router(services))
     app.include_router(create_event_tools_router(services))
     app.include_router(create_notifications_router(services))
+    app.include_router(create_mavika_friends_router(services))
+    app.include_router(create_mavika_invite_auth_router(services))
 
     @app.get("/verify-email", response_class=HTMLResponse)
     def verify_email_page() -> HTMLResponse:

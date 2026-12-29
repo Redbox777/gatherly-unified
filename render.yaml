@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     region: frankfurt
-    branch: feature/mavika-render-test-deploy
+    branch: feature/mavika-friends-api
     buildCommand: pip install .
     startCommand: uvicorn app.interfaces.web.http_api:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health/ready
