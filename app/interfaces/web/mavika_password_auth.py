@@ -92,7 +92,7 @@ def create_mavika_password_auth_router(
             raise HTTPException(status_code=401, detail="Invalid username or password")
         stored = str(row["password_hash"])
         try:
-            valid = _HASHER.verify(stored, payload.password)
+            valid: bool = _HASHER.verify(stored, payload.password)
         except (VerifyMismatchError, VerificationError, InvalidHashError):
             valid = False
         if not valid:
