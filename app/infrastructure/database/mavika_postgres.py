@@ -163,6 +163,30 @@ def connect_mavika_postgres(database_url: str | None = None) -> MavikaPostgresCo
     return MavikaPostgresConnection(raw)
 
 
+
+def clear_legacy_mavika_sqlite(connection: sqlite3.Connection) -> None:
+    """Remove obsolete MAVIKA test records from the retired SQLite store.
+
+    The shared users table is intentionally retained because it also backs
+    legacy Gatherly identities and other workspace records.
+    """
+    with sqlite_transaction(connection):
+        connection.execute(
+            "DELETE FROM auth_sessions WHERE user_id IN (SELECT user_id FROM mavika_accounts)"
+        )
+        for table in (
+            "mavika_messages",
+            "mavika_conversation_members",
+            "mavika_conversations",
+            "mavika_friendships",
+            "mavika_friend_requests",
+            "mavika_invite_codes",
+            "mavika_profiles",
+            "mavika_accounts",
+        ):
+            connection.execute(f"DELETE FROM {table}")
+
+
 def migrate_mavika_postgres(connection: MavikaPostgresConnection) -> None:
     """Create/update the isolated MAVIKA Online Core schema idempotently."""
     connection.execute(
