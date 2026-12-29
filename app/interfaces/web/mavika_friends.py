@@ -9,7 +9,7 @@ import secrets
 import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -53,7 +53,7 @@ def _user_id(request: Request, deps: Dependencies) -> str:
     return user_id
 
 
-def _profile_id(connection: sqlite3.Connection, user_id: str) -> str:
+def _profile_id(connection: Any, user_id: str) -> str:
     """Create one stable public MAVIKA ID for an existing account."""
     row = connection.execute(
         "SELECT mavika_id FROM mavika_profiles WHERE user_id = ?",
