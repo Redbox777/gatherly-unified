@@ -88,3 +88,46 @@ def test_founder_bootstrap_code_cannot_create_second_founder(tmp_path, monkeypat
             json={"username": "SecondFounder", "promo_code": "founder-bootstrap-secret-2026"},
         )
         assert second.status_code == 401
+
+
+def test_authenticated_account_can_issue_a_fresh_one_time_invitation(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("MAVIKA_FOUNDER_CODE", "founder-bootstrap-secret-2026")
+    monkeypatch.setattr(http_api, "_email_sender", FakeEmailSender)
+    app = create_app(tmp_path / "mavika-invitation-reissue.sqlite3")
+
+    with TestClient(app) as client:
+        unauthorized = client.post("/mavika/invitations")
+        assert unauthorized.status_code == 401
+
+        founder_response = client.post(
+            "/mavika/auth/activate",
+            json={
+                "username": "Founder",
+                "promo_code": "founder-bootstrap-secret-2026",
+            },
+        )
+        assert founder_response.status_code == 201
+        founder = founder_response.json()
+        headers = {"Authorization": f"Bearer {founder['access_token']}"}
+
+        issued = client.post("/mavika/invitations", headers=headers)
+        assert issued.status_code == 201
+        invite_code = issued.json()["invite_code"]
+        assert invite_code.startswith("MVK-")
+        assert issued.json()["uses"] == "1"
+
+        member = client.post(
+            "/mavika/auth/activate",
+            json={"username": "InvitedMember", "promo_code": invite_code},
+        )
+        assert member.status_code == 201
+        assert member.json()["role"] == "member"
+
+        replay = client.post(
+            "/mavika/auth/activate",
+            json={"username": "ReplayMember", "promo_code": invite_code},
+        )
+        assert replay.status_code == 401
