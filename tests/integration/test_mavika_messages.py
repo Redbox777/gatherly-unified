@@ -16,7 +16,11 @@ class FakeEmailSender:
 def _activate(client: TestClient, username: str, code: str) -> dict:
     response = client.post(
         "/mavika/auth/activate",
-        json={"username": username, "promo_code": code, "password": "test-password-long-enough-2026"},
+        json={
+            "username": username,
+            "promo_code": code,
+            "password": "test-password-long-enough-2026",
+        },
     )
     assert response.status_code == 201, response.text
     return response.json()
