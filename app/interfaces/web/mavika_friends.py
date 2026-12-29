@@ -6,7 +6,6 @@ Personal notes, files, reminders and other local workspace data are not synced.
 
 import re
 import secrets
-import sqlite3
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
