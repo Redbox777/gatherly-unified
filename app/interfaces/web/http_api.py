@@ -26,6 +26,10 @@ from app.infrastructure.database.connection import (
     migrate,
     transaction,
 )
+from app.infrastructure.database.mavika_postgres import (
+    connect_mavika_postgres,
+    migrate_mavika_postgres,
+)
 from app.infrastructure.database.http_rate_limits_repository import (
     HttpRateLimitsRepository,
 )
@@ -392,6 +396,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         finally:
             reset_request_id(context_token)
     path = database_path or os.environ.get("GATHERLY_DATABASE_PATH", "var/gatherly.sqlite3")
+    use_mavika_postgres = database_path is None and bool(os.environ.get("DATABASE_URL", "").strip())
     erasure_ledger = AccountErasureLedger.from_environment(os.environ)
     migration_connection = connect(path)
     try:
@@ -424,7 +429,16 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
                 privacy_repository.apply_recorded_erasure(user_id=erased_user_id)
     finally:
         migration_connection.close()
+
+    if use_mavika_postgres:
+        mavika_migration_connection = connect_mavika_postgres()
+        try:
+            migrate_mavika_postgres(mavika_migration_connection)
+        finally:
+            mavika_migration_connection.close()
+
     app.state.database_path = path
+    app.state.use_mavika_postgres = use_mavika_postgres
     app.state.erasure_ledger = erasure_ledger
 
     def services(request: Request) -> Iterator[Dependencies]:
@@ -432,15 +446,21 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         # serializes writers, while independent request connections prevent
         # one request's commit/rollback from affecting another request.
         connection = connect(request.app.state.database_path)
+        mavika_connection = (
+            connect_mavika_postgres() if request.app.state.use_mavika_postgres else None
+        )
         try:
             yield Dependencies(
                 connection,
                 smtp_rate_limit_settings,
                 email_sender_factory=_email_sender,
                 erasure_ledger=request.app.state.erasure_ledger,
+                mavika_connection=mavika_connection,
             )
         finally:
             connection.close()
+            if mavika_connection is not None:
+                mavika_connection.close()
 
     ServiceDependency = Annotated[Dependencies, Depends(services)]
     app.include_router(create_finance_router(services))
