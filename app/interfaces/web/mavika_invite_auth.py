@@ -9,6 +9,8 @@ import os
 import re
 import secrets
 import sqlite3
+
+from argon2 import PasswordHasher
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -21,11 +23,13 @@ from app.interfaces.web.dependencies import Dependencies
 
 
 logger = logging.getLogger(__name__)
+_PASSWORD_HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
 
 
 class ActivateAccountPayload(BaseModel):
     username: str = Field(min_length=3, max_length=32)
     promo_code: str = Field(min_length=8, max_length=256)
+    password: str = Field(min_length=12, max_length=1024)
 
 
 def _now() -> str:
@@ -34,6 +38,10 @@ def _now() -> str:
 
 def _hash_code(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _new_recovery_key() -> str:
+    return "MVK-REC-" + secrets.token_urlsafe(32)
 
 
 def _new_invite_code() -> str:
@@ -85,6 +93,9 @@ def create_mavika_invite_auth_router(
         founder_code = os.environ.get("MAVIKA_FOUNDER_CODE", "")
         now = datetime.now(UTC)
         now_text = _now()
+        password_hash = _PASSWORD_HASHER.hash(payload.password)
+        recovery_key = _new_recovery_key()
+        recovery_key_hash = _hash_code(recovery_key)
         user_id = str(uuid4())
         alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         mavika_id = "MVK-" + "".join(secrets.choice(alphabet) for _ in range(6))
@@ -143,10 +154,12 @@ def create_mavika_invite_auth_router(
                 deps.connection.execute(
                     """
                     INSERT INTO mavika_accounts(
-                        user_id, username, username_key, role, invited_by, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?)
+                        user_id, username, username_key, role, invited_by,
+                        password_hash, recovery_key_hash, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (user_id, username, username_key, role, invited_by, now_text),
+                    (user_id, username, username_key, role, invited_by,
+                     password_hash, recovery_key_hash, now_text),
                 )
                 deps.connection.execute(
                     """
@@ -172,6 +185,7 @@ def create_mavika_invite_auth_router(
             "token_type": "Bearer",
             "expires_at": session.expires_at.isoformat(),
             "invite_code": invite_code,
+            "recovery_key": recovery_key,
         }
 
     @router.get("/auth/me")
