@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Share, Text, TextInput, View } from "react-native";
 import { MavikaIcon } from "../components/MavikaUI";
-import { activateAccount, getSessionProfile, mavikaApi, signOut } from "../services/MavikaApi";
+import { activateAccount, getSessionProfile, loginAccount, recoverAccount, mavikaApi, signOut } from "../services/MavikaApi";
 import { listLocalFriends, saveLocalFriends } from "../storage/MavikaLocalRepository";
 
 const FILTERS = [
@@ -15,6 +15,10 @@ export default function FriendsScreen({ theme, onBack }) {
   const [mavikaId, setMavikaId] = useState("");
   const [username, setUsername] = useState("");
   const [promoCode, setPromoCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [authMode, setAuthMode] = useState("activate");
   const [inviteCode, setInviteCode] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [myId, setMyId] = useState("");
@@ -68,26 +72,75 @@ export default function FriendsScreen({ theme, onBack }) {
 
   useEffect(() => { initialize(); }, [initialize]);
 
+  const finishAuthentication = async account => {
+    setMyId(account.mavika_id || "");
+    setProfileUserId(account.user_id);
+    setInviteCode(account.invite_code || "");
+    setAuthenticated(true);
+    setPromoCode("");
+    setPassword("");
+    setRecoveryKey("");
+    setNewPassword("");
+    const friendRows = await mavikaApi.friends();
+    await saveLocalFriends(friendRows, account.user_id);
+    setItems(Array.isArray(friendRows) ? friendRows : []);
+    setActiveFilter("friends");
+  };
+
   const handleActivate = async () => {
-    if (!username.trim() || !promoCode.trim()) {
-      setError("Введи имя пользователя и код приглашения.");
+    if (!username.trim() || !promoCode.trim() || password.length < 12) {
+      setError("Введи имя, одноразовый код и пароль не короче 12 символов.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const account = await activateAccount(username, promoCode);
-      setMyId(account.mavika_id);
-      setProfileUserId(account.user_id);
-      setInviteCode(account.invite_code || "");
-      setAuthenticated(true);
-      setPromoCode("");
-      const friendRows = await mavikaApi.friends();
-      await saveLocalFriends(friendRows, account.user_id);
-      setItems(Array.isArray(friendRows) ? friendRows : []);
-      setActiveFilter("friends");
+      const account = await activateAccount(username, promoCode, password);
+      if (account.recovery_key) {
+        Alert.alert("Ключ восстановления — сохрани его", account.recovery_key, [
+          { text: "Я сохранил ключ", onPress: () => finishAuthentication(account) }
+        ]);
+      } else {
+        await finishAuthentication(account);
+      }
     } catch (e) {
       setError(e.message || "Не удалось активировать аккаунт.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!username.trim() || !password) {
+      setError("Введи имя пользователя и пароль.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const account = await loginAccount(username, password);
+      await finishAuthentication(account);
+    } catch (e) {
+      setError(e.message || "Не удалось войти.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRecover = async () => {
+    if (!username.trim() || !recoveryKey.trim() || newPassword.length < 12) {
+      setError("Введи имя, ключ восстановления и новый пароль от 12 символов.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const account = await recoverAccount(username, recoveryKey, newPassword);
+      Alert.alert("Доступ восстановлен", "Сохрани новый ключ восстановления: " + account.recovery_key, [
+        { text: "Я сохранил ключ", onPress: () => finishAuthentication(account) }
+      ]);
+    } catch (e) {
+      setError(e.message || "Не удалось восстановить доступ.");
     } finally {
       setBusy(false);
     }
@@ -241,14 +294,33 @@ export default function FriendsScreen({ theme, onBack }) {
 
       {!authenticated ? (
         <View style={card}>
-          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Активация MAVIKA Online</Text>
-          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Создай аккаунт по имени и одноразовому коду. Первый код выдаётся основателю; следующие — участникам для приглашения друзей. Личные заметки, встречи и файлы остаются на устройстве.</Text>
+          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Аккаунт MAVIKA Online</Text>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {[
+              ["activate", "Регистрация"],
+              ["login", "Вход"],
+              ["recover", "Восстановление"]
+            ].map(([mode, label]) => (
+              <Pressable key={mode} onPress={() => { setAuthMode(mode); setError(""); }} style={{ flex: 1, minHeight: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: authMode === mode ? theme.primarySoft : theme.background }}>
+                <Text style={{ color: authMode === mode ? theme.primary : theme.muted, fontSize: 11, fontWeight: "800" }}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>
+            {authMode === "activate" ? "Создай аккаунт по имени и одноразовому коду. После регистрации сохрани ключ восстановления отдельно от устройства." : authMode === "login" ? "Войди по имени пользователя и постоянному паролю." : "Восстанови доступ одноразовым ключом восстановления. После этого старые сессии будут отозваны."}
+          </Text>
           <TextInput value={username} onChangeText={setUsername} placeholder="Имя пользователя" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} maxLength={32} style={inputStyle} />
-          <TextInput value={promoCode} onChangeText={setPromoCode} placeholder="Одноразовый код приглашения" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} />
-          <Pressable disabled={busy} onPress={handleActivate} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
-            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Активация…" : "Создать аккаунт"}</Text>
+          {authMode === "activate" ? <TextInput value={promoCode} onChangeText={setPromoCode} placeholder="Одноразовый код приглашения" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} /> : null}
+          {authMode === "recover" ? <TextInput value={recoveryKey} onChangeText={setRecoveryKey} placeholder="Ключ восстановления" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} /> : null}
+          {authMode === "recover" ? (
+            <TextInput value={newPassword} onChangeText={setNewPassword} placeholder="Новый пароль (от 12 символов)" placeholderTextColor={theme.muted} secureTextEntry autoCapitalize="none" style={inputStyle} />
+          ) : (
+            <TextInput value={password} onChangeText={setPassword} placeholder={authMode === "activate" ? "Пароль (от 12 символов)" : "Пароль"} placeholderTextColor={theme.muted} secureTextEntry autoCapitalize="none" style={inputStyle} />
+          )}
+          <Pressable disabled={busy} onPress={authMode === "activate" ? handleActivate : authMode === "login" ? handleLogin : handleRecover} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Обработка…" : authMode === "activate" ? "Создать аккаунт" : authMode === "login" ? "Войти" : "Восстановить доступ"}</Text>
           </Pressable>
-          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>После активации приложение сохранит токен на устройстве. Никому не передавай свой код приглашения до его использования.</Text>
+          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Выход из аккаунта не удаляет локальные заметки, встречи, задачи и файлы на устройстве.</Text>
         </View>
       ) : (
         <>
