@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 
 export const MAVIKA_API_URL = "https://mavika-api-test.onrender.com";
 const SESSION_KEY = "mavika.native.session.v1";
+const PROFILE_KEY = "mavika.native.profile.v1";
 
 async function readSession() {
   return SecureStore.getItemAsync(SESSION_KEY);
@@ -80,19 +81,37 @@ export async function activateAccount(username, promoCode) {
   await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
   });
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify({
+    user_id: account.user_id, username: account.username, mavika_id: account.mavika_id,
+    role: account.role, level: account.level, experience: account.experience
+  }));
   return account;
 }
 
 export async function getSessionProfile() {
   const session = await readSession();
   if (!session) return null;
-  const profile = await request("/mavika/auth/me", { session, allow401: true });
-  if (!profile) await SecureStore.deleteItemAsync(SESSION_KEY);
-  return profile;
+  try {
+    const profile = await request("/mavika/auth/me", { session, allow401: true });
+    if (!profile) {
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+      await SecureStore.deleteItemAsync(PROFILE_KEY);
+      return null;
+    }
+    await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+    return profile;
+  } catch (error) {
+    const cached = await SecureStore.getItemAsync(PROFILE_KEY);
+    if (cached) {
+      try { return JSON.parse(cached); } catch {}
+    }
+    throw error;
+  }
 }
 
 export async function signOut() {
   await SecureStore.deleteItemAsync(SESSION_KEY);
+  await SecureStore.deleteItemAsync(PROFILE_KEY);
 }
 
 async function authenticated(path, options = {}) {
