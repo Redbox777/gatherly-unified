@@ -108,26 +108,20 @@ def create_mavika_messages_router(
 
         now = _now()
         with mavika_transaction(deps.mavika_connection):
-            conversation = deps.mavika_connection.execute(
+            candidate_id = str(uuid4())
+            inserted = deps.mavika_connection.execute(
                 """
-                SELECT id, created_at, last_message_sequence
-                FROM mavika_conversations
-                WHERE pair_low_user_id = ? AND pair_high_user_id = ?
+                INSERT INTO mavika_conversations(
+                    id, kind, pair_low_user_id, pair_high_user_id,
+                    created_by, created_at, updated_at, last_message_sequence
+                ) VALUES (?, 'direct', ?, ?, ?, ?, ?, 0)
+                ON CONFLICT DO NOTHING
                 """,
-                (low_id, high_id),
-            ).fetchone()
-            created = conversation is None
+                (candidate_id, low_id, high_id, user_id, now, now),
+            )
+            created = inserted.rowcount == 1
             if created:
-                conversation_id = str(uuid4())
-                deps.mavika_connection.execute(
-                    """
-                    INSERT INTO mavika_conversations(
-                        id, kind, pair_low_user_id, pair_high_user_id,
-                        created_by, created_at, updated_at, last_message_sequence
-                    ) VALUES (?, 'direct', ?, ?, ?, ?, ?, 0)
-                    """,
-                    (conversation_id, low_id, high_id, user_id, now, now),
-                )
+                conversation_id = candidate_id
                 for member_id in (low_id, high_id):
                     deps.mavika_connection.execute(
                         """
@@ -140,6 +134,18 @@ def create_mavika_messages_router(
                 last_sequence = 0
                 created_at = now
             else:
+                conversation = deps.mavika_connection.execute(
+                    """
+                    SELECT id, created_at, last_message_sequence
+                    FROM mavika_conversations
+                    WHERE pair_low_user_id = ? AND pair_high_user_id = ?
+                    """,
+                    (low_id, high_id),
+                ).fetchone()
+                if conversation is None:
+                    raise HTTPException(
+                        status_code=503, detail="Could not create direct conversation"
+                    )
                 conversation_id = str(conversation["id"])
                 last_sequence = int(conversation["last_message_sequence"])
                 created_at = str(conversation["created_at"])
