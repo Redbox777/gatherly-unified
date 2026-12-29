@@ -21,6 +21,7 @@ def test_password_login_single_use_recovery_and_session_revocation(tmp_path, mon
         activated = client.post(
             "/mavika/auth/activate",
             json={"username": "Founder", "promo_code": "founder-bootstrap-secret-2026"},
+                "password": "test-password-long-enough-2026",
         )
         assert activated.status_code == 201
         founder = activated.json()
