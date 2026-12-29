@@ -2,7 +2,6 @@
 
 import os
 import sqlite3
-from typing import Any
 from collections.abc import Callable
 
 from app.application.auth_identities_service import AuthIdentitiesService
