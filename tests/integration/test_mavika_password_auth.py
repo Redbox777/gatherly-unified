@@ -27,18 +27,12 @@ def test_password_login_single_use_recovery_and_session_revocation(tmp_path, mon
         founder = activated.json()
         bearer = {"Authorization": f"Bearer {founder['access_token']}"}
 
-        configured = client.post(
-            "/mavika/auth/set-password",
-            headers=bearer,
-            json={"password": "a-very-long-password-2026"},
-        )
-        assert configured.status_code == 200
-        recovery_key = configured.json()["recovery_key"]
+        recovery_key = founder["recovery_key"]
         assert recovery_key.startswith("MVK-REC-")
 
         login = client.post(
             "/mavika/auth/login",
-            json={"username": "Founder", "password": "a-very-long-password-2026"},
+            json={"username": "Founder", "password": "test-password-long-enough-2026"},
         )
         assert login.status_code == 200
         login_token = login.json()["access_token"]
