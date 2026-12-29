@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 
-from app.infrastructure.database.connection import transaction
+from app.infrastructure.database.mavika_postgres import mavika_transaction
 from app.interfaces.web.dependencies import Dependencies
 
 
@@ -24,7 +24,7 @@ def _now() -> str:
 def _current_user(request: Request, deps: Dependencies) -> str:
     authorization = request.headers.get("authorization", "")
     token = authorization[7:].strip() if authorization.startswith("Bearer ") else ""
-    user_id = deps.authentication.resolve_session(
+    user_id = deps.mavika_authentication.resolve_session(
         raw_token=token, now=datetime.now(UTC)
     )
     if user_id is None:
@@ -82,7 +82,7 @@ def create_mavika_messages_router(
         deps: ServiceDependency,
     ) -> dict[str, object]:
         user_id = _current_user(request, deps)
-        peer = deps.connection.execute(
+        peer = deps.mavika_connection.execute(
             "SELECT user_id, mavika_id FROM mavika_profiles WHERE mavika_id = ?",
             (payload.mavika_id,),
         ).fetchone()
@@ -96,7 +96,7 @@ def create_mavika_messages_router(
             )
 
         low_id, high_id = sorted((user_id, peer_id))
-        friendship = deps.connection.execute(
+        friendship = deps.mavika_connection.execute(
             """
             SELECT 1 FROM mavika_friendships
             WHERE user_low_id = ? AND user_high_id = ?
@@ -107,8 +107,8 @@ def create_mavika_messages_router(
             raise HTTPException(status_code=403, detail="Accepted friendship required")
 
         now = _now()
-        with transaction(deps.connection):
-            conversation = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            conversation = deps.mavika_connection.execute(
                 """
                 SELECT id, created_at, last_message_sequence
                 FROM mavika_conversations
@@ -119,7 +119,7 @@ def create_mavika_messages_router(
             created = conversation is None
             if created:
                 conversation_id = str(uuid4())
-                deps.connection.execute(
+                deps.mavika_connection.execute(
                     """
                     INSERT INTO mavika_conversations(
                         id, kind, pair_low_user_id, pair_high_user_id,
@@ -129,7 +129,7 @@ def create_mavika_messages_router(
                     (conversation_id, low_id, high_id, user_id, now, now),
                 )
                 for member_id in (low_id, high_id):
-                    deps.connection.execute(
+                    deps.mavika_connection.execute(
                         """
                         INSERT INTO mavika_conversation_members(
                             conversation_id, user_id, joined_at, last_read_sequence
@@ -159,7 +159,7 @@ def create_mavika_messages_router(
         deps: ServiceDependency,
     ) -> list[dict[str, object]]:
         user_id = _current_user(request, deps)
-        rows = deps.connection.execute(
+        rows = deps.mavika_connection.execute(
             """
             SELECT
                 c.id AS conversation_id,
@@ -220,9 +220,9 @@ def create_mavika_messages_router(
         limit: int = Query(default=50, ge=1, le=100),
     ) -> dict[str, object]:
         user_id = _current_user(request, deps)
-        _require_member(deps.connection, str(conversation_id), user_id)
+        _require_member(deps.mavika_connection, str(conversation_id), user_id)
         if before_sequence is None:
-            rows = deps.connection.execute(
+            rows = deps.mavika_connection.execute(
                 """
                 SELECT id, sequence, sender_id, body, created_at, client_operation_id
                 FROM mavika_messages
@@ -232,7 +232,7 @@ def create_mavika_messages_router(
                 (str(conversation_id), limit),
             ).fetchall()
         else:
-            rows = deps.connection.execute(
+            rows = deps.mavika_connection.execute(
                 """
                 SELECT id, sequence, sender_id, body, created_at, client_operation_id
                 FROM mavika_messages
@@ -267,9 +267,9 @@ def create_mavika_messages_router(
     ) -> dict[str, object]:
         user_id = _current_user(request, deps)
         conversation_key = str(conversation_id)
-        _require_member(deps.connection, conversation_key, user_id)
+        _require_member(deps.mavika_connection, conversation_key, user_id)
 
-        conversation = deps.connection.execute(
+        conversation = deps.mavika_connection.execute(
             """
             SELECT pair_low_user_id, pair_high_user_id
             FROM mavika_conversations WHERE id = ? AND kind = 'direct'
@@ -283,7 +283,7 @@ def create_mavika_messages_router(
             if str(conversation["pair_low_user_id"]) == user_id
             else str(conversation["pair_low_user_id"])
         )
-        friendship = deps.connection.execute(
+        friendship = deps.mavika_connection.execute(
             """
             SELECT 1 FROM mavika_friendships
             WHERE user_low_id = ? AND user_high_id = ?
@@ -294,8 +294,8 @@ def create_mavika_messages_router(
             raise HTTPException(status_code=403, detail="Friendship is no longer active")
 
         operation_id = str(payload.client_operation_id)
-        with transaction(deps.connection):
-            existing = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            existing = deps.mavika_connection.execute(
                 """
                 SELECT id, conversation_id, sequence, sender_id, body, created_at,
                        client_operation_id
@@ -324,14 +324,14 @@ def create_mavika_messages_router(
                     "replayed": True,
                 }
 
-            row = deps.connection.execute(
+            row = deps.mavika_connection.execute(
                 "SELECT last_message_sequence FROM mavika_conversations WHERE id = ?",
                 (conversation_key,),
             ).fetchone()
             sequence = int(row["last_message_sequence"]) + 1
             message_id = str(uuid4())
             now = _now()
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 """
                 INSERT INTO mavika_messages(
                     id, conversation_id, sequence, sender_id,
@@ -340,7 +340,7 @@ def create_mavika_messages_router(
                 """,
                 (message_id, conversation_key, sequence, user_id, operation_id, payload.body, now),
             )
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 """
                 UPDATE mavika_conversations
                 SET last_message_sequence = ?, updated_at = ?
@@ -369,8 +369,8 @@ def create_mavika_messages_router(
     ) -> dict[str, int]:
         user_id = _current_user(request, deps)
         conversation_key = str(conversation_id)
-        _require_member(deps.connection, conversation_key, user_id)
-        row = deps.connection.execute(
+        _require_member(deps.mavika_connection, conversation_key, user_id)
+        row = deps.mavika_connection.execute(
             "SELECT last_message_sequence FROM mavika_conversations WHERE id = ?",
             (conversation_key,),
         ).fetchone()
@@ -378,8 +378,8 @@ def create_mavika_messages_router(
             raise HTTPException(status_code=404, detail="Conversation not found")
         if payload.sequence > int(row["last_message_sequence"]):
             raise HTTPException(status_code=422, detail="Read cursor exceeds conversation sequence")
-        with transaction(deps.connection):
-            deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            deps.mavika_connection.execute(
                 """
                 UPDATE mavika_conversation_members
                 SET last_read_sequence = MAX(last_read_sequence, ?)
