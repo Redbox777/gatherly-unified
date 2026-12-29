@@ -7,7 +7,7 @@ This is not end-to-end encryption; clients must not advertise it as such.
 from collections.abc import Callable, Iterator
 import sqlite3
 from datetime import UTC, datetime
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -33,7 +33,7 @@ def _current_user(request: Request, deps: Dependencies) -> str:
 
 
 def _require_member(
-    connection: sqlite3.Connection, conversation_id: str, user_id: str
+    connection: Any, conversation_id: str, user_id: str
 ) -> sqlite3.Row:
     row = connection.execute(
         """
