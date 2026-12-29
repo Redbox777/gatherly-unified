@@ -89,7 +89,10 @@ def create_mavika_messages_router(
             raise HTTPException(status_code=404, detail="MAVIKA ID not found")
         peer_id = str(peer["user_id"])
         if peer_id == user_id:
-            raise HTTPException(status_code=400, detail="Cannot create a conversation with yourself")
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot create a conversation with yourself",
+            )
 
         low_id, high_id = sorted((user_id, peer_id))
         friendship = deps.connection.execute(
@@ -305,7 +308,10 @@ def create_mavika_messages_router(
                     str(existing["conversation_id"]) != conversation_key
                     or str(existing["body"]) != payload.body
                 ):
-                    raise HTTPException(status_code=409, detail="Operation ID reused with different payload")
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Operation ID reused with different payload",
+                    )
                 return {
                     "id": str(existing["id"]),
                     "conversation_id": conversation_key,
