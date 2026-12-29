@@ -6,10 +6,12 @@ import * as Crypto from "expo-crypto";
 import { MavikaIcon } from "../components/MavikaUI";
 import { getSessionProfile, mavikaApi } from "../services/MavikaApi";
 import {
-  getPendingMessageOperations, listLocalConversations, listLocalMessages,
-  markLocalMessageFailed, markLocalMessageSent, queueLocalMessage,
-  recordMessageRetry, retryLocalMessage, saveIncomingMessage,
-  saveLocalConversation, updateLocalReadCursor
+  createLocalDirectConversation, getLocalConversationServerId,
+  getPendingDirectConversationOperations, getPendingMessageOperations,
+  listLocalConversations, listLocalFriends, listLocalMessages,
+  markLocalConversationSynced, markLocalMessageFailed, markLocalMessageSent,
+  queueLocalMessage, recordMessageRetry, retryLocalMessage, saveIncomingMessage,
+  saveLocalConversation, saveLocalFriends, updateLocalReadCursor
 } from "../storage/MavikaLocalRepository";
 
 function timeLabel(value) {
@@ -23,6 +25,7 @@ export default function MessagesScreen({ theme, onBack }) {
   const [profile, setProfile] = useState(null);
   const [conversations, setConversations] = useState([]);
   const [friends, setFriends] = useState([]);
+  const [showFriendPicker, setShowFriendPicker] = useState(false);
   const [selected, setSelected] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -48,11 +51,23 @@ export default function MessagesScreen({ theme, onBack }) {
     syncLock.current = true;
     setSyncing(true);
     try {
+      const pendingConversations = await getPendingDirectConversationOperations(20);
+      for (const operation of pendingConversations) {
+        try {
+          const remote = await mavikaApi.openDirectConversation(operation.payload.mavika_id);
+          await markLocalConversationSynced(operation.operationId, operation.localConversationId, remote);
+        } catch (createError) {
+          if (createError.status === 401) break;
+          // Keep the local draft queued. The next manual or automatic retry will create it.
+        }
+      }
       const pending = await getPendingMessageOperations(20);
       for (const operation of pending) {
         try {
+          const serverConversationId = await getLocalConversationServerId(operation.payload.conversation_id);
+          if (!serverConversationId) continue;
           const result = await mavikaApi.sendMessage(
-            operation.payload.conversation_id,
+            serverConversationId,
             {
               client_operation_id: operation.payload.client_operation_id,
               body: operation.payload.body
@@ -78,24 +93,38 @@ export default function MessagesScreen({ theme, onBack }) {
     setLoading(true);
     setError("");
     try {
-      const local = await refreshLocalConversations();
+      await refreshLocalConversations();
       const current = await getSessionProfile();
       setProfile(current);
+      const cachedFriends = await listLocalFriends(current?.user_id);
+      setFriends(cachedFriends);
       if (!current) {
         setLoading(false);
         return;
       }
-      try {
-        const remote = await mavikaApi.conversations();
-        for (const conversation of remote) await saveLocalConversation(conversation);
+      const results = await Promise.allSettled([
+        mavikaApi.conversations(),
+        mavikaApi.friends()
+      ]);
+      let connectionFailed = false;
+      if (results[0].status === "fulfilled") {
+        for (const conversation of results[0].value) await saveLocalConversation(conversation);
         await refreshLocalConversations();
-        const friendRows = await mavikaApi.friends();
-        setFriends(Array.isArray(friendRows) ? friendRows : []);
-        await syncPending(current);
-      } catch (networkError) {
-        setError("Нет связи с сервером. Сохранённые диалоги доступны, отправка продолжится при подключении.");
-        if (!local.length) setFriends([]);
+      } else {
+        connectionFailed = true;
       }
+      if (results[1].status === "fulfilled") {
+        const friendRows = Array.isArray(results[1].value) ? results[1].value : [];
+        await saveLocalFriends(friendRows, current.user_id);
+        setFriends(friendRows);
+      } else {
+        connectionFailed = true;
+      }
+      if (connectionFailed) {
+        setError("Нет связи с сервером. Доступны сохранённые друзья и диалоги. Новые диалоги и сообщения синхронизируются после подключения.");
+      }
+      await syncPending(current);
+      await refreshLocalConversations();
     } catch (e) {
       setError(e.message || "Не удалось открыть сообщения.");
     } finally {
@@ -110,18 +139,23 @@ export default function MessagesScreen({ theme, onBack }) {
     setError("");
     await refreshMessages(conversation.conversationId || conversation.conversation_id);
     const id = conversation.conversationId || conversation.conversation_id;
+    const serverId = conversation.serverConversationId || await getLocalConversationServerId(id);
     try {
-      const remote = await mavikaApi.messages(id, null, 50);
-      for (const message of remote.messages || []) {
-        await saveIncomingMessage(id, message, profile?.user_id);
-      }
-      const last = (remote.messages || []).reduce((value, message) => Math.max(value, Number(message.sequence) || 0), 0);
-      if (last > 0) {
-        await mavikaApi.markConversationRead(id, last);
-        await updateLocalReadCursor(id, last);
+      if (!serverId) {
+        setError("Черновик диалога сохранён на устройстве. Он будет создан на сервере после подключения.");
+      } else {
+        const remote = await mavikaApi.messages(serverId, null, 50);
+        for (const message of remote.messages || []) {
+          await saveIncomingMessage(id, message, profile?.user_id);
+        }
+        const last = (remote.messages || []).reduce((value, message) => Math.max(value, Number(message.sequence) || 0), 0);
+        if (last > 0) {
+          await mavikaApi.markConversationRead(serverId, last);
+          await updateLocalReadCursor(id, last);
+        }
       }
     } catch (e) {
-      if (!e.status) setError("Показана локальная история. Новые сообщения загрузятся при подключении.");
+      setError("Показана локальная история. Новые сообщения загрузятся при подключении.");
     }
     await refreshMessages(id);
     await refreshLocalConversations();
@@ -131,15 +165,21 @@ export default function MessagesScreen({ theme, onBack }) {
     setBusy(true);
     setError("");
     try {
-      const conversation = await mavikaApi.openDirectConversation(friend.mavika_id);
-      await saveLocalConversation(conversation);
+      const existing = conversations.find(item => item.peerMavikaId === friend.mavika_id);
+      let conversation = existing;
+      if (!conversation) {
+        conversation = await createLocalDirectConversation(friend.mavika_id);
+      }
       await refreshLocalConversations();
-      await openConversation({
-        conversationId: conversation.conversation_id,
-        peerMavikaId: conversation.peer_mavika_id
-      });
+      setShowFriendPicker(false);
+      await openConversation(conversation);
+      await syncPending(profile);
+      await refreshLocalConversations();
+      await refreshMessages(conversation.conversationId);
+      const serverId = await getLocalConversationServerId(conversation.conversationId);
+      if (serverId) setError("");
     } catch (e) {
-      setError(e.message || "Не удалось открыть диалог. Для создания нового диалога нужен интернет.");
+      setError(e.message || "Не удалось подготовить диалог.");
     } finally {
       setBusy(false);
     }
@@ -211,7 +251,7 @@ export default function MessagesScreen({ theme, onBack }) {
           <Text style={{ color: theme.muted, fontSize: 11 }}>{selected ? "Личный диалог" : "Переписки с друзьями"}</Text>
         </View>
         <Pressable onPress={initialize} disabled={loading || syncing} style={secondary}>
-          <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>Обновить</Text>
+          <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>{error ? "Повторить" : "Обновить"}</Text>
         </Pressable>
       </View>
 
@@ -255,7 +295,12 @@ export default function MessagesScreen({ theme, onBack }) {
         </>
       ) : (
         <>
-          <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800" }}>Мои диалоги</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800" }}>Мои диалоги</Text>
+            <Pressable onPress={() => setShowFriendPicker(value => !value)} style={{ ...button, minHeight: 42, paddingHorizontal: 14 }}>
+              <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>{showFriendPicker ? "Скрыть друзей" : "+ Новый диалог"}</Text>
+            </Pressable>
+          </View>
           {conversations.length ? conversations.map(conversation => (
             <Pressable key={conversation.conversationId} onPress={() => openConversation(conversation)} style={card}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -264,25 +309,29 @@ export default function MessagesScreen({ theme, onBack }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: theme.ink, fontWeight: "800" }}>{conversation.peerMavikaId}</Text>
-                  <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12 }}>{conversation.lastMessage?.body || "Открой диалог"}</Text>
+                  <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12 }}>{conversation.lastMessage?.body || (conversation.syncStatus === "pending" ? "Ожидает подключения к серверу" : "Открой диалог")}</Text>
                 </View>
                 <Text style={{ color: theme.muted, fontSize: 10 }}>{timeLabel(conversation.updatedAt)}</Text>
               </View>
             </Pressable>
           )) : <View style={card}><Text style={{ color: theme.muted, fontSize: 12 }}>Пока нет переписок. Выбери друга ниже, чтобы начать разговор.</Text></View>}
 
-          <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800", marginTop: 4 }}>Начать разговор</Text>
-          {friends.length ? friends.map(friend => (
-            <Pressable key={friend.mavika_id} onPress={() => startConversation(friend)} disabled={busy} style={card}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.ink, fontWeight: "800" }}>{friend.mavika_id}</Text>
-                  <Text style={{ color: theme.muted, fontSize: 11 }}>Друг MAVIKA</Text>
-                </View>
-                <Text style={{ color: theme.primary, fontWeight: "800" }}>Написать →</Text>
-              </View>
-            </Pressable>
-          )) : <View style={card}><Text style={{ color: theme.muted, fontSize: 12 }}>Список друзей загрузится при подключении к серверу.</Text></View>}
+          {showFriendPicker ? (
+            <>
+              <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800", marginTop: 4 }}>Выбери собеседника</Text>
+              {friends.length ? friends.map(friend => (
+                <Pressable key={friend.mavika_id} onPress={() => startConversation(friend)} disabled={busy} style={card}>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: theme.ink, fontWeight: "800" }}>{friend.mavika_id}</Text>
+                      <Text style={{ color: theme.muted, fontSize: 11 }}>Друг MAVIKA</Text>
+                    </View>
+                    <Text style={{ color: theme.primary, fontWeight: "800" }}>Написать →</Text>
+                  </View>
+                </Pressable>
+              )) : <View style={card}><Text style={{ color: theme.muted, fontSize: 12 }}>Сохранённых друзей пока нет. Нажми «Обновить» при подключении к серверу.</Text></View>}
+            </>
+          ) : null}
         </>
       )}
 
