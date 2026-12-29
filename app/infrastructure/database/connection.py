@@ -835,6 +835,13 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON mavika_messages(sender_id, created_at DESC);
         """,
     ),
+    (
+        28,
+        """
+        ALTER TABLE mavika_accounts ADD COLUMN password_hash TEXT NULL;
+        ALTER TABLE mavika_accounts ADD COLUMN recovery_key_hash TEXT NULL;
+        """,
+    ),
 )
 
  
