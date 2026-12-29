@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from app.infrastructure.database.connection import transaction
+from app.infrastructure.database.mavika_postgres import mavika_transaction
 from app.interfaces.web.constants import SESSION_COOKIE
 from app.interfaces.web.dependencies import Dependencies
 
@@ -41,7 +41,7 @@ def _user_id(request: Request, deps: Dependencies) -> str:
     authorization = request.headers.get("authorization", "")
     if not token and authorization.startswith("Bearer "):
         token = authorization[7:].strip()
-    user_id = deps.authentication.resolve_session(
+    user_id = deps.mavika_authentication.resolve_session(
         raw_token=token,
         now=datetime.now(UTC),
     )
@@ -63,7 +63,7 @@ def _profile_id(connection: sqlite3.Connection, user_id: str) -> str:
         return str(row["mavika_id"])
 
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    with transaction(connection):
+    with mavika_transaction(connection):
         for _ in range(20):
             candidate = "MVK-" + "".join(
                 secrets.choice(alphabet) for _ in range(6)
@@ -104,7 +104,7 @@ def create_mavika_friends_router(
         deps: ServiceDependency,
     ) -> dict[str, str]:
         user_id = _user_id(request, deps)
-        return {"mavika_id": _profile_id(deps.connection, user_id)}
+        return {"mavika_id": _profile_id(deps.mavika_connection, user_id)}
 
     @router.get("/users/{mavika_id}")
     def find_user(
@@ -119,7 +119,7 @@ def create_mavika_friends_router(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Invalid MAVIKA ID",
             )
-        row = deps.connection.execute(
+        row = deps.mavika_connection.execute(
             "SELECT mavika_id FROM mavika_profiles WHERE mavika_id = ?",
             (normalized,),
         ).fetchone()
@@ -140,8 +140,8 @@ def create_mavika_friends_router(
         deps: ServiceDependency,
     ) -> dict[str, str]:
         sender_id = _user_id(request, deps)
-        _profile_id(deps.connection, sender_id)
-        target = deps.connection.execute(
+        _profile_id(deps.mavika_connection, sender_id)
+        target = deps.mavika_connection.execute(
             "SELECT user_id, mavika_id FROM mavika_profiles WHERE mavika_id = ?",
             (payload.mavika_id,),
         ).fetchone()
@@ -159,7 +159,7 @@ def create_mavika_friends_router(
             )
 
         low_id, high_id = sorted((sender_id, recipient_id))
-        friendship = deps.connection.execute(
+        friendship = deps.mavika_connection.execute(
             """
             SELECT 1 FROM mavika_friendships
             WHERE user_low_id = ? AND user_high_id = ?
@@ -172,8 +172,8 @@ def create_mavika_friends_router(
                 detail="Already friends",
             )
 
-        with transaction(deps.connection):
-            existing = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            existing = deps.mavika_connection.execute(
                 """
                 SELECT id, status FROM mavika_friend_requests
                 WHERE sender_id = ? AND recipient_id = ?
@@ -186,7 +186,7 @@ def create_mavika_friends_router(
                     detail="Request already sent",
                 )
 
-            reverse = deps.connection.execute(
+            reverse = deps.mavika_connection.execute(
                 """
                 SELECT id FROM mavika_friend_requests
                 WHERE sender_id = ? AND recipient_id = ? AND status = 'pending'
@@ -201,7 +201,7 @@ def create_mavika_friends_router(
 
             request_id = str(uuid4())
             now = _now()
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 """
                 INSERT INTO mavika_friend_requests(
                     id, sender_id, recipient_id, status, created_at, updated_at
@@ -229,7 +229,7 @@ def create_mavika_friends_router(
     ) -> list[dict[str, str]]:
         user_id = _user_id(request, deps)
         if direction == "incoming":
-            rows = deps.connection.execute(
+            rows = deps.mavika_connection.execute(
                 """
                 SELECT r.id, r.status, r.created_at, p.mavika_id
                 FROM mavika_friend_requests AS r
@@ -241,7 +241,7 @@ def create_mavika_friends_router(
             ).fetchall()
             key = "from"
         else:
-            rows = deps.connection.execute(
+            rows = deps.mavika_connection.execute(
                 """
                 SELECT r.id, r.status, r.created_at, p.mavika_id
                 FROM mavika_friend_requests AS r
@@ -271,8 +271,8 @@ def create_mavika_friends_router(
     ) -> dict[str, str]:
         user_id = _user_id(request, deps)
         normalized_id = str(request_id)
-        with transaction(deps.connection):
-            row = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            row = deps.mavika_connection.execute(
                 """
                 SELECT sender_id, recipient_id, status
                 FROM mavika_friend_requests
@@ -288,7 +288,7 @@ def create_mavika_friends_router(
 
             sender_id = str(row["sender_id"])
             low_id, high_id = sorted((sender_id, user_id))
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 """
                 INSERT OR IGNORE INTO mavika_friendships(
                     user_low_id, user_high_id, created_at
@@ -296,7 +296,7 @@ def create_mavika_friends_router(
                 """,
                 (low_id, high_id, _now()),
             )
-            deps.connection.execute(
+            deps.mavika_connection.execute(
                 """
                 UPDATE mavika_friend_requests
                 SET status = 'accepted', updated_at = ?
@@ -317,8 +317,8 @@ def create_mavika_friends_router(
         deps: ServiceDependency,
     ) -> None:
         user_id = _user_id(request, deps)
-        with transaction(deps.connection):
-            cursor = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            cursor = deps.mavika_connection.execute(
                 """
                 UPDATE mavika_friend_requests
                 SET status = 'declined', updated_at = ?
@@ -339,7 +339,7 @@ def create_mavika_friends_router(
         deps: ServiceDependency,
     ) -> list[dict[str, str]]:
         user_id = _user_id(request, deps)
-        rows = deps.connection.execute(
+        rows = deps.mavika_connection.execute(
             """
             SELECT p.mavika_id
             FROM mavika_friendships AS f
@@ -365,7 +365,7 @@ def create_mavika_friends_router(
         deps: ServiceDependency,
     ) -> None:
         user_id = _user_id(request, deps)
-        row = deps.connection.execute(
+        row = deps.mavika_connection.execute(
             "SELECT user_id FROM mavika_profiles WHERE mavika_id = ?",
             (mavika_id.strip().upper(),),
         ).fetchone()
@@ -377,8 +377,8 @@ def create_mavika_friends_router(
 
         other_id = str(row["user_id"])
         low_id, high_id = sorted((user_id, other_id))
-        with transaction(deps.connection):
-            cursor = deps.connection.execute(
+        with mavika_transaction(deps.mavika_connection):
+            cursor = deps.mavika_connection.execute(
                 """
                 DELETE FROM mavika_friendships
                 WHERE user_low_id = ? AND user_high_id = ?
