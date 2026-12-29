@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Share, Text, TextInput, View } from "react-native";
 import { MavikaIcon } from "../components/MavikaUI";
 import { activateAccount, getSessionProfile, mavikaApi, signOut } from "../services/MavikaApi";
+import { listLocalFriends, saveLocalFriends } from "../storage/MavikaLocalRepository";
 
 const FILTERS = [
   { key: "friends", label: "Мои друзья" },
@@ -17,6 +18,7 @@ export default function FriendsScreen({ theme, onBack }) {
   const [inviteCode, setInviteCode] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [myId, setMyId] = useState("");
+  const [profileUserId, setProfileUserId] = useState(null);
   const [items, setItems] = useState([]);
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -33,8 +35,10 @@ export default function FriendsScreen({ theme, onBack }) {
     const data = filter === "friends"
       ? await mavikaApi.friends()
       : await mavikaApi.requests(filter);
-    setItems(Array.isArray(data) ? data : []);
-  }, [activeFilter]);
+    const rows = Array.isArray(data) ? data : [];
+    if (filter === "friends") await saveLocalFriends(rows, profileUserId);
+    setItems(rows);
+  }, [activeFilter, profileUserId]);
 
   const initialize = useCallback(async () => {
     setLoading(true);
@@ -43,11 +47,17 @@ export default function FriendsScreen({ theme, onBack }) {
       const profile = await getSessionProfile();
       if (profile) {
         setMyId(profile.mavika_id);
+        setProfileUserId(profile.user_id);
         setAuthenticated(true);
+        if (activeFilter === "friends") {
+          setItems(await listLocalFriends(profile.user_id));
+        }
         const data = activeFilter === "friends"
           ? await mavikaApi.friends()
           : await mavikaApi.requests(activeFilter);
-        setItems(Array.isArray(data) ? data : []);
+        const rows = Array.isArray(data) ? data : [];
+        if (activeFilter === "friends") await saveLocalFriends(rows, profile.user_id);
+        setItems(rows);
       }
     } catch (e) {
       setError(e.message || "Не удалось загрузить данные.");
@@ -68,6 +78,7 @@ export default function FriendsScreen({ theme, onBack }) {
     try {
       const account = await activateAccount(username, promoCode);
       setMyId(account.mavika_id);
+      setProfileUserId(account.user_id);
       setInviteCode(account.invite_code || "");
       setAuthenticated(true);
       setPromoCode("");
@@ -89,7 +100,9 @@ export default function FriendsScreen({ theme, onBack }) {
       const data = key === "friends"
         ? await mavikaApi.friends()
         : await mavikaApi.requests(key);
-      setItems(Array.isArray(data) ? data : []);
+      const rows = Array.isArray(data) ? data : [];
+      if (key === "friends") await saveLocalFriends(rows, profileUserId);
+      setItems(rows);
     } catch (e) {
       setError(e.message || "Не удалось обновить список.");
     } finally {
