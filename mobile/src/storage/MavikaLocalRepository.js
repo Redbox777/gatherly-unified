@@ -115,8 +115,10 @@ async function migrateDatabase(db) {
       CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_local_conversations_server_id
         ON mavika_local_conversations(server_conversation_id);
       CREATE TABLE IF NOT EXISTS mavika_local_friends (
-        mavika_id TEXT PRIMARY KEY NOT NULL,
-        updated_at TEXT NOT NULL
+        owner_user_id TEXT NOT NULL,
+        mavika_id TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(owner_user_id, mavika_id)
       );
     `);
     await db.execAsync("PRAGMA user_version = 5");
@@ -299,7 +301,8 @@ export async function diagnoseLocalRepository() {
 }
 
 
-export async function saveLocalFriends(friends) {
+export async function saveLocalFriends(friends, ownerUserId) {
+  if (!ownerUserId) return [];
   const db = await getDatabase();
   const now = new Date().toISOString();
   const normalized = (Array.isArray(friends) ? friends : [])
@@ -308,24 +311,25 @@ export async function saveLocalFriends(friends) {
   await db.withTransactionAsync(async () => {
     for (const friend of normalized) {
       await db.runAsync(
-        "INSERT INTO mavika_local_friends(mavika_id, updated_at) VALUES (?, ?) ON CONFLICT(mavika_id) DO UPDATE SET updated_at = excluded.updated_at",
-        friend.mavika_id, now
+        "INSERT INTO mavika_local_friends(owner_user_id, mavika_id, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_user_id, mavika_id) DO UPDATE SET updated_at = excluded.updated_at",
+        ownerUserId, friend.mavika_id, now
       );
     }
     const ids = normalized.map(friend => friend.mavika_id);
     if (ids.length) {
       const placeholders = ids.map(() => "?").join(",");
-      await db.runAsync("DELETE FROM mavika_local_friends WHERE mavika_id NOT IN (" + placeholders + ")", ...ids);
+      await db.runAsync("DELETE FROM mavika_local_friends WHERE owner_user_id = ? AND mavika_id NOT IN (" + placeholders + ")", ownerUserId, ...ids);
     } else {
-      await db.runAsync("DELETE FROM mavika_local_friends");
+      await db.runAsync("DELETE FROM mavika_local_friends WHERE owner_user_id = ?", ownerUserId);
     }
   });
   return normalized;
 }
 
-export async function listLocalFriends() {
+export async function listLocalFriends(ownerUserId) {
+  if (!ownerUserId) return [];
   const db = await getDatabase();
-  const rows = await db.getAllAsync("SELECT mavika_id FROM mavika_local_friends ORDER BY mavika_id COLLATE NOCASE");
+  const rows = await db.getAllAsync("SELECT mavika_id FROM mavika_local_friends WHERE owner_user_id = ? ORDER BY mavika_id COLLATE NOCASE", ownerUserId);
   return rows.map(row => ({ mavika_id: row.mavika_id }));
 }
 
