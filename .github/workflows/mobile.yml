@@ -18,6 +18,7 @@ on:
       - feature/mavika-build-18-liquid-glass
       - feature/mavika-build-21-persistent-auth
       - fix/mavika-build-22-conversation-upsert
+      - feature/mavika-build-23-message-performance
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
@@ -130,7 +131,7 @@ jobs:
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MAVIKA-0.4.4-build-22-android
+          name: MAVIKA-0.4.5-build-23-android
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
