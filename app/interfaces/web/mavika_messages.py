@@ -7,6 +7,7 @@ This is not end-to-end encryption; clients must not advertise it as such.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+import sqlite3
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -33,7 +34,9 @@ def _current_user(request: Request, deps: Dependencies) -> str:
     return user_id
 
 
-def _require_member(connection, conversation_id: str, user_id: str):
+def _require_member(
+    connection: sqlite3.Connection, conversation_id: str, user_id: str
+) -> sqlite3.Row:
     row = connection.execute(
         """
         SELECT user_id, last_read_sequence
