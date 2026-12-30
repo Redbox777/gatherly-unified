@@ -9,7 +9,7 @@ const ui = fs.readFileSync(path.join(root, "src/components/MavikaUI.js"), "utf8"
 
 assert(friends.includes("Modal") && friends.includes("profilePreview"), "Friends screen must expose a full profile preview modal.");
 assert(friends.includes("sendFriendRequestFromPreview"), "A searched profile must support sending a friend request.");
-assert(friends.includes('setProfilePreview(item)'), "Friend list entries must open the profile preview.");
+assert(friends.includes('setProfilePreview({ ...item, mavika_id: id })'), "Friend list entries must open the profile preview.");
 assert(friends.includes("profilePreview?.mavika_id"), "Profile preview must display the stable MAVIKA ID.");
 assert(messages.includes("Modal") && messages.includes("profilePreview"), "Messages screen must expose a full contact card.");
 assert(messages.includes("openPeerProfile(selected?.peerMavikaId)"), "The active chat header must open the peer profile.");
