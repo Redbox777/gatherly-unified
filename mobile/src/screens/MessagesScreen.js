@@ -4,7 +4,7 @@ import {
 } from "react-native";
 import * as Crypto from "expo-crypto";
 import { MavikaIcon } from "../components/MavikaUI";
-import { getSessionProfile, mavikaApi } from "../services/MavikaApi";
+import { getOrCreateGuestProfile, mavikaApi } from "../services/MavikaApi";
 import {
   createLocalDirectConversation, getLocalConversationServerId,
   getPendingDirectConversationOperations, getPendingMessageOperations,
@@ -95,7 +95,7 @@ export default function MessagesScreen({ theme, onBack }) {
     setError("");
     try {
       await refreshLocalConversations();
-      const current = await getSessionProfile();
+      const current = await getOrCreateGuestProfile();
       setProfile(current);
       const cachedFriends = await listLocalFriends(current?.user_id);
       setFriends(cachedFriends);
