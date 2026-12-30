@@ -37,7 +37,13 @@ async function request(path, { method = "GET", body, session, allow401 = false }
       429: "Слишком много запросов. Попробуй позже.",
       503: "Сервис временно недоступен."
     };
-    const error = new Error(detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
+    const translatedDetails = {
+      "Invalid username or password": "Неверное имя пользователя или пароль.",
+      "Invalid recovery credentials": "Неверное имя пользователя или ключ восстановления.",
+      "Recovery key was already used": "Этот ключ восстановления уже использован. Нужен актуальный ключ.",
+      "Authentication required": "Сессия недействительна. Войди снова."
+    };
+    const error = new Error(translatedDetails[detail] || detail || messages[response.status] || `Ошибка сервера: ${response.status}`);
     error.status = response.status;
     throw error;
   }
@@ -109,9 +115,7 @@ export async function recoverAccount(username, recoveryKey, newPassword) {
   await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
   });
-  const profile = await request("/mavika/auth/me", { session: account.access_token });
-  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
-  return { ...account, ...profile };
+  return account;
 }
 
 export async function getSessionProfile() {
