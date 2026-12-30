@@ -118,8 +118,10 @@ export default function FriendsScreen({ theme, onBack }) {
     setBusy(true);
     setError("");
     try {
-      const account = await loginAccount(username, password);
-      await finishAuthentication(account);
+      await loginAccount(username, password);
+      const profile = await getSessionProfile();
+      if (!profile) throw new Error("Пароль принят, но профиль пока не загрузился. Повтори вход позже.");
+      await finishAuthentication(profile);
     } catch (e) {
       setError(e.message || "Не удалось войти.");
     } finally {
