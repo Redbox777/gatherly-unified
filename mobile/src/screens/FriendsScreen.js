@@ -150,6 +150,16 @@ export default function FriendsScreen({ theme, onBack }) {
     }
   };
 
+  const acknowledgeRecoveryKey = async () => {
+    if (!pendingRecoveryAccount) return;
+    try {
+      const profile = await getSessionProfile();
+      await finishAuthentication(profile || pendingRecoveryAccount);
+    } catch (e) {
+      setError("Ключ сохранён на экране. Не удалось загрузить профиль: " + (e.message || "ошибка сети"));
+    }
+  };
+
   const handleFilter = async key => {
     setActiveFilter(key);
     if (!authenticated) return;
@@ -303,7 +313,7 @@ export default function FriendsScreen({ theme, onBack }) {
             <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Ключ восстановления — сохрани его</Text>
             <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Нажми и удерживай ключ, чтобы скопировать его. Он останется на экране, пока ты не подтвердишь сохранение.</Text>
             <Text selectable style={{ color: theme.primary, fontSize: 15, fontWeight: "800", letterSpacing: 0.3 }}>{pendingRecoveryKey}</Text>
-            <Pressable disabled={!pendingRecoveryAccount} onPress={() => finishAuthentication(pendingRecoveryAccount)} style={buttonStyle}>
+            <Pressable disabled={!pendingRecoveryAccount} onPress={acknowledgeRecoveryKey} style={buttonStyle}>
               <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>Я сохранил ключ — продолжить</Text>
             </Pressable>
           </View>
