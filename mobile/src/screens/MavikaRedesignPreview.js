@@ -104,7 +104,7 @@ const FEATURE_GROUPS = [
   ]}
 ];
 
-export default function MavikaRedesignPreview({ visible, onClose, data, themeMode = "light" }) {
+export default function MavikaRedesignPreview({ visible, onClose, onOpenModule, data, themeMode = "light" }) {
   const [page, setPage] = useState("home");
   const [chatId, setChatId] = useState(null);
   const [dark, setDark] = useState(themeMode === "emerald");
@@ -215,6 +215,8 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
     <Card theme={theme} style={{ backgroundColor: theme.hero, borderColor: theme.hero, padding: 20 }}><Text style={{ color: "#A8D9CC", fontSize: 10, fontWeight: "900", letterSpacing: 1.2 }}>MAVIKA · UI PREVIEW</Text><Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", marginTop: 10 }}>Продуманный экран, готовый к подключению</Text><Text style={{ color: "#C3D4D9", fontSize: 12, lineHeight: 19, marginTop: 8 }}>{activeFeature?.description || "Макет будущего раздела."}</Text><View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: "rgba(255,255,255,0.13)", borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>МАКЕТ · НЕ ПОДКЛЮЧЕНО</Text></View></Card>
     {renderFeatureMock()}
     {activeFeature?.id === "inbox" ? <Pressable onPress={() => setPage("chats")} style={{ minHeight: 48, borderRadius: 15, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>Открыть рабочие сообщения</Text></Pressable> : null}
+    {activeFeature?.id === "tasks" ? <Pressable onPress={() => { setPage("home"); onOpenModule?.("tasks"); }} style={{ minHeight: 48, borderRadius: 15, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>Открыть рабочие задачи</Text></Pressable> : null}
+    {activeFeature?.id === "notes" ? <Pressable onPress={() => { setPage("home"); onOpenModule?.("notes"); }} style={{ minHeight: 48, borderRadius: 15, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>Открыть рабочие заметки</Text></Pressable> : null}
     <View style={{ gap: 9 }}>
       <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Структура раздела</Text>
       {["Основная информация и быстрые действия", "Список объектов и подробный просмотр", "Создание и редактирование", "Связи с другими разделами MAVIKA", "Состояния загрузки, пустого списка и ошибки"].map((label, index) => <Card key={label} theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 13 }}><View style={{ width: 27, height: 27, borderRadius: 9, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: theme.primary, fontSize: 11, fontWeight: "900" }}>{index + 1}</Text></View><Text style={{ color: theme.ink, fontSize: 12, fontWeight: "600", flex: 1 }}>{label}</Text><ChevronRight size={15} color={theme.muted} /></Card>)}
