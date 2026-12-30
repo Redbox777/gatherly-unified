@@ -7,13 +7,17 @@ MAVIKA's existing authentication flow.
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 from supertokens_python import InputAppInfo, SupertokensConfig, init
 from supertokens_python.framework.fastapi import get_middleware
 from supertokens_python.recipe import session
 from supertokens_python.supertokens import Supertokens
 
 
-def test_supertokens_middleware_mounts_on_isolated_fastapi_app() -> None:
+def test_supertokens_middleware_mounts_on_isolated_fastapi_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SUPERTOKENS_ENV", "testing")
     Supertokens.reset()
     try:
         init(
