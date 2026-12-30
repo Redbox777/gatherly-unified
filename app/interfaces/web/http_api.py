@@ -255,6 +255,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     rate_limit_paths = {
         "/auth/login",
         "/mavika/auth/activate",
+        "/mavika/auth/guest",
         "/mavika/auth/login",
         "/mavika/auth/recover",
         "/mavika/auth/set-password",
