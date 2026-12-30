@@ -1,6 +1,7 @@
 """MAVIKA username/password authentication and recovery endpoints."""
 
 import hashlib
+import logging
 import hmac
 import secrets
 from collections.abc import Callable, Iterator
@@ -13,6 +14,8 @@ from pydantic import BaseModel, Field
 
 from app.infrastructure.database.mavika_postgres import mavika_transaction
 from app.interfaces.web.dependencies import Dependencies
+
+logger = logging.getLogger(__name__)
 
 _HASHER = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
 
@@ -119,7 +122,21 @@ def create_mavika_password_auth_router(
         # Preserve case and every non-whitespace character exactly.
         normalized_key = "".join(payload.recovery_key.split())
         supplied = _digest(normalized_key)
-        if row is None or not hmac.compare_digest(str(row["recovery_key_hash"] or ""), supplied):
+        username_found = row is not None
+        recovery_hash_matches = bool(
+            row is not None
+            and hmac.compare_digest(str(row["recovery_key_hash"] or ""), supplied)
+        )
+        # Temporary diagnostic: record only booleans, never username, key, or hashes.
+        logger.info(
+            "MAVIKA recovery credential check",
+            extra={
+                "event": "mavika.auth.recovery_check",
+                "username_found": username_found,
+                "recovery_hash_matches": recovery_hash_matches,
+            },
+        )
+        if not username_found or not recovery_hash_matches:
             raise HTTPException(status_code=401, detail="Invalid recovery credentials")
         user_id = str(row["user_id"])
         replacement = _recovery_key()
