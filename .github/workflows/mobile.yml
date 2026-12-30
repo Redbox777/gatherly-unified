@@ -20,6 +20,7 @@ on:
       - fix/mavika-build-22-conversation-upsert
       - feature/mavika-build-23-message-performance
       - feature/mavika-build-24-auth-recovery
+      - feature/mavika-supertokens-poc
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
@@ -53,14 +54,15 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
 
       - name: Commit generated lockfile on architecture branch
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/mavika-build-14' || github.ref == 'refs/heads/feature/mavika-build-24-auth-recovery')
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         run: |
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
             git commit -m "chore(mavika): lock MAVIKA 0.4.0 dependencies [skip ci]"
-            git push origin HEAD:feature/mavika-build-14
+            TARGET_BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+            git push origin "HEAD:${TARGET_BRANCH}"
           fi
 
       - name: Install dependencies from regenerated lockfile
