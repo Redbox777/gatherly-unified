@@ -13,9 +13,9 @@ dependencies = [
   "cryptography>=50,<51",
   "fastapi>=0.115,<1.0",
   "pywebpush>=2.0,<3",
-  "python-dotenv>=1.2.2,<2",
+  "python-dotenv>=1.2.5,<2",
   "psycopg[binary,pool]>=3.2,<4",
-  "supertokens-python[fastapi]==0.31.4",
+  "supertokens-python==0.31.4",
   "uvicorn[standard]>=0.30,<1.0",
 ]
 
