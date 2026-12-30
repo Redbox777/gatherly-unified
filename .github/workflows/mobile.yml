@@ -20,6 +20,7 @@ on:
       - fix/mavika-build-22-conversation-upsert
       - feature/mavika-build-23-message-performance
       - feature/mavika-build-24-auth-recovery
+      - fix/mavika-persistent-apk-signing
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
