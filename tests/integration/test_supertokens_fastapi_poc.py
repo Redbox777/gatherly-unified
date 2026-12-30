@@ -37,6 +37,17 @@ def test_supertokens_middleware_mounts_on_isolated_fastapi_app(
             telemetry=False,
         )
 
+        supertokens_instance = Supertokens.get_instance()
+
+        async def pass_through_middleware(*args: object, **kwargs: object) -> None:
+            return None
+
+        monkeypatch.setattr(
+            supertokens_instance,
+            "middleware",
+            pass_through_middleware,
+        )
+
         app = FastAPI()
         app.add_middleware(get_middleware())
 
