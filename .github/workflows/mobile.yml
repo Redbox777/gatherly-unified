@@ -101,6 +101,9 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --audit-level=low
 
+      - name: Check Expo SDK package compatibility
+        run: npx expo install --check
+
       - name: Check Expo project
         run: npx expo-doctor
 
@@ -134,7 +137,7 @@ jobs:
       - name: Upload standalone release APK
         uses: actions/upload-artifact@v7
         with:
-          name: MAVIKA-build-24-auth-recovery-android
+          name: MAVIKA-supertokens-poc-android
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
