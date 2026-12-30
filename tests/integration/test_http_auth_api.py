@@ -290,9 +290,8 @@ def test_registration_verification_login_and_logout_flow(
         assert logout.status_code == 200
         after_logout = client.get("/auth/me")
         assert after_logout.status_code == 401
-        invalid_session = client.get(
-            "/auth/me", cookies={"gatherly_session": "forged-session-token"}
-        )
+        client.cookies.set("gatherly_session", "forged-session-token")
+        invalid_session = client.get("/auth/me")
         assert invalid_session.status_code == 401
 
 
@@ -565,9 +564,8 @@ def test_auth_me_rejects_missing_and_forged_session_tokens(tmp_path) -> None:
     app = create_app(tmp_path / "invalid-session.sqlite3")
     with TestClient(app, headers={"Origin": "http://testserver"}) as client:
         missing = client.get("/auth/me")
-        forged = client.get(
-            "/auth/me", cookies={"gatherly_session": "not-a-real-session"}
-        )
+        client.cookies.set("gatherly_session", "not-a-real-session")
+        forged = client.get("/auth/me")
 
     assert missing.status_code == 401
     assert forged.status_code == 401
@@ -601,10 +599,8 @@ def test_cookie_authenticated_state_change_requires_origin_or_referer(
 ) -> None:
     app = create_app(tmp_path / "csrf-cookie-origin-required.sqlite3")
     with TestClient(app) as client:
-        response = client.post(
-            "/auth/logout",
-            cookies={"gatherly_session": "session-token"},
-        )
+        client.cookies.set("gatherly_session", "session-token")
+        response = client.post("/auth/logout")
 
     assert response.status_code == 403
     assert response.json() == {"detail": "Cross-origin request rejected"}
@@ -615,9 +611,9 @@ def test_cookie_authenticated_state_change_accepts_same_origin_referer(
 ) -> None:
     app = create_app(tmp_path / "csrf-cookie-referer.sqlite3")
     with TestClient(app) as client:
+        client.cookies.set("gatherly_session", "session-token")
         response = client.post(
             "/auth/logout",
-            cookies={"gatherly_session": "session-token"},
             headers={"Referer": "http://testserver/account"},
         )
 
@@ -1247,9 +1243,8 @@ def test_responses_include_baseline_security_headers(tmp_path) -> None:
         health = client.get("/health")
         landing_page = client.get("/verify-email")
     with TestClient(app) as headerless_client:
-        rejected = headerless_client.post(
-            "/auth/logout", cookies={http_api.SESSION_COOKIE: "test-session"}
-        )
+        headerless_client.cookies.set(http_api.SESSION_COOKIE, "test-session")
+        rejected = headerless_client.post("/auth/logout")
 
     for response in (health, landing_page, rejected):
         assert response.headers["X-Content-Type-Options"] == "nosniff"
