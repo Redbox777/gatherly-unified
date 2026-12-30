@@ -326,38 +326,6 @@ export default function MessagesScreen({ theme, onBack }) {
           <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Сначала активируй аккаунт в разделе «Друзья». После этого здесь появятся личные переписки.</Text>
           <Pressable onPress={onBack} style={button}><Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Вернуться</Text></Pressable>
         </View>
-      ) : selected ? (
-        <>
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 9, paddingVertical: 4 }}>
-            {messages.length ? messages.map(message => {
-              const own = message.senderId === profile.user_id;
-              return (
-                <View key={message.clientOperationId} style={{ alignSelf: own ? "flex-end" : "flex-start", maxWidth: "88%", padding: 12, borderRadius: 15, backgroundColor: own ? theme.primarySoft : theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line, gap: 5 }}>
-                  <Text style={{ color: theme.ink, fontSize: 14, lineHeight: 20 }}>{message.body}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                    <Text style={{ color: theme.muted, fontSize: 10 }}>{timeLabel(message.createdAt)}</Text>
-                    {message.status === "queued" ? <Text style={{ color: theme.muted, fontSize: 10 }}>Ожидает отправки</Text> : null}
-                    {message.status === "failed" ? (
-                      <Pressable onPress={() => retry(message)} disabled={busy}>
-                        <Text style={{ color: theme.danger || theme.primary, fontSize: 10, fontWeight: "800" }}>Ошибка · Повторить</Text>
-                      </Pressable>
-                    ) : null}
-                    {message.status === "sent" && own ? <Text style={{ color: theme.muted, fontSize: 10 }}>Отправлено</Text> : null}
-                  </View>
-                </View>
-              );
-            }) : <View style={{ ...card, alignItems: "center", paddingVertical: 24 }}>
-              <Text style={{ color: theme.ink, fontWeight: "800" }}>Начало переписки</Text>
-              <Text style={{ color: theme.muted, fontSize: 12 }}>Напиши первое сообщение.</Text>
-            </View>}
-          </ScrollView>
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-            <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={theme.muted} multiline maxLength={4000} style={input} />
-            <Pressable onPress={send} disabled={!draft.trim() || busy} style={{ ...button, minWidth: 52, opacity: !draft.trim() || busy ? 0.55 : 1 }}>
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <MavikaIcon name="send" size={18} color="#FFFFFF" />}
-            </Pressable>
-          </View>
-        </>
       ) : (
         <>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
