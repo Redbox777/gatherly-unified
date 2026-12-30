@@ -53,8 +53,8 @@ jobs:
       - name: Resolve lockfile for pinned Expo SDK dependencies
         run: npm install --package-lock-only --ignore-scripts
 
-      - name: Commit generated lockfile on architecture branch
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      - name: Commit generated lockfile on source branch
+        if: github.event_name == 'push'
         run: |
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
