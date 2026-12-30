@@ -381,7 +381,7 @@ export default function MessagesScreen({ theme, onBack }) {
                 <View key={friend.mavika_id} style={{ ...card, flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <Pressable onPress={() => setProfilePreview(friend)} style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }}>
                     <View style={{ width: 42, height: 42, borderRadius: 15, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}>
-                      <MavikaIcon name="user" size={20} color={theme.primary} />
+                      <MavikaIcon name="profile" size={20} color={theme.primary} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: theme.ink, fontWeight: "800" }}>{friend.display_name || friend.username || friend.mavika_id}</Text>
@@ -414,12 +414,12 @@ export default function MessagesScreen({ theme, onBack }) {
           <View style={{ padding: 22, borderRadius: 26, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, gap: 14 }}>
             <View style={{ alignItems: "flex-end" }}>
               <Pressable onPress={() => setProfilePreview(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Закрыть">
-                <MavikaIcon name="close" size={21} color={theme.muted} />
+                <MavikaIcon name="previous" size={21} color={theme.muted} />
               </Pressable>
             </View>
             <View style={{ alignItems: "center", gap: 9 }}>
               <View style={{ width: 76, height: 76, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
-                <MavikaIcon name="user" size={34} color={theme.primary} />
+                <MavikaIcon name="profile" size={34} color={theme.primary} />
               </View>
               <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>
                 {profilePreview?.display_name || profilePreview?.username || "Пользователь MAVIKA"}
