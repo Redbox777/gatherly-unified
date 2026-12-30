@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Share, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, Share, Text, TextInput, View } from "react-native";
 import { MavikaIcon } from "../components/MavikaUI";
 import { activateAccount, getSessionProfile, loginAccount, recoverAccount, mavikaApi, signOut } from "../services/MavikaApi";
 import { listLocalFriends, saveLocalFriends } from "../storage/MavikaLocalRepository";
@@ -30,6 +30,8 @@ export default function FriendsScreen({ theme, onBack }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [profilePreview, setProfilePreview] = useState(null);
+  const [profilePreviewIsFriend, setProfilePreviewIsFriend] = useState(false);
 
   const normalizedId = useMemo(
     () => mavikaId.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 10),
@@ -188,23 +190,28 @@ export default function FriendsScreen({ theme, onBack }) {
     setError("");
     try {
       const found = await mavikaApi.findUser(normalizedId);
-      Alert.alert("Пользователь найден", `MAVIKA ID: ${found.mavika_id}`, [
-        { text: "Отмена", style: "cancel" },
-        { text: "Отправить запрос", onPress: async () => {
-          setBusy(true);
-          try {
-            await mavikaApi.sendRequest(normalizedId);
-            setMavikaId("");
-            Alert.alert("Готово", "Запрос на добавление в друзья отправлен.");
-            await refresh("outgoing");
-            setActiveFilter("outgoing");
-          } catch (e) {
-            setError(e.message || "Не удалось отправить запрос.");
-          } finally { setBusy(false); }
-        }}
-      ]);
+      setProfilePreview(found);
+      setProfilePreviewIsFriend(false);
     } catch (e) {
       setError(e.message || "Пользователь не найден.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendFriendRequestFromPreview = async () => {
+    if (!profilePreview?.mavika_id || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await mavikaApi.sendRequest(profilePreview.mavika_id);
+      setProfilePreview(null);
+      setMavikaId("");
+      await refresh("outgoing");
+      setActiveFilter("outgoing");
+      Alert.alert("Готово", "Запрос на добавление в друзья отправлен.");
+    } catch (e) {
+      setError(e.message || "Не удалось отправить запрос.");
     } finally {
       setBusy(false);
     }
@@ -393,10 +400,10 @@ export default function FriendsScreen({ theme, onBack }) {
           {items.length ? items.map(item => {
             const id = item.mavika_id || item.from || item.to || "—";
             return <View key={item.request_id || id} style={{ ...card, flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View style={{ flex: 1 }}>
+              <Pressable onPress={() => { setProfilePreview(item); setProfilePreviewIsFriend(activeFilter === "friends"); }} style={{ flex: 1, minHeight: 42, justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={`Открыть профиль ${id}`}>
                 <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 14 }}>{id}</Text>
-                {item.created_at ? <Text style={{ color: theme.muted, fontSize: 10, marginTop: 3 }}>{new Date(item.created_at).toLocaleDateString()}</Text> : null}
-              </View>
+                <Text style={{ color: theme.muted, fontSize: 10, marginTop: 3 }}>{activeFilter === "friends" ? "Друг MAVIKA · Открыть профиль" : item.created_at ? new Date(item.created_at).toLocaleDateString() : "Открыть профиль"}</Text>
+              </Pressable>
               {activeFilter === "incoming" ? <>
                 <Pressable disabled={busy} onPress={() => handleAccept(item.request_id)} style={buttonStyle}><Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "700", fontSize: 11 }}>Принять</Text></Pressable>
                 <Pressable disabled={busy} onPress={() => handleDecline(item.request_id)} style={secondaryButton}><Text style={{ color: theme.primary, fontWeight: "700", fontSize: 11 }}>Отклонить</Text></Pressable>
@@ -423,6 +430,42 @@ export default function FriendsScreen({ theme, onBack }) {
           <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Сервер хранит только учётную запись, MAVIKA ID и явно созданные связи дружбы. Личные данные пространства автоматически не передаются.</Text>
         </View>
       </View>
+
+      <Modal visible={Boolean(profilePreview)} transparent animationType="fade" onRequestClose={() => setProfilePreview(null)}>
+        <View style={{ flex: 1, justifyContent: "center", padding: 22, backgroundColor: "rgba(10, 20, 18, 0.48)" }}>
+          <Pressable onPress={() => setProfilePreview(null)} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} accessibilityRole="button" accessibilityLabel="Закрыть карточку профиля" />
+          <View style={{ padding: 22, borderRadius: 26, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, gap: 14 }}>
+            <View style={{ alignItems: "flex-end" }}>
+              <Pressable onPress={() => setProfilePreview(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Закрыть">
+                <MavikaIcon name="close" size={21} color={theme.muted} />
+              </Pressable>
+            </View>
+            <View style={{ alignItems: "center", gap: 9 }}>
+              <View style={{ width: 76, height: 76, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
+                <MavikaIcon name="user" size={34} color={theme.primary} />
+              </View>
+              <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>
+                {profilePreview?.display_name || profilePreview?.username || "Пользователь MAVIKA"}
+              </Text>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>MAVIKA ID: {profilePreview?.mavika_id || "—"}</Text>
+              <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: theme.primarySoft }}>
+                <Text style={{ color: theme.primary, fontSize: 11, fontWeight: "800" }}>{profilePreviewIsFriend ? "Уже в друзьях" : "Профиль MAVIKA"}</Text>
+              </View>
+            </View>
+            <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18, textAlign: "center" }}>
+              {profilePreviewIsFriend ? "Контакт из твоего списка друзей. Личные данные доступны только в пределах разрешённой информации профиля." : "Перед отправкой запроса проверь MAVIKA ID. Номер телефона и доступ к контактам не требуются."}
+            </Text>
+            {!profilePreviewIsFriend ? (
+              <Pressable disabled={busy} onPress={sendFriendRequestFromPreview} style={{ minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}>
+                <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Отправка…" : "Добавить в друзья"}</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => setProfilePreview(null)} style={{ minHeight: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
+              <Text style={{ color: theme.primary, fontWeight: "800" }}>Закрыть</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
