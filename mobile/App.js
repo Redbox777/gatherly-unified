@@ -1150,7 +1150,7 @@ export default function App() {
         </View>
       ) : null}
 
-      <MavikaRedesignPreview visible={showRedesignPreview} onClose={() => setShowRedesignPreview(false)} data={data} themeMode={data.theme} />
+      <MavikaRedesignPreview visible={showRedesignPreview} onClose={() => setShowRedesignPreview(false)} onOpenModule={moduleKey => { setActiveSpace("personal"); setActiveTab(moduleKey); setShowRedesignPreview(false); }} data={data} themeMode={data.theme} />
 
       <Modal visible={Boolean(formType)} transparent animationType={Platform.OS === "android" ? "fade" : "slide"} statusBarTranslucent={false} hardwareAccelerated onRequestClose={closeForm}>
         <StatusBar barStyle={data.theme === "emerald" ? "light-content" : "dark-content"} backgroundColor={theme.background} animated={false} />
