@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, Share, Text, TextInput, View } from "react-native";
 import { MavikaIcon } from "../components/MavikaUI";
-import { activateAccount, getSessionProfile, loginAccount, recoverAccount, mavikaApi, signOut } from "../services/MavikaApi";
+import { activateAccount, getSessionProfile, getOrCreateGuestProfile, loginAccount, recoverAccount, mavikaApi, signOut } from "../services/MavikaApi";
 import { listLocalFriends, saveLocalFriends } from "../storage/MavikaLocalRepository";
 
 const FILTERS = [
@@ -52,7 +52,7 @@ export default function FriendsScreen({ theme, onBack }) {
     setLoading(true);
     setError("");
     try {
-      const profile = await getSessionProfile();
+      const profile = await getOrCreateGuestProfile();
       if (profile) {
         setMyId(profile.mavika_id);
         setProfileUserId(profile.user_id);
@@ -314,47 +314,18 @@ export default function FriendsScreen({ theme, onBack }) {
       </View>
 
       {!authenticated ? (
-        <>
-        {pendingRecoveryKey ? (
-          <View style={card}>
-            <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Ключ восстановления — сохрани его</Text>
-            <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Нажми и удерживай ключ, чтобы скопировать его. Он останется на экране, пока ты не подтвердишь сохранение.</Text>
-            <Text selectable style={{ color: theme.primary, fontSize: 15, fontWeight: "800", letterSpacing: 0.3 }}>{pendingRecoveryKey}</Text>
-            <Pressable disabled={!pendingRecoveryAccount} onPress={acknowledgeRecoveryKey} style={buttonStyle}>
-              <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>Я сохранил ключ — продолжить</Text>
-            </Pressable>
-          </View>
-        ) : null}
         <View style={card}>
-          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Аккаунт MAVIKA Online</Text>
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {[
-              ["activate", "Регистрация"],
-              ["login", "Вход"],
-              ["recover", "Восстановление"]
-            ].map(([mode, label]) => (
-              <Pressable key={mode} onPress={() => { setAuthMode(mode); setError(""); }} style={{ flex: 1, minHeight: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: authMode === mode ? theme.primarySoft : theme.background }}>
-                <Text style={{ color: authMode === mode ? theme.primary : theme.muted, fontSize: 11, fontWeight: "800" }}>{label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Тестовый гостевой режим</Text>
           <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>
-            {authMode === "activate" ? "Создай аккаунт по имени и одноразовому коду. После регистрации сохрани ключ восстановления отдельно от устройства." : authMode === "login" ? "Войди по имени пользователя и постоянному паролю." : "Восстанови доступ одноразовым ключом восстановления. После этого старые сессии будут отозваны."}
+            Регистрация, пароль и восстановление временно отключены. MAVIKA создаёт отдельный тестовый профиль на этом устройстве.
           </Text>
-          <TextInput value={username} onChangeText={setUsername} placeholder="Имя пользователя" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} maxLength={32} style={inputStyle} />
-          {authMode === "activate" ? <TextInput value={promoCode} onChangeText={setPromoCode} placeholder="Одноразовый код приглашения" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} /> : null}
-          {authMode === "recover" ? <TextInput value={recoveryKey} onChangeText={setRecoveryKey} placeholder="Ключ восстановления" placeholderTextColor={theme.muted} autoCapitalize="none" autoCorrect={false} style={inputStyle} /> : null}
-          {authMode === "recover" ? (
-            <TextInput value={newPassword} onChangeText={setNewPassword} placeholder="Новый пароль (от 12 символов)" placeholderTextColor={theme.muted} secureTextEntry autoCapitalize="none" style={inputStyle} />
-          ) : (
-            <TextInput value={password} onChangeText={setPassword} placeholder={authMode === "activate" ? "Пароль (от 12 символов)" : "Пароль"} placeholderTextColor={theme.muted} secureTextEntry autoCapitalize="none" style={inputStyle} />
-          )}
-          <Pressable disabled={busy} onPress={authMode === "activate" ? handleActivate : authMode === "login" ? handleLogin : handleRecover} style={({ pressed }) => ({ ...buttonStyle, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
-            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{busy ? "Обработка…" : authMode === "activate" ? "Создать аккаунт" : authMode === "login" ? "Войти" : "Восстановить доступ"}</Text>
+          {loading ? <ActivityIndicator color={theme.primary} /> : null}
+          {error ? <Text style={{ color: theme.danger || theme.ink, fontSize: 12 }}>{error}</Text> : null}
+          <Pressable disabled={busy || loading} onPress={initialize} style={buttonStyle}>
+            <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>{loading ? "Подключение…" : "Создать тестовый профиль / повторить"}</Text>
           </Pressable>
-          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Выход из аккаунта не удаляет локальные заметки, встречи, задачи и файлы на устройстве.</Text>
+          <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Гостевые профили доступны только на тестовом сервере и не являются защищёнными постоянными аккаунтами.</Text>
         </View>
-        </>
       ) : (
         <>
           <View style={card}>
