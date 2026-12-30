@@ -3,6 +3,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const root = path.join(__dirname, "..");
+const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
 const friends = fs.readFileSync(path.join(root, "src/screens/FriendsScreen.js"), "utf8");
 const messages = fs.readFileSync(path.join(root, "src/screens/MessagesScreen.js"), "utf8");
 const redesign = fs.readFileSync(path.join(root, "src/screens/MavikaRedesignPreview.js"), "utf8");
