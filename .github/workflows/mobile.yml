@@ -156,9 +156,9 @@ jobs:
                       keyAlias "mavika-upload"
                       keyPassword System.getenv("MAVIKA_UPLOAD_KEY_PASSWORD")
                   }"""
-          if not re.search(r"signingConfigs\\s*\\{[^}]*\\brelease\\s*\\{", s, re.S):
-              if re.search(r"signingConfigs\\s*\\{", s):
-                  s = re.sub(r"(signingConfigs\\s*\\{)", r"\\1\\n                  " + release_signing, s, count=1)
+          if not re.search(r"signingConfigs\s*\{[^}]*\brelease\s*\{", s, re.S):
+              if re.search(r"signingConfigs\s*\{", s):
+                  s = re.sub(r"(signingConfigs\s*\{)", r"\1\n                  " + release_signing, s, count=1)
               else:
                   s = s.replace("android {", """android {
               signingConfigs {
@@ -166,7 +166,7 @@ jobs:
               }
           """, 1)
           if "signingConfig signingConfigs.release" not in s:
-              s, count = re.subn(r"(buildTypes\\s*\\{\\s*release\\s*\\{)", r"\\1\\n            signingConfig signingConfigs.release", s, count=1)
+              s, count = re.subn(r"(buildTypes\s*\{\s*release\s*\{)", r"\1\n            signingConfig signingConfigs.release", s, count=1)
               if count != 1:
                   raise SystemExit("Could not locate android buildTypes.release block")
           p.write_text(s)
