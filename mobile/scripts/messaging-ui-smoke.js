@@ -21,6 +21,9 @@ assert(messages.includes("Modal") && messages.includes("profilePreview"), "Messa
 assert(messages.includes("openPeerProfile(selected?.peerMavikaId)"), "The active chat header must open the peer profile.");
 assert(messages.includes("setProfilePreview(friend)"), "The new conversation picker must open a profile card.");
 assert(messages.includes("startConversation(peer)"), "The profile card must provide a route into the direct conversation.");
+assert(redesign.includes('onOpenModule?.("tasks")'), "The redesign task catalogue entry must open the existing working task module.");
+assert(redesign.includes('onOpenModule?.("notes")'), "The redesign notes catalogue entry must open the existing working notes module.");
+assert(app.includes('setActiveTab(moduleKey); setShowRedesignPreview(false);'), "Opening a personal module must close the preview and route to the real app tab.");
 assert(messages.includes("friend.display_name || friend.username || friend.mavika_id"), "Contact rows must prefer a display name and safely fall back to MAVIKA ID.");
 for (const iconName of ["profile", "previous", "messages", "send", "shield"]) {
   assert(ui.includes(iconName + ":"), "Expected registered icon is missing: " + iconName);
