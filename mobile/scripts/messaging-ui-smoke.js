@@ -20,6 +20,10 @@ assert(messages.includes("Modal") && messages.includes("profilePreview"), "Messa
 assert(messages.includes("openPeerProfile(selected?.peerMavikaId)"), "The active chat header must open the peer profile.");
 assert(messages.includes("setProfilePreview(friend)"), "The new conversation picker must open a profile card.");
 assert(messages.includes("startConversation(peer)"), "The profile card must provide a route into the direct conversation.");
+assert(messages.includes('presentationStyle="fullScreen"'), "A direct conversation must open in its own full-screen chat window.");
+assert(messages.includes("showsVerticalScrollIndicator"), "The chat history must show its vertical scroll indicator.");
+assert(messages.includes("scrollToEnd"), "The chat must support automatic scrolling to the newest message.");
+assert(messages.includes("distanceFromBottom <= 96"), "Automatic scrolling must respect whether the user is already near the bottom.");
 assert(messages.includes("friend.display_name || friend.username || friend.mavika_id"), "Contact rows must prefer a display name and safely fall back to MAVIKA ID.");
 for (const iconName of ["profile", "previous", "messages", "send", "shield"]) {
   assert(ui.includes(iconName + ":"), "Expected registered icon is missing: " + iconName);
