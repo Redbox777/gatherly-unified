@@ -143,6 +143,32 @@ export async function getSessionProfile() {
   }
 }
 
+export async function createGuestSession() {
+  const account = await request("/mavika/auth/guest", { method: "POST" });
+  if (!account.access_token || !account.user_id || !account.mavika_id) {
+    throw new Error("Тестовый сервер не выдал гостевой профиль.");
+  }
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
+  });
+  const profile = {
+    user_id: account.user_id,
+    username: account.username,
+    mavika_id: account.mavika_id,
+    role: account.role,
+    level: account.level,
+    experience: account.experience,
+    test_guest: true
+  };
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+  return profile;
+}
+
+export async function getOrCreateGuestProfile() {
+  const profile = await getSessionProfile();
+  return profile || createGuestSession();
+}
+
 export async function signOut() {
   const session = await readSession();
   if (session) {

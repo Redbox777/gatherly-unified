@@ -74,6 +74,9 @@ jobs:
 
       - name: Verify responsive meeting modal layout
         run: npm run ui:smoke
+      
+      - name: Verify friends and messaging contact cards
+        run: npm run messaging:smoke
 
       - name: Verify domain integrity and date regressions
         run: npm run domain:smoke
