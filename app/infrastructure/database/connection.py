@@ -708,9 +708,143 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         END;
         """,
     ),
+
+    (
+        25,
+        """
+        CREATE TABLE mavika_profiles (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            mavika_id TEXT NOT NULL UNIQUE
+                CHECK (mavika_id GLOB 'MVK-[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]'),
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE mavika_friend_requests (
+            id TEXT PRIMARY KEY,
+            sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (sender_id <> recipient_id),
+            UNIQUE(sender_id, recipient_id)
+        );
+        CREATE INDEX idx_mavika_friend_requests_recipient
+            ON mavika_friend_requests(recipient_id, status, created_at);
+        CREATE INDEX idx_mavika_friend_requests_sender
+            ON mavika_friend_requests(sender_id, status, created_at);
+
+        CREATE TABLE mavika_friendships (
+            user_low_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_high_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY(user_low_id, user_high_id),
+            CHECK (user_low_id < user_high_id)
+        );
+        CREATE INDEX idx_mavika_friendships_high
+            ON mavika_friendships(user_high_id);
+        """,
+    ),
+    (
+        26,
+        """
+        CREATE TABLE mavika_accounts (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            username TEXT NOT NULL,
+            username_key TEXT NOT NULL UNIQUE,
+            role TEXT NOT NULL CHECK (role IN ('founder', 'team', 'member')),
+            invited_by TEXT NULL REFERENCES users(id) ON DELETE SET NULL,
+            level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+            experience INTEGER NOT NULL DEFAULT 0 CHECK (experience >= 0),
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_mavika_accounts_invited_by
+            ON mavika_accounts(invited_by);
+
+        CREATE TABLE mavika_invite_codes (
+            id TEXT PRIMARY KEY,
+            code_hash TEXT NOT NULL UNIQUE,
+            created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NULL,
+            redeemed_by TEXT NULL REFERENCES users(id) ON DELETE SET NULL,
+            redeemed_at TEXT NULL,
+            CHECK ((redeemed_by IS NULL) = (redeemed_at IS NULL)),
+            CHECK (expires_at IS NULL OR expires_at > created_at)
+        );
+        CREATE INDEX idx_mavika_invite_codes_creator
+            ON mavika_invite_codes(created_by, created_at);
+        """,
+    ),
+
+    (
+        27,
+        """
+        CREATE TABLE mavika_conversations (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('direct', 'group')),
+            pair_low_user_id TEXT NULL REFERENCES users(id) ON DELETE CASCADE,
+            pair_high_user_id TEXT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            last_message_sequence INTEGER NOT NULL DEFAULT 0
+                CHECK (last_message_sequence >= 0),
+            CHECK (
+                (kind = 'direct' AND pair_low_user_id IS NOT NULL
+                 AND pair_high_user_id IS NOT NULL
+                 AND pair_low_user_id < pair_high_user_id)
+                OR
+                (kind = 'group' AND pair_low_user_id IS NULL
+                 AND pair_high_user_id IS NULL)
+            )
+        );
+        CREATE UNIQUE INDEX idx_mavika_direct_pair
+            ON mavika_conversations(pair_low_user_id, pair_high_user_id)
+            WHERE kind = 'direct';
+
+        CREATE TABLE mavika_conversation_members (
+            conversation_id TEXT NOT NULL
+                REFERENCES mavika_conversations(id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            joined_at TEXT NOT NULL,
+            left_at TEXT NULL,
+            last_read_sequence INTEGER NOT NULL DEFAULT 0
+                CHECK (last_read_sequence >= 0),
+            PRIMARY KEY(conversation_id, user_id)
+        );
+        CREATE INDEX idx_mavika_conversation_members_user
+            ON mavika_conversation_members(user_id, left_at, conversation_id);
+
+        CREATE TABLE mavika_messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL
+                REFERENCES mavika_conversations(id) ON DELETE CASCADE,
+            sequence INTEGER NOT NULL CHECK (sequence >= 1),
+            sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            client_operation_id TEXT NOT NULL
+                CHECK (length(trim(client_operation_id)) BETWEEN 1 AND 80),
+            body TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 4000),
+            created_at TEXT NOT NULL,
+            UNIQUE(conversation_id, sequence),
+            UNIQUE(sender_id, client_operation_id)
+        );
+        CREATE INDEX idx_mavika_messages_conversation_sequence
+            ON mavika_messages(conversation_id, sequence DESC);
+        CREATE INDEX idx_mavika_messages_sender_created
+            ON mavika_messages(sender_id, created_at DESC);
+        """,
+    ),
+    (
+        28,
+        """
+        ALTER TABLE mavika_accounts ADD COLUMN password_hash TEXT NULL;
+        ALTER TABLE mavika_accounts ADD COLUMN recovery_key_hash TEXT NULL;
+        """,
+    ),
 )
 
-
+ 
 def connect(database_path: str | Path) -> sqlite3.Connection:
     """Open an independent SQLite connection for one unit of application work.
 

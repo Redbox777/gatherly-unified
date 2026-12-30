@@ -5,6 +5,7 @@ import { decryptPrivateText, encryptPrivateText, isEncryptedPrivateText } from "
 import { migrateSnapshot, CURRENT_SCHEMA_VERSION } from "../domain/MavikaMigrations";
 
 const DATABASE_NAME = "mavika-local.db";
+const DATABASE_SCHEMA_VERSION = 5;
 const LEGACY_KEYS = ["@mavika/local-space/encrypted/v1", "@mavika/local-space/v2", "@mavika/local-space/v1"];
 let databasePromise = null;
 
@@ -29,7 +30,7 @@ async function getDatabase() {
 async function migrateDatabase(db) {
   const row = await db.getFirstAsync("PRAGMA user_version");
   let version = Number(row?.user_version || 0);
-  if (version > CURRENT_SCHEMA_VERSION) {
+  if (version > DATABASE_SCHEMA_VERSION) {
     throw makeError("Локальная база создана более новой версией приложения. Запись заблокирована.", "MAVIKA_SCHEMA_NEWER");
   }
   if (version < 1) {
@@ -55,6 +56,72 @@ async function migrateDatabase(db) {
       CREATE TABLE IF NOT EXISTS mavika_outbox (operation_id TEXT PRIMARY KEY NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending');
     `);
     await db.execAsync("PRAGMA user_version = 3");
+    version = 3;
+  }
+  if (version < 4) {
+    await db.execAsync(`
+      ALTER TABLE mavika_outbox ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE mavika_outbox ADD COLUMN next_attempt_at TEXT NULL;
+      ALTER TABLE mavika_outbox ADD COLUMN last_error TEXT NULL;
+      ALTER TABLE mavika_outbox ADD COLUMN updated_at TEXT NULL;
+
+      CREATE TABLE IF NOT EXISTS mavika_local_conversations (
+        id TEXT PRIMARY KEY NOT NULL,
+        peer_mavika_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_message_sequence INTEGER NOT NULL DEFAULT 0,
+        last_read_sequence INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_mavika_local_conversations_updated
+        ON mavika_local_conversations(updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS mavika_local_messages (
+        id TEXT PRIMARY KEY NOT NULL,
+        server_id TEXT NULL UNIQUE,
+        conversation_id TEXT NOT NULL
+          REFERENCES mavika_local_conversations(id) ON DELETE CASCADE,
+        sequence INTEGER NULL,
+        sender_id TEXT NOT NULL,
+        client_operation_id TEXT NOT NULL UNIQUE,
+        body_ciphertext TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('queued', 'sent', 'received', 'failed')),
+        error TEXT NULL,
+        UNIQUE(conversation_id, sequence)
+      );
+      CREATE INDEX IF NOT EXISTS idx_mavika_local_messages_conversation
+        ON mavika_local_messages(conversation_id, sequence, created_at);
+      CREATE INDEX IF NOT EXISTS idx_mavika_local_messages_status
+        ON mavika_local_messages(status, created_at);
+
+      CREATE TABLE IF NOT EXISTS mavika_local_sync_state (
+        conversation_id TEXT PRIMARY KEY NOT NULL
+          REFERENCES mavika_local_conversations(id) ON DELETE CASCADE,
+        last_fetched_sequence INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_mavika_outbox_retry
+        ON mavika_outbox(entity_type, status, next_attempt_at, created_at);
+    `);
+    await db.execAsync("PRAGMA user_version = 4");
+    version = 4;
+  }
+  if (version < 5) {
+    await db.execAsync(`
+      ALTER TABLE mavika_local_conversations ADD COLUMN server_conversation_id TEXT NULL;
+      ALTER TABLE mavika_local_conversations ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced';
+      UPDATE mavika_local_conversations SET server_conversation_id = id WHERE server_conversation_id IS NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_mavika_local_conversations_server_id
+        ON mavika_local_conversations(server_conversation_id);
+      CREATE TABLE IF NOT EXISTS mavika_local_friends (
+        owner_user_id TEXT NOT NULL,
+        mavika_id TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(owner_user_id, mavika_id)
+      );
+    `);
+    await db.execAsync("PRAGMA user_version = 5");
   }
 }
 
@@ -231,4 +298,387 @@ export async function diagnoseLocalRepository() {
     ok: probe?.value === "ok", encrypted, schemaVersion: Number(schema?.user_version || 0),
     detail: "SQLite доступна; тестовая запись выполнена; проверено зашифрованных записей: " + rows.length
   };
+}
+
+
+export async function saveLocalFriends(friends, ownerUserId) {
+  if (!ownerUserId) return [];
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  const normalized = (Array.isArray(friends) ? friends : [])
+    .map(friend => ({ mavika_id: String(friend?.mavika_id || friend?.peer_mavika_id || "").trim() }))
+    .filter(friend => friend.mavika_id);
+  await db.withTransactionAsync(async () => {
+    for (const friend of normalized) {
+      await db.runAsync(
+        "INSERT INTO mavika_local_friends(owner_user_id, mavika_id, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_user_id, mavika_id) DO UPDATE SET updated_at = excluded.updated_at",
+        ownerUserId, friend.mavika_id, now
+      );
+    }
+    const ids = normalized.map(friend => friend.mavika_id);
+    if (ids.length) {
+      const placeholders = ids.map(() => "?").join(",");
+      await db.runAsync("DELETE FROM mavika_local_friends WHERE owner_user_id = ? AND mavika_id NOT IN (" + placeholders + ")", ownerUserId, ...ids);
+    } else {
+      await db.runAsync("DELETE FROM mavika_local_friends WHERE owner_user_id = ?", ownerUserId);
+    }
+  });
+  return normalized;
+}
+
+export async function listLocalFriends(ownerUserId) {
+  if (!ownerUserId) return [];
+  const db = await getDatabase();
+  const rows = await db.getAllAsync("SELECT mavika_id FROM mavika_local_friends WHERE owner_user_id = ? ORDER BY mavika_id COLLATE NOCASE", ownerUserId);
+  return rows.map(row => ({ mavika_id: row.mavika_id }));
+}
+
+export async function createLocalDirectConversation(peerMavikaId) {
+  const db = await getDatabase();
+  const id = makeId("local-conversation");
+  const now = new Date().toISOString();
+  const payload = await encryptPrivateText(JSON.stringify({ mavika_id: peerMavikaId }));
+  const operationId = makeId("create-conversation");
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "INSERT INTO mavika_local_conversations(id, peer_mavika_id, created_at, updated_at, last_message_sequence, last_read_sequence, server_conversation_id, sync_status) VALUES (?, ?, ?, ?, 0, 0, NULL, 'pending')",
+      id, peerMavikaId, now, now
+    );
+    await db.runAsync(
+      "INSERT INTO mavika_outbox(operation_id, entity_type, entity_id, payload, created_at, status, attempt_count, next_attempt_at, last_error, updated_at) VALUES (?, 'direct_conversation', ?, ?, ?, 'pending', 0, NULL, NULL, ?)",
+      operationId, id, payload, now, now
+    );
+  });
+  return {
+    conversationId: id, peerMavikaId, createdAt: now, updatedAt: now,
+    lastMessageSequence: 0, lastReadSequence: 0, serverConversationId: null,
+    syncStatus: "pending", lastMessage: null
+  };
+}
+
+export async function getPendingDirectConversationOperations(limit = 20) {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync(
+    "SELECT operation_id, entity_id, payload, attempt_count FROM mavika_outbox WHERE entity_type = 'direct_conversation' AND status = 'pending' ORDER BY created_at ASC LIMIT ?",
+    Math.max(1, Math.min(50, Number(limit) || 20))
+  );
+  return Promise.all(rows.map(async row => ({
+    operationId: row.operation_id,
+    localConversationId: row.entity_id,
+    attemptCount: Number(row.attempt_count || 0),
+    payload: JSON.parse(await decryptPrivateText(row.payload))
+  })));
+}
+
+export async function markLocalConversationSynced(operationId, localConversationId, remoteConversation) {
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "UPDATE mavika_local_conversations SET server_conversation_id = ?, sync_status = 'synced', peer_mavika_id = ?, updated_at = ? WHERE id = ?",
+      remoteConversation.conversation_id, remoteConversation.peer_mavika_id,
+      remoteConversation.updated_at || now, localConversationId
+    );
+    await db.runAsync(
+      "UPDATE mavika_outbox SET status = 'sent', last_error = NULL, updated_at = ? WHERE operation_id = ?",
+      now, operationId
+    );
+  });
+}
+
+export async function getLocalConversationServerId(localConversationId) {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync("SELECT server_conversation_id FROM mavika_local_conversations WHERE id = ?", localConversationId);
+  return row?.server_conversation_id || null;
+}
+
+export async function saveLocalConversation(conversation) {
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  const serverConversationId = String(conversation?.conversation_id || "").trim();
+  const peerMavikaId = String(conversation?.peer_mavika_id || "").trim();
+  if (!serverConversationId || !peerMavikaId) {
+    throw makeError("Сервер вернул неполные данные диалога.", "MAVIKA_INVALID_CONVERSATION");
+  }
+
+  // A locally-created draft keeps its local primary key after server sync.
+  // Resolve by server ID first so a refresh updates that row instead of
+  // inserting a second row with the same unique server_conversation_id.
+  let localConversationId = serverConversationId;
+  await db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync(
+      `SELECT id FROM mavika_local_conversations
+       WHERE server_conversation_id = ? OR id = ?
+       ORDER BY CASE WHEN server_conversation_id = ? THEN 0 ELSE 1 END
+       LIMIT 1`,
+      serverConversationId, serverConversationId, serverConversationId
+    );
+
+    if (existing?.id) {
+      localConversationId = existing.id;
+      await db.runAsync(
+        `UPDATE mavika_local_conversations
+         SET peer_mavika_id = ?,
+             server_conversation_id = ?,
+             sync_status = 'synced',
+             updated_at = CASE
+               WHEN updated_at < ? THEN ?
+               ELSE updated_at
+             END,
+             last_message_sequence = MAX(last_message_sequence, ?),
+             last_read_sequence = MAX(last_read_sequence, ?)
+         WHERE id = ?`,
+        peerMavikaId,
+        serverConversationId,
+        conversation.updated_at || now,
+        conversation.updated_at || now,
+        Number(conversation.last_message_sequence || 0),
+        Number(conversation.last_read_sequence || 0),
+        localConversationId
+      );
+    } else {
+      await db.runAsync(
+        `INSERT INTO mavika_local_conversations(
+          id, peer_mavika_id, created_at, updated_at, last_message_sequence,
+          last_read_sequence, server_conversation_id, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'synced')`,
+        serverConversationId,
+        peerMavikaId,
+        conversation.created_at || now,
+        conversation.updated_at || now,
+        Number(conversation.last_message_sequence || 0),
+        Number(conversation.last_read_sequence || 0),
+        serverConversationId
+      );
+    }
+
+    await db.runAsync(
+      `INSERT OR IGNORE INTO mavika_local_sync_state(
+        conversation_id, last_fetched_sequence, updated_at
+      ) VALUES (?, 0, ?)`,
+      localConversationId,
+      now
+    );
+  });
+
+  return localConversationId;
+}
+
+export async function listLocalConversations() {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync(
+    `SELECT c.*,
+      (SELECT body_ciphertext FROM mavika_local_messages m
+       WHERE m.conversation_id = c.id ORDER BY COALESCE(m.sequence, 2147483647) DESC, m.created_at DESC LIMIT 1) AS last_body,
+      (SELECT status FROM mavika_local_messages m
+       WHERE m.conversation_id = c.id ORDER BY COALESCE(m.sequence, 2147483647) DESC, m.created_at DESC LIMIT 1) AS last_status
+     FROM mavika_local_conversations c
+     ORDER BY c.updated_at DESC, c.id DESC`
+  );
+  return Promise.all(rows.map(async row => ({
+    conversationId: row.id,
+    serverConversationId: row.server_conversation_id || null,
+    syncStatus: row.sync_status || "synced",
+    peerMavikaId: row.peer_mavika_id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastMessageSequence: Number(row.last_message_sequence),
+    lastReadSequence: Number(row.last_read_sequence),
+    lastMessage: row.last_body ? {
+      body: await decryptPrivateText(row.last_body),
+      status: row.last_status
+    } : null
+  })));
+}
+
+export async function queueLocalMessage({ conversationId, senderId, body, clientOperationId }) {
+  const db = await getDatabase();
+  const messageId = makeId("message");
+  const createdAt = new Date().toISOString();
+  const bodyCiphertext = await encryptPrivateText(body);
+  const outboxPayload = await encryptPrivateText(JSON.stringify({
+    conversation_id: conversationId,
+    client_operation_id: clientOperationId,
+    body
+  }));
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO mavika_local_messages(
+        id, conversation_id, sender_id, client_operation_id,
+        body_ciphertext, created_at, status
+      ) VALUES (?, ?, ?, ?, ?, ?, 'queued')`,
+      messageId, conversationId, senderId, clientOperationId, bodyCiphertext, createdAt
+    );
+    await db.runAsync(
+      `INSERT INTO mavika_outbox(
+        operation_id, entity_type, entity_id, payload, created_at, status,
+        attempt_count, next_attempt_at, last_error, updated_at
+      ) VALUES (?, 'message', ?, ?, ?, 'pending', 0, NULL, NULL, ?)`,
+      clientOperationId, messageId, outboxPayload, createdAt, createdAt
+    );
+    await db.runAsync(
+      "UPDATE mavika_local_conversations SET updated_at = ? WHERE id = ?",
+      createdAt, conversationId
+    );
+  });
+  return {
+    id: messageId, conversationId, senderId, clientOperationId,
+    body, createdAt, status: "queued", sequence: null
+  };
+}
+
+export async function listLocalMessages(conversationId, limit = 100) {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync(
+    `SELECT id, server_id, sequence, sender_id, client_operation_id,
+      body_ciphertext, created_at, status, error
+     FROM mavika_local_messages
+     WHERE conversation_id = ?
+     ORDER BY CASE WHEN sequence IS NULL THEN 1 ELSE 0 END,
+       sequence ASC, created_at ASC
+     LIMIT ?`,
+    conversationId, Math.max(1, Math.min(200, Number(limit) || 100))
+  );
+  return Promise.all(rows.map(async row => ({
+    id: row.server_id || row.id,
+    localId: row.id,
+    sequence: row.sequence === null ? null : Number(row.sequence),
+    senderId: row.sender_id,
+    clientOperationId: row.client_operation_id,
+    body: await decryptPrivateText(row.body_ciphertext),
+    createdAt: row.created_at,
+    status: row.status,
+    error: row.error
+  })));
+}
+
+export async function getPendingMessageOperations(limit = 20) {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync(
+    `SELECT operation_id, entity_id, payload, attempt_count
+     FROM mavika_outbox
+     WHERE entity_type = 'message' AND status = 'pending'
+       AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+     ORDER BY created_at ASC LIMIT ?`,
+    new Date().toISOString(), Math.max(1, Math.min(50, Number(limit) || 20))
+  );
+  return Promise.all(rows.map(async row => ({
+    operationId: row.operation_id,
+    localMessageId: row.entity_id,
+    attemptCount: Number(row.attempt_count || 0),
+    payload: JSON.parse(await decryptPrivateText(row.payload))
+  })));
+}
+
+export async function markLocalMessageSent(operationId, serverMessage) {
+  const db = await getDatabase();
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync(
+      "SELECT conversation_id FROM mavika_local_messages WHERE client_operation_id = ?",
+      operationId
+    );
+    if (!row) return;
+    await db.runAsync(
+      `UPDATE mavika_local_messages
+       SET server_id = ?, sequence = ?, created_at = ?, status = 'sent', error = NULL
+       WHERE client_operation_id = ?`,
+      serverMessage.id, serverMessage.sequence, serverMessage.created_at, operationId
+    );
+    await db.runAsync(
+      "UPDATE mavika_outbox SET status = 'sent', last_error = NULL, updated_at = ? WHERE operation_id = ?",
+      new Date().toISOString(), operationId
+    );
+    await db.runAsync(
+      `UPDATE mavika_local_conversations
+       SET last_message_sequence = MAX(last_message_sequence, ?), updated_at = ?
+       WHERE id = ?`,
+      Number(serverMessage.sequence), serverMessage.created_at, row.conversation_id
+    );
+  });
+}
+
+export async function markLocalMessageFailed(operationId, errorMessage) {
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "UPDATE mavika_local_messages SET status = 'failed', error = ? WHERE client_operation_id = ?",
+      String(errorMessage || "Не удалось отправить сообщение").slice(0, 300), operationId
+    );
+    await db.runAsync(
+      "UPDATE mavika_outbox SET status = 'failed', last_error = ?, updated_at = ? WHERE operation_id = ?",
+      String(errorMessage || "send_failed").slice(0, 300), now, operationId
+    );
+  });
+}
+
+export async function retryLocalMessage(operationId) {
+  const db = await getDatabase();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "UPDATE mavika_local_messages SET status = 'queued', error = NULL WHERE client_operation_id = ?",
+      operationId
+    );
+    await db.runAsync(
+      `UPDATE mavika_outbox
+       SET status = 'pending', next_attempt_at = NULL, last_error = NULL, updated_at = ?
+       WHERE operation_id = ? AND entity_type = 'message'`,
+      now, operationId
+    );
+  });
+}
+
+export async function recordMessageRetry(operationId, attemptCount, errorMessage) {
+  const db = await getDatabase();
+  const exponent = Math.min(8, Math.max(0, Number(attemptCount) || 0));
+  const delayMs = Math.min(5 * 60 * 1000, 1000 * (2 ** exponent));
+  const nextAttempt = new Date(Date.now() + delayMs).toISOString();
+  await db.runAsync(
+    `UPDATE mavika_outbox
+     SET attempt_count = attempt_count + 1, next_attempt_at = ?,
+         last_error = ?, updated_at = ?
+     WHERE operation_id = ? AND status = 'pending'`,
+    nextAttempt, String(errorMessage || "network_error").slice(0, 300),
+    new Date().toISOString(), operationId
+  );
+}
+
+export async function saveIncomingMessage(conversationId, message, currentUserId) {
+  const db = await getDatabase();
+  const ciphertext = await encryptPrivateText(message.body);
+  const localId = makeId("message");
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT OR IGNORE INTO mavika_local_messages(
+        id, server_id, conversation_id, sequence, sender_id,
+        client_operation_id, body_ciphertext, created_at, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      localId, message.id, conversationId, Number(message.sequence), message.sender_id,
+      message.client_operation_id, ciphertext, message.created_at,
+      message.sender_id === currentUserId ? "sent" : "received"
+    );
+    await db.runAsync(
+      `UPDATE mavika_local_conversations
+       SET last_message_sequence = MAX(last_message_sequence, ?), updated_at = ?
+       WHERE id = ?`,
+      Number(message.sequence), message.created_at, conversationId
+    );
+    await db.runAsync(
+      `UPDATE mavika_local_sync_state
+       SET last_fetched_sequence = MAX(last_fetched_sequence, ?), updated_at = ?
+       WHERE conversation_id = ?`,
+      Number(message.sequence), new Date().toISOString(), conversationId
+    );
+  });
+}
+
+export async function updateLocalReadCursor(conversationId, sequence) {
+  const db = await getDatabase();
+  await db.runAsync(
+    `UPDATE mavika_local_conversations
+     SET last_read_sequence = MAX(last_read_sequence, ?)
+     WHERE id = ?`,
+    Number(sequence), conversationId
+  );
 }
