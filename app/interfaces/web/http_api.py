@@ -84,6 +84,40 @@ from app.interfaces.web.runtime_config import (
 
 logger = logging.getLogger(__name__)
 
+
+def _log_mavika_postgres_runtime_identity(connection: object) -> None:
+    """Log non-secret identity metadata for the active MAVIKA PostgreSQL target."""
+    try:
+        row = connection.execute(
+            """SELECT current_database() AS database_name,
+                      current_user AS role_name,
+                      inet_server_addr()::text AS server_address,
+                      inet_server_port() AS server_port,
+                      current_setting('neon.tenant_id', true) AS neon_tenant_id,
+                      EXISTS (SELECT 1 FROM mavika_accounts WHERE username_key = 'daniil')
+                          AS expected_account_exists"""
+        ).fetchone()
+        logger.info(
+            "MAVIKA PostgreSQL runtime identity",
+            extra={
+                "event": "mavika.postgres.runtime_identity",
+                "database_name": row["database_name"],
+                "role_name": row["role_name"],
+                "server_address": row["server_address"],
+                "server_port": row["server_port"],
+                "neon_tenant_id": row["neon_tenant_id"],
+                "expected_account_exists": bool(row["expected_account_exists"]),
+            },
+        )
+    except Exception as error:
+        logger.warning(
+            "MAVIKA PostgreSQL runtime identity check failed",
+            extra={
+                "event": "mavika.postgres.runtime_identity_failed",
+                "exception_type": type(error).__name__,
+            },
+        )
+
 def _apply_security_headers(response: Response, *, production: bool) -> Response:
     """Apply baseline browser security headers without overriding route policies."""
     response.headers.setdefault("Cache-Control", "no-store")
@@ -435,6 +469,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         mavika_migration_connection = connect_mavika_postgres()
         try:
             migrate_mavika_postgres(mavika_migration_connection)
+            _log_mavika_postgres_runtime_identity(mavika_migration_connection)
         finally:
             mavika_migration_connection.close()
 
