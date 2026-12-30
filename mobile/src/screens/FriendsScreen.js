@@ -137,7 +137,14 @@ export default function FriendsScreen({ theme, onBack }) {
     try {
       const account = await recoverAccount(username, recoveryKey, newPassword);
       Alert.alert("Доступ восстановлен", "Сохрани новый ключ восстановления: " + account.recovery_key, [
-        { text: "Я сохранил ключ", onPress: () => finishAuthentication(account) }
+        { text: "Я сохранил ключ", onPress: async () => {
+          try {
+            const profile = await getSessionProfile();
+            await finishAuthentication(profile || account);
+          } catch (e) {
+            setError("Ключ восстановления уже заменён и показан выше. Профиль пока не загрузился: " + (e.message || "ошибка сети"));
+          }
+        }}
       ]);
     } catch (e) {
       setError(e.message || "Не удалось восстановить доступ.");
