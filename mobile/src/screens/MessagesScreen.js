@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, AppState, Modal, Pressable, ScrollView, Text, TextInput, View
+  ActivityIndicator, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View
 } from "react-native";
 import * as Crypto from "expo-crypto";
 import { MavikaIcon } from "../components/MavikaUI";
@@ -390,7 +390,11 @@ export default function MessagesScreen({ theme, onBack }) {
           presentationStyle="fullScreen"
           onRequestClose={() => setSelected(null)}
         >
-          <View style={{ flex: 1, backgroundColor: theme.background, paddingHorizontal: 14, paddingTop: 34, paddingBottom: 12, gap: 12 }}>
+          <KeyboardAvoidingView
+            style={{ flex: 1, backgroundColor: theme.background }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <View style={{ flex: 1, backgroundColor: theme.background, paddingHorizontal: 14, paddingTop: 34, paddingBottom: 12, gap: 12 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Pressable
                 onPress={() => setSelected(null)}
@@ -457,7 +461,8 @@ export default function MessagesScreen({ theme, onBack }) {
             </Pressable>
           </View>
             {error ? <View style={{ padding: 10, borderRadius: 12, backgroundColor: theme.primarySoft }}><Text style={{ color: theme.danger || theme.ink, fontSize: 12 }}>{error}</Text></View> : null}
-          </View>
+            </View>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
       <Modal visible={Boolean(profilePreview)} transparent animationType="fade" onRequestClose={() => setProfilePreview(null)}>
