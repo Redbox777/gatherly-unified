@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, AppState, Pressable, ScrollView, Text, TextInput, View
+  ActivityIndicator, AppState, Modal, Pressable, ScrollView, Text, TextInput, View
 } from "react-native";
 import * as Crypto from "expo-crypto";
 import { MavikaIcon } from "../components/MavikaUI";
@@ -26,6 +26,7 @@ export default function MessagesScreen({ theme, onBack }) {
   const [conversations, setConversations] = useState([]);
   const [friends, setFriends] = useState([]);
   const [showFriendPicker, setShowFriendPicker] = useState(false);
+  const [profilePreview, setProfilePreview] = useState(null);
   const [selected, setSelected] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -232,6 +233,11 @@ export default function MessagesScreen({ theme, onBack }) {
     }
   };
 
+  const openPeerProfile = peerMavikaId => {
+    const friend = friends.find(item => item.mavika_id === peerMavikaId);
+    setProfilePreview(friend || { mavika_id: peerMavikaId });
+  };
+
   const send = async () => {
     const body = draft.trim();
     if (!body || !selected || !profile?.user_id || busy) return;
@@ -298,10 +304,10 @@ export default function MessagesScreen({ theme, onBack }) {
         <Pressable onPress={selected ? () => setSelected(null) : onBack} style={{ width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line }}>
           <MavikaIcon name="previous" size={19} color={theme.ink} />
         </Pressable>
-        <View style={{ flex: 1 }}>
+        <Pressable disabled={!selected} onPress={() => openPeerProfile(selected?.peerMavikaId)} style={{ flex: 1, minHeight: 42, justifyContent: "center" }} accessibilityRole={selected ? "button" : undefined} accessibilityLabel={selected ? "Открыть профиль собеседника" : undefined}>
           <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>{selected ? selected.peerMavikaId : "Сообщения"}</Text>
-          <Text style={{ color: theme.muted, fontSize: 11 }}>{selected ? "Личный диалог" : "Переписки с друзьями"}</Text>
-        </View>
+          <Text style={{ color: theme.muted, fontSize: 11 }}>{selected ? "Личный диалог · Профиль" : "Переписки с друзьями"}</Text>
+        </Pressable>
         <Pressable onPress={initialize} disabled={loading || syncing} style={secondary}>
           <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>{error ? "Повторить" : "Обновить"}</Text>
         </Pressable>
@@ -372,15 +378,20 @@ export default function MessagesScreen({ theme, onBack }) {
             <>
               <Text style={{ color: theme.ink, fontSize: 15, fontWeight: "800", marginTop: 4 }}>Выбери собеседника</Text>
               {friends.length ? friends.map(friend => (
-                <Pressable key={friend.mavika_id} onPress={() => startConversation(friend)} disabled={busy} style={card}>
-                  <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: theme.ink, fontWeight: "800" }}>{friend.mavika_id}</Text>
-                      <Text style={{ color: theme.muted, fontSize: 11 }}>Друг MAVIKA</Text>
+                <View key={friend.mavika_id} style={{ ...card, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Pressable onPress={() => setProfilePreview(friend)} style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <View style={{ width: 42, height: 42, borderRadius: 15, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}>
+                      <MavikaIcon name="user" size={20} color={theme.primary} />
                     </View>
-                    <Text style={{ color: theme.primary, fontWeight: "800" }}>Написать →</Text>
-                  </View>
-                </Pressable>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: theme.ink, fontWeight: "800" }}>{friend.display_name || friend.username || friend.mavika_id}</Text>
+                      <Text style={{ color: theme.muted, fontSize: 11 }}>MAVIKA ID: {friend.mavika_id} · Профиль</Text>
+                    </View>
+                  </Pressable>
+                  <Pressable onPress={() => startConversation(friend)} disabled={busy} style={{ ...secondary, minHeight: 40 }}>
+                    <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>Написать</Text>
+                  </Pressable>
+                </View>
               )) : <View style={card}><Text style={{ color: theme.muted, fontSize: 12 }}>Сохранённых друзей пока нет. Нажми «Обновить» при подключении к серверу.</Text></View>}
             </>
           ) : null}
@@ -396,6 +407,44 @@ export default function MessagesScreen({ theme, onBack }) {
           <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 16 }}>Сообщения хранятся на устройстве в зашифрованном виде и передаются по HTTPS. На тестовом сервере текст хранится в открытом виде; сквозного шифрования пока нет.</Text>
         </View>
       </View>
+
+      <Modal visible={Boolean(profilePreview)} transparent animationType="fade" onRequestClose={() => setProfilePreview(null)}>
+        <View style={{ flex: 1, justifyContent: "center", padding: 22, backgroundColor: "rgba(10, 20, 18, 0.48)" }}>
+          <Pressable onPress={() => setProfilePreview(null)} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} accessibilityRole="button" accessibilityLabel="Закрыть карточку пользователя" />
+          <View style={{ padding: 22, borderRadius: 26, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, gap: 14 }}>
+            <View style={{ alignItems: "flex-end" }}>
+              <Pressable onPress={() => setProfilePreview(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Закрыть">
+                <MavikaIcon name="close" size={21} color={theme.muted} />
+              </Pressable>
+            </View>
+            <View style={{ alignItems: "center", gap: 9 }}>
+              <View style={{ width: 76, height: 76, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
+                <MavikaIcon name="user" size={34} color={theme.primary} />
+              </View>
+              <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>
+                {profilePreview?.display_name || profilePreview?.username || "Пользователь MAVIKA"}
+              </Text>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>MAVIKA ID: {profilePreview?.mavika_id || "—"}</Text>
+              <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: theme.primarySoft }}>
+                <Text style={{ color: theme.primary, fontSize: 11, fontWeight: "800" }}>Контакт MAVIKA</Text>
+              </View>
+            </View>
+            <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18, textAlign: "center" }}>
+              Здесь будет отображаться только та информация профиля, которую пользователь разрешил показывать другим.
+            </Text>
+            <Pressable disabled={busy} onPress={async () => {
+              const peer = profilePreview;
+              setProfilePreview(null);
+              if (peer?.mavika_id) await startConversation(peer);
+            }} style={{ minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}>
+              <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>Открыть переписку</Text>
+            </Pressable>
+            <Pressable onPress={() => setProfilePreview(null)} style={{ minHeight: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
+              <Text style={{ color: theme.primary, fontWeight: "800" }}>Закрыть</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
