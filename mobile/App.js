@@ -31,6 +31,7 @@ import { MAVIKA_TABS, MAVIKA_SHARED_MODULES } from "./src/navigation/MavikaNavig
 import { MAVIKA_LIGHT_THEME, MAVIKA_DARK_THEME } from "./src/theme/MavikaDesignSystem";
 import FriendsScreen from "./src/screens/FriendsScreen";
 import MessagesScreen from "./src/screens/MessagesScreen";
+import MavikaRedesignPreview from "./src/screens/MavikaRedesignPreview";
 
 const THEMES = { light: MAVIKA_LIGHT_THEME, emerald: MAVIKA_DARK_THEME };
 
@@ -78,6 +79,7 @@ export default function App() {
   const [storageReady, setStorageReady] = useState(false);
   const [storageError, setStorageError] = useState(null);
   const [activeTab, setActiveTab] = useState("home");
+  const [showRedesignPreview, setShowRedesignPreview] = useState(false);
   const [activeSpace, setActiveSpace] = useState("personal");
   const [activeSharedModule, setActiveSharedModule] = useState(null);
   useEffect(() => {
@@ -1102,9 +1104,9 @@ export default function App() {
             <Text style={[styles.brandCaption, { color: theme.muted }]}>{currentTitle}</Text>
           </View>
         </View>
-        <View style={[styles.demoBadge, { backgroundColor: theme.primarySoft }]}>
-          <Text style={[styles.demoBadgeText, { color: theme.primary }]}>ДЕМО</Text>
-        </View>
+        <Pressable onPress={() => setShowRedesignPreview(true)} accessibilityRole="button" accessibilityLabel="Открыть предварительный просмотр нового дизайна" style={[styles.demoBadge, { backgroundColor: theme.primarySoft }]}>
+          <Text style={[styles.demoBadgeText, { color: theme.primary }]}>ДИЗАЙН ↗</Text>
+        </Pressable>
       </View>
 
       <SpaceSwitcher activeSpace={activeSpace} onChange={setActiveSpace} theme={theme} />
@@ -1147,6 +1149,8 @@ export default function App() {
           </GlassSurface>
         </View>
       ) : null}
+
+      <MavikaRedesignPreview visible={showRedesignPreview} onClose={() => setShowRedesignPreview(false)} data={data} themeMode={data.theme} />
 
       <Modal visible={Boolean(formType)} transparent animationType={Platform.OS === "android" ? "fade" : "slide"} statusBarTranslucent={false} hardwareAccelerated onRequestClose={closeForm}>
         <StatusBar barStyle={data.theme === "emerald" ? "light-content" : "dark-content"} backgroundColor={theme.background} animated={false} />
