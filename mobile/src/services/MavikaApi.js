@@ -45,7 +45,7 @@ async function request(path, { method = "GET", body, session, allow401 = false }
   return response.json();
 }
 
-export async function activateAccount(username, promoCode) {
+export async function activateAccount(username, promoCode, password) {
   let response;
   try {
     response = await fetch(`${MAVIKA_API_URL}/mavika/auth/activate`, {
@@ -57,7 +57,8 @@ export async function activateAccount(username, promoCode) {
       },
       body: JSON.stringify({
         username: username.trim(),
-        promo_code: promoCode.trim()
+        promo_code: promoCode.trim(),
+        password
       })
     });
   } catch {
@@ -72,7 +73,7 @@ export async function activateAccount(username, promoCode) {
     const messages = {
       401: "Неверный или уже использованный код приглашения.",
       409: "Это имя уже занято или код уже использован.",
-      422: "Проверь имя: от 3 до 32 символов."
+      422: "Проверь имя (3–32 символа) и пароль (не менее 12 символов)."
     };
     throw new Error(detail || messages[response.status] || `Не удалось активировать аккаунт: HTTP ${response.status}`);
   }
@@ -86,6 +87,31 @@ export async function activateAccount(username, promoCode) {
     role: account.role, level: account.level, experience: account.experience
   }));
   return account;
+}
+
+export async function loginAccount(username, password) {
+  const account = await request("/mavika/auth/login", {
+    method: "POST", body: { username: username.trim(), password }
+  });
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
+  });
+  const profile = await request("/mavika/auth/me", { session: account.access_token });
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+  return { ...account, ...profile };
+}
+
+export async function recoverAccount(username, recoveryKey, newPassword) {
+  const account = await request("/mavika/auth/recover", {
+    method: "POST",
+    body: { username: username.trim(), recovery_key: recoveryKey.trim(), new_password: newPassword }
+  });
+  await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
+  });
+  const profile = await request("/mavika/auth/me", { session: account.access_token });
+  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
+  return { ...account, ...profile };
 }
 
 export async function getSessionProfile() {
@@ -110,6 +136,10 @@ export async function getSessionProfile() {
 }
 
 export async function signOut() {
+  const session = await readSession();
+  if (session) {
+    try { await request("/mavika/auth/logout", { method: "POST", session }); } catch {}
+  }
   await SecureStore.deleteItemAsync(SESSION_KEY);
   await SecureStore.deleteItemAsync(PROFILE_KEY);
 }
@@ -130,6 +160,8 @@ export const mavikaApi = {
   decline: id => authenticated(`/mavika/friend-requests/${encodeURIComponent(id)}`, { method: "DELETE" }),
   removeFriend: id => authenticated(`/mavika/friends/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createInvitation: () => authenticated("/mavika/invitations", { method: "POST" }),
+  sessions: () => authenticated("/mavika/auth/sessions"),
+  revokeSession: sessionId => authenticated(`/mavika/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
   conversations: () => authenticated("/mavika/conversations"),
   openDirectConversation: mavikaId => authenticated("/mavika/conversations/direct", {
     method: "POST", body: { mavika_id: mavikaId }

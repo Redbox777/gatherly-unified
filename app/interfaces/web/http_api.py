@@ -26,6 +26,11 @@ from app.infrastructure.database.connection import (
     migrate,
     transaction,
 )
+from app.infrastructure.database.mavika_postgres import (
+    clear_legacy_mavika_sqlite,
+    connect_mavika_postgres,
+    migrate_mavika_postgres,
+)
 from app.infrastructure.database.http_rate_limits_repository import (
     HttpRateLimitsRepository,
 )
@@ -48,6 +53,7 @@ from app.interfaces.web.event_tools import create_event_tools_router
 from app.interfaces.web.notifications import create_notifications_router
 from app.interfaces.web.mavika_friends import create_mavika_friends_router
 from app.interfaces.web.mavika_invite_auth import create_mavika_invite_auth_router
+from app.interfaces.web.mavika_password_auth import create_mavika_password_auth_router
 from app.interfaces.web.mavika_messages import create_mavika_messages_router
 from app.interfaces.web.schemas import (
     AcceptParticipantInvitationRequest,
@@ -77,6 +83,7 @@ from app.interfaces.web.runtime_config import (
 
 
 logger = logging.getLogger(__name__)
+
 
 def _apply_security_headers(response: Response, *, production: bool) -> Response:
     """Apply baseline browser security headers without overriding route policies."""
@@ -248,6 +255,11 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     rate_limit_paths = {
         "/auth/login",
         "/mavika/auth/activate",
+        "/mavika/auth/guest",
+        "/mavika/auth/login",
+        "/mavika/auth/recover",
+        "/mavika/auth/set-password",
+        "/mavika/auth/logout",
         "/mavika/invitations",
         "/auth/demo/login",
         "/auth/telegram/login",
@@ -387,6 +399,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         finally:
             reset_request_id(context_token)
     path = database_path or os.environ.get("GATHERLY_DATABASE_PATH", "var/gatherly.sqlite3")
+    use_mavika_postgres = database_path is None and bool(os.environ.get("DATABASE_URL", "").strip())
     erasure_ledger = AccountErasureLedger.from_environment(os.environ)
     migration_connection = connect(path)
     try:
@@ -419,7 +432,22 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
                 privacy_repository.apply_recorded_erasure(user_id=erased_user_id)
     finally:
         migration_connection.close()
+
+    if use_mavika_postgres:
+        mavika_migration_connection = connect_mavika_postgres()
+        try:
+            migrate_mavika_postgres(mavika_migration_connection)
+        finally:
+            mavika_migration_connection.close()
+
+        legacy_connection = connect(path)
+        try:
+            clear_legacy_mavika_sqlite(legacy_connection)
+        finally:
+            legacy_connection.close()
+
     app.state.database_path = path
+    app.state.use_mavika_postgres = use_mavika_postgres
     app.state.erasure_ledger = erasure_ledger
 
     def services(request: Request) -> Iterator[Dependencies]:
@@ -427,15 +455,21 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
         # serializes writers, while independent request connections prevent
         # one request's commit/rollback from affecting another request.
         connection = connect(request.app.state.database_path)
+        mavika_connection = (
+            connect_mavika_postgres() if request.app.state.use_mavika_postgres else None
+        )
         try:
             yield Dependencies(
                 connection,
                 smtp_rate_limit_settings,
                 email_sender_factory=_email_sender,
                 erasure_ledger=request.app.state.erasure_ledger,
+                mavika_connection=mavika_connection,
             )
         finally:
             connection.close()
+            if mavika_connection is not None:
+                mavika_connection.close()
 
     ServiceDependency = Annotated[Dependencies, Depends(services)]
     app.include_router(create_finance_router(services))
@@ -443,6 +477,7 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     app.include_router(create_notifications_router(services))
     app.include_router(create_mavika_friends_router(services))
     app.include_router(create_mavika_invite_auth_router(services))
+    app.include_router(create_mavika_password_auth_router(services))
     app.include_router(create_mavika_messages_router(services))
 
     @app.get("/verify-email", response_class=HTMLResponse)

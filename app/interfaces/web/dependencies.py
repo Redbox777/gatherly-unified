@@ -14,6 +14,11 @@ from app.application.participant_invitations import ParticipantInvitationsServic
 from app.application.password_reset_request_service import PasswordResetRequestService
 from app.application.password_reset_service import PasswordResetService
 from app.infrastructure.database.auth_email_tokens_repository import AuthEmailTokensRepository
+from app.infrastructure.database.mavika_postgres import (
+    MavikaPostgresAuthentication,
+    MavikaPostgresConnection,
+    MavikaPostgresSessions,
+)
 from app.infrastructure.database.auth_identities_repository import AuthIdentitiesRepository
 from app.infrastructure.database.auth_sessions_repository import AuthSessionsRepository
 from app.infrastructure.database.account_linking_repository import AccountLinkingRepository
@@ -62,6 +67,7 @@ class Dependencies:
         smtp_rate_limit_settings: SmtpRateLimitSettings,
         email_sender_factory: Callable[[], SmtpEmailSender] | None = None,
         erasure_ledger: AccountErasureLedger | None = None,
+        mavika_connection: MavikaPostgresConnection | None = None,
     ) -> None:
         self.connection = connection
         self.smtp_rate_limits = SmtpRateLimitsRepository(
@@ -79,6 +85,16 @@ class Dependencies:
         self.resets = PasswordResetService(token_repository)
         self.sessions = AuthSessionsService(session_repository)
         self.authentication = AuthenticationService(self.identities, self.sessions)
+        self.mavika_connection = mavika_connection or connection
+        self.mavika_sessions: AuthSessionsService | MavikaPostgresSessions
+        self.mavika_authentication: AuthenticationService | MavikaPostgresAuthentication
+        if mavika_connection is None:
+            self.mavika_sessions = self.sessions
+            self.mavika_authentication = self.authentication
+        else:
+            postgres_sessions = MavikaPostgresSessions(mavika_connection)
+            self.mavika_sessions = postgres_sessions
+            self.mavika_authentication = MavikaPostgresAuthentication(postgres_sessions)
         self.events = EventsService(EventsRepository(connection))
         participant_repository = ParticipantsRepository(connection)
         self.participants = ParticipantsService(self.events, participant_repository)
