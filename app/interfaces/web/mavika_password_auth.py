@@ -115,7 +115,10 @@ def create_mavika_password_auth_router(
             "SELECT user_id, recovery_key_hash FROM mavika_accounts WHERE username_key = ?",
             (payload.username.strip().casefold(),),
         ).fetchone()
-        supplied = _digest(payload.recovery_key.strip())
+        # Recovery keys are URL-safe ASCII tokens; remove only transport whitespace
+        # introduced by copy/paste or multiline text fields. Never change case/content.
+        normalized_key = "".join(payload.recovery_key.split())
+        supplied = _digest(normalized_key)
         if row is None or not hmac.compare_digest(str(row["recovery_key_hash"] or ""), supplied):
             raise HTTPException(status_code=401, detail="Invalid recovery credentials")
         user_id = str(row["user_id"])

@@ -2,13 +2,13 @@
   "expo": {
     "name": "MAVIKA",
     "slug": "mavika",
-    "version": "0.4.5",
+    "version": "0.4.7",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "scheme": "mavika",
     "android": {
       "package": "com.mavika.app",
-      "versionCode": 23
+      "versionCode": 25
     },
     "ios": {
       "bundleIdentifier": "com.mavika.app"
@@ -28,6 +28,6 @@
         }
       ]
     ],
-    "description": "MAVIKA 0.4.5 — Android test build 23"
+    "description": "MAVIKA 0.4.7 — Android test build 25"
   }
 }

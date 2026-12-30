@@ -114,7 +114,7 @@ export async function loginAccount(username, password) {
 export async function recoverAccount(username, recoveryKey, newPassword) {
   const account = await request("/mavika/auth/recover", {
     method: "POST",
-    body: { username: username.trim(), recovery_key: recoveryKey.trim(), new_password: newPassword }
+    body: { username: username.trim(), recovery_key: recoveryKey.replace(/\s+/g, ""), new_password: newPassword }
   });
   await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
