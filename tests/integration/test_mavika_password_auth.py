@@ -49,7 +49,7 @@ def test_password_login_single_use_recovery_and_session_revocation(tmp_path, mon
             "/mavika/auth/recover",
             json={
                 "username": "Founder",
-                "recovery_key": recovery_key,
+                "recovery_key": recovery_key[:10] + "\n " + recovery_key[10:],
                 "new_password": "another-long-password-2026",
             },
         )
