@@ -97,6 +97,7 @@ def _log_mavika_postgres_runtime_identity(connection: object) -> None:
                       EXISTS (SELECT 1 FROM mavika_accounts WHERE username_key = 'daniil')
                           AS expected_account_exists"""
         ).fetchone()
+        print("MAVIKA_RUNTIME_IDENTITY " + str({key: row[key] for key in ("database_name", "role_name", "server_address", "server_port", "neon_tenant_id", "expected_account_exists")}), flush=True)
         logger.info(
             "MAVIKA PostgreSQL runtime identity",
             extra={
