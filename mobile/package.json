@@ -45,6 +45,6 @@
     "node-forge": "^1.4.7"
   },
   "devDependencies": {
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.28"
   }
 }
