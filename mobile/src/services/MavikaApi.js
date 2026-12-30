@@ -76,12 +76,18 @@ export async function activateAccount(username, promoCode, password) {
       const payload = await response.json();
       detail = payload.detail || "";
     } catch {}
+    const translatedDetails = {
+      "Invalid or already used invitation code": "Неверный или уже использованный код приглашения.",
+      "Nickname is already taken": "Это имя пользователя уже занято.",
+      "Invitation code was already used": "Код приглашения уже использован.",
+      "Nickname must be 3–32 letters, digits, dots, dashes or underscores": "Имя: 3–32 символа — буквы, цифры, точка, дефис или подчёркивание."
+    };
     const messages = {
       401: "Неверный или уже использованный код приглашения.",
       409: "Это имя уже занято или код уже использован.",
       422: "Проверь имя (3–32 символа) и пароль (не менее 12 символов)."
     };
-    throw new Error(detail || messages[response.status] || `Не удалось активировать аккаунт: HTTP ${response.status}`);
+    throw new Error(translatedDetails[detail] || detail || messages[response.status] || `Не удалось активировать аккаунт: HTTP ${response.status}`);
   }
   const account = await response.json();
   if (!account.access_token) throw new Error("Сервер не выдал токен доступа.");
@@ -102,9 +108,7 @@ export async function loginAccount(username, password) {
   await SecureStore.setItemAsync(SESSION_KEY, account.access_token, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
   });
-  const profile = await request("/mavika/auth/me", { session: account.access_token });
-  await SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(profile));
-  return { ...account, ...profile };
+  return account;
 }
 
 export async function recoverAccount(username, recoveryKey, newPassword) {
