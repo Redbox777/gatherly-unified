@@ -118,9 +118,8 @@ def test_logout_revokes_server_session_and_expires_browser_cookie(
 
         # Re-send the pre-logout bearer token explicitly: deleting the browser
         # cookie alone must not be what makes the next request unauthorized.
-        replay = client.get(
-            "/auth/me", cookies={"gatherly_session": raw_token}
-        )
+        client.cookies.set("gatherly_session", raw_token)
+        replay = client.get("/auth/me")
         assert replay.status_code == 401
 
 
@@ -155,7 +154,6 @@ def test_http_authentication_rejects_a_session_expired_in_the_database(
             connection.close()
 
         assert cursor.rowcount == 1
-        response = client.get(
-            "/auth/me", cookies={"gatherly_session": raw_token}
-        )
+        client.cookies.set("gatherly_session", raw_token)
+        response = client.get("/auth/me")
         assert response.status_code == 401
