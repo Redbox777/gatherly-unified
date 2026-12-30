@@ -52,9 +52,9 @@ def test_password_change_revokes_every_existing_http_session(tmp_path, monkeypat
         first_session = _login(client, OLD_PASSWORD)
         second_session = _login(client, OLD_PASSWORD)
 
+        client.cookies.set("gatherly_session", second_session)
         changed = client.post(
             "/auth/password/change",
-            cookies={"gatherly_session": second_session},
             json={
                 "current_password": OLD_PASSWORD,
                 "new_password": NEW_PASSWORD,
@@ -63,9 +63,8 @@ def test_password_change_revokes_every_existing_http_session(tmp_path, monkeypat
         assert changed.status_code == 200
 
         for old_session in (first_session, second_session):
-            response = client.get(
-                "/auth/me", cookies={"gatherly_session": old_session}
-            )
+            client.cookies.set("gatherly_session", old_session)
+            response = client.get("/auth/me")
             assert response.status_code == 401
 
         old_password_login = client.post(
@@ -109,9 +108,8 @@ def test_password_reset_revokes_existing_http_session_and_allows_new_password(
         )
         assert confirmed.status_code == 200
 
-        old_session_response = client.get(
-            "/auth/me", cookies={"gatherly_session": old_session}
-        )
+        client.cookies.set("gatherly_session", old_session)
+        old_session_response = client.get("/auth/me")
         assert old_session_response.status_code == 401
 
         old_password_login = client.post(
