@@ -78,6 +78,51 @@ def create_mavika_invite_auth_router(
     router = APIRouter(prefix="/mavika", tags=["MAVIKA identity"])
     ServiceDependency = Depends(services)
 
+    @router.post("/auth/guest", status_code=status.HTTP_201_CREATED)
+    def create_test_guest(deps: Dependencies = ServiceDependency) -> dict[str, object]:
+        """Create an isolated temporary test identity; disabled unless explicitly enabled."""
+        if os.environ.get("MAVIKA_TEST_GUESTS_ENABLED", "").strip().casefold() != "true":
+            raise HTTPException(status_code=404, detail="Not found")
+
+        now = datetime.now(UTC)
+        now_text = _now()
+        user_id = str(uuid4())
+        username = "Guest-" + secrets.token_hex(4)
+        username_key = username.casefold()
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        mavika_id = "MVK-" + "".join(secrets.choice(alphabet) for _ in range(6))
+        with mavika_transaction(deps.mavika_connection):
+            deps.mavika_connection.execute(
+                "INSERT INTO users(id, created_at) VALUES (?, ?)", (user_id, now_text)
+            )
+            deps.mavika_connection.execute(
+                """
+                INSERT INTO mavika_accounts(
+                    user_id, username, username_key, role, invited_by,
+                    password_hash, recovery_key_hash, created_at
+                ) VALUES (?, ?, ?, 'member', NULL, NULL, NULL, ?)
+                """,
+                (user_id, username, username_key, now_text),
+            )
+            deps.mavika_connection.execute(
+                "INSERT INTO mavika_profiles(user_id, mavika_id, created_at) VALUES (?, ?, ?)",
+                (user_id, mavika_id, now_text),
+            )
+
+        session = deps.mavika_sessions.create(user_id=user_id, now=now)
+        return {
+            "user_id": user_id,
+            "username": username,
+            "mavika_id": mavika_id,
+            "role": "member",
+            "level": 1,
+            "experience": 0,
+            "access_token": session.raw_token,
+            "token_type": "Bearer",
+            "expires_at": session.expires_at.isoformat(),
+            "test_guest": True,
+        }
+
     @router.post("/auth/activate", status_code=status.HTTP_201_CREATED)
     def activate_account(
         payload: ActivateAccountPayload,
