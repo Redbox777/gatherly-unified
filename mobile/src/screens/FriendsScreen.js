@@ -400,9 +400,9 @@ export default function FriendsScreen({ theme, onBack }) {
           {items.length ? items.map(item => {
             const id = item.mavika_id || item.from || item.to || "—";
             return <View key={item.request_id || id} style={{ ...card, flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Pressable onPress={() => { setProfilePreview(item); setProfilePreviewIsFriend(activeFilter === "friends"); }} style={{ flex: 1, minHeight: 42, justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={`Открыть профиль ${id}`}>
+              <Pressable onPress={() => { if (activeFilter === "friends") { setProfilePreview({ ...item, mavika_id: id }); setProfilePreviewIsFriend(true); } }} disabled={activeFilter !== "friends"} style={{ flex: 1, minHeight: 42, justifyContent: "center" }} accessibilityRole={activeFilter === "friends" ? "button" : undefined} accessibilityLabel={activeFilter === "friends" ? `Открыть профиль ${id}` : undefined}>
                 <Text style={{ color: theme.ink, fontWeight: "800", fontSize: 14 }}>{id}</Text>
-                <Text style={{ color: theme.muted, fontSize: 10, marginTop: 3 }}>{activeFilter === "friends" ? "Друг MAVIKA · Открыть профиль" : item.created_at ? new Date(item.created_at).toLocaleDateString() : "Открыть профиль"}</Text>
+                <Text style={{ color: theme.muted, fontSize: 10, marginTop: 3 }}>{activeFilter === "friends" ? "Друг MAVIKA · Открыть профиль" : item.created_at ? new Date(item.created_at).toLocaleDateString() : "Запрос на добавление"}</Text>
               </Pressable>
               {activeFilter === "incoming" ? <>
                 <Pressable disabled={busy} onPress={() => handleAccept(item.request_id)} style={buttonStyle}><Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "700", fontSize: 11 }}>Принять</Text></Pressable>
