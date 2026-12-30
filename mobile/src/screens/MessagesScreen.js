@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, AppState, Modal, Pressable, ScrollView, Text, TextInput, View
+  ActivityIndicator, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View
 } from "react-native";
 import * as Crypto from "expo-crypto";
 import { MavikaIcon } from "../components/MavikaUI";
@@ -34,6 +34,9 @@ export default function MessagesScreen({ theme, onBack }) {
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const syncLock = useRef(false);
+  const messageListRef = useRef(null);
+  const shouldScrollToEndRef = useRef(false);
+  const nearBottomRef = useRef(true);
   const [error, setError] = useState("");
 
   const refreshLocalConversations = useCallback(async () => {
@@ -183,6 +186,8 @@ export default function MessagesScreen({ theme, onBack }) {
   ]);
 
   const openConversation = async conversation => {
+    shouldScrollToEndRef.current = true;
+    nearBottomRef.current = true;
     setSelected(conversation);
     setError("");
     await refreshMessages(conversation.conversationId || conversation.conversation_id);
@@ -249,6 +254,8 @@ export default function MessagesScreen({ theme, onBack }) {
       await queueLocalMessage({
         conversationId, senderId: profile.user_id, body, clientOperationId
       });
+      nearBottomRef.current = true;
+      shouldScrollToEndRef.current = true;
       setDraft("");
       await refreshMessages(conversationId);
       await refreshLocalConversations();
@@ -301,13 +308,13 @@ export default function MessagesScreen({ theme, onBack }) {
   return (
     <View style={{ gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Pressable onPress={selected ? () => setSelected(null) : onBack} style={{ width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line }}>
+        <Pressable onPress={onBack} style={{ width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line }}>
           <MavikaIcon name="previous" size={19} color={theme.ink} />
         </Pressable>
-        <Pressable disabled={!selected} onPress={() => openPeerProfile(selected?.peerMavikaId)} style={{ flex: 1, minHeight: 42, justifyContent: "center" }} accessibilityRole={selected ? "button" : undefined} accessibilityLabel={selected ? "Открыть профиль собеседника" : undefined}>
-          <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>{selected ? selected.peerMavikaId : "Сообщения"}</Text>
-          <Text style={{ color: theme.muted, fontSize: 11 }}>{selected ? "Личный диалог · Профиль" : "Переписки с друзьями"}</Text>
-        </Pressable>
+        <View style={{ flex: 1, minHeight: 42, justifyContent: "center" }}>
+          <Text style={{ color: theme.ink, fontSize: 20, fontWeight: "800" }}>Сообщения</Text>
+          <Text style={{ color: theme.muted, fontSize: 11 }}>Переписки с друзьями</Text>
+        </View>
         <Pressable onPress={initialize} disabled={loading || syncing} style={secondary}>
           <Text style={{ color: theme.primary, fontWeight: "800", fontSize: 12 }}>{error ? "Повторить" : "Обновить"}</Text>
         </Pressable>
@@ -319,38 +326,6 @@ export default function MessagesScreen({ theme, onBack }) {
           <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Сначала активируй аккаунт в разделе «Друзья». После этого здесь появятся личные переписки.</Text>
           <Pressable onPress={onBack} style={button}><Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Вернуться</Text></Pressable>
         </View>
-      ) : selected ? (
-        <>
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 9, paddingVertical: 4 }}>
-            {messages.length ? messages.map(message => {
-              const own = message.senderId === profile.user_id;
-              return (
-                <View key={message.clientOperationId} style={{ alignSelf: own ? "flex-end" : "flex-start", maxWidth: "88%", padding: 12, borderRadius: 15, backgroundColor: own ? theme.primarySoft : theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line, gap: 5 }}>
-                  <Text style={{ color: theme.ink, fontSize: 14, lineHeight: 20 }}>{message.body}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                    <Text style={{ color: theme.muted, fontSize: 10 }}>{timeLabel(message.createdAt)}</Text>
-                    {message.status === "queued" ? <Text style={{ color: theme.muted, fontSize: 10 }}>Ожидает отправки</Text> : null}
-                    {message.status === "failed" ? (
-                      <Pressable onPress={() => retry(message)} disabled={busy}>
-                        <Text style={{ color: theme.danger || theme.primary, fontSize: 10, fontWeight: "800" }}>Ошибка · Повторить</Text>
-                      </Pressable>
-                    ) : null}
-                    {message.status === "sent" && own ? <Text style={{ color: theme.muted, fontSize: 10 }}>Отправлено</Text> : null}
-                  </View>
-                </View>
-              );
-            }) : <View style={{ ...card, alignItems: "center", paddingVertical: 24 }}>
-              <Text style={{ color: theme.ink, fontWeight: "800" }}>Начало переписки</Text>
-              <Text style={{ color: theme.muted, fontSize: 12 }}>Напиши первое сообщение.</Text>
-            </View>}
-          </ScrollView>
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-            <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={theme.muted} multiline maxLength={4000} style={input} />
-            <Pressable onPress={send} disabled={!draft.trim() || busy} style={{ ...button, minWidth: 52, opacity: !draft.trim() || busy ? 0.55 : 1 }}>
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <MavikaIcon name="send" size={18} color="#FFFFFF" />}
-            </Pressable>
-          </View>
-        </>
       ) : (
         <>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -408,6 +383,88 @@ export default function MessagesScreen({ theme, onBack }) {
         </View>
       </View>
 
+      {selected ? (
+        <Modal
+          visible={Boolean(selected)}
+          animationType="slide"
+          presentationStyle="fullScreen"
+          onRequestClose={() => setSelected(null)}
+        >
+          <KeyboardAvoidingView
+            style={{ flex: 1, backgroundColor: theme.background }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <View style={{ flex: 1, backgroundColor: theme.background, paddingHorizontal: 14, paddingTop: 34, paddingBottom: 12, gap: 12 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Pressable
+                onPress={() => setSelected(null)}
+                style={{ width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line }}
+                accessibilityRole="button"
+                accessibilityLabel="Назад к списку диалогов"
+              >
+                <MavikaIcon name="previous" size={19} color={theme.ink} />
+              </Pressable>
+              <Pressable
+                onPress={() => openPeerProfile(selected?.peerMavikaId)}
+                style={{ flex: 1, minHeight: 42, justifyContent: "center" }}
+                accessibilityRole="button"
+                accessibilityLabel="Открыть профиль собеседника"
+              >
+                <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "800" }}>{selected?.peerMavikaId || "Личный диалог"}</Text>
+                <Text style={{ color: theme.muted, fontSize: 11 }}>Личный диалог · Профиль</Text>
+              </Pressable>
+            </View>
+            <ScrollView
+            ref={messageListRef}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ gap: 9, paddingVertical: 8, flexGrow: 1 }}
+            showsVerticalScrollIndicator
+            scrollEventThrottle={16}
+            onScroll={event => {
+              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+              const distanceFromBottom = contentSize.height - (contentOffset.y + layoutMeasurement.height);
+              nearBottomRef.current = distanceFromBottom <= 96;
+            }}
+            onContentSizeChange={() => {
+              if (shouldScrollToEndRef.current || nearBottomRef.current) {
+                messageListRef.current?.scrollToEnd({ animated: !shouldScrollToEndRef.current });
+                shouldScrollToEndRef.current = false;
+              }
+            }}
+          >
+            {messages.length ? messages.map(message => {
+              const own = message.senderId === profile.user_id;
+              return (
+                <View key={message.clientOperationId} style={{ alignSelf: own ? "flex-end" : "flex-start", maxWidth: "88%", padding: 12, borderRadius: 15, backgroundColor: own ? theme.primarySoft : theme.glassCard || theme.surface, borderWidth: 1, borderColor: theme.glassBorder || theme.line, gap: 5 }}>
+                  <Text style={{ color: theme.ink, fontSize: 14, lineHeight: 20 }}>{message.body}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                    <Text style={{ color: theme.muted, fontSize: 10 }}>{timeLabel(message.createdAt)}</Text>
+                    {message.status === "queued" ? <Text style={{ color: theme.muted, fontSize: 10 }}>Ожидает отправки</Text> : null}
+                    {message.status === "failed" ? (
+                      <Pressable onPress={() => retry(message)} disabled={busy}>
+                        <Text style={{ color: theme.danger || theme.primary, fontSize: 10, fontWeight: "800" }}>Ошибка · Повторить</Text>
+                      </Pressable>
+                    ) : null}
+                    {message.status === "sent" && own ? <Text style={{ color: theme.muted, fontSize: 10 }}>Отправлено</Text> : null}
+                  </View>
+                </View>
+              );
+            }) : <View style={{ ...card, alignItems: "center", paddingVertical: 24 }}>
+              <Text style={{ color: theme.ink, fontWeight: "800" }}>Начало переписки</Text>
+              <Text style={{ color: theme.muted, fontSize: 12 }}>Напиши первое сообщение.</Text>
+            </View>}
+          </ScrollView>
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+            <TextInput value={draft} onChangeText={setDraft} placeholder="Сообщение…" placeholderTextColor={theme.muted} multiline maxLength={4000} style={input} />
+            <Pressable onPress={send} disabled={!draft.trim() || busy} style={{ ...button, minWidth: 52, opacity: !draft.trim() || busy ? 0.55 : 1 }}>
+              {busy ? <ActivityIndicator color="#FFFFFF" /> : <MavikaIcon name="send" size={18} color="#FFFFFF" />}
+            </Pressable>
+          </View>
+            {error ? <View style={{ padding: 10, borderRadius: 12, backgroundColor: theme.primarySoft }}><Text style={{ color: theme.danger || theme.ink, fontSize: 12 }}>{error}</Text></View> : null}
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      ) : null}
       <Modal visible={Boolean(profilePreview)} transparent animationType="fade" onRequestClose={() => setProfilePreview(null)}>
         <View style={{ flex: 1, justifyContent: "center", padding: 22, backgroundColor: "rgba(10, 20, 18, 0.48)" }}>
           <Pressable onPress={() => setProfilePreview(null)} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} accessibilityRole="button" accessibilityLabel="Закрыть карточку пользователя" />

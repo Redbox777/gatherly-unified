@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View } from "react-native";
 import { ArrowLeft, ArrowRight, Bell, CalendarDays, Check, ChevronRight, Home, MessageCircle, MoreHorizontal, Paperclip, Search, Send, Settings2, ShieldCheck, Sparkles, Users, UserRound, Video, X } from "lucide-react-native";
 import { MAVIKA_LIGHT_THEME, MAVIKA_DARK_THEME } from "../theme/MavikaDesignSystem";
+import MessagesScreen from "./MessagesScreen";
 
 const DEMO_CHATS = [
   { id: "alina", name: "Алина", initials: "А", preview: "Давай обсудим планы на выходные", time: "09:42", unread: 2, color: "#DCEFE8" },
@@ -151,15 +152,8 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
     <Text style={{ color: theme.ink, fontSize: 18, fontWeight: "800" }}>На сегодня</Text>
     {tasks.map(item => <Card key={item.id} theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 13 }}><View style={{ width: 22, height: 22, borderRadius: 8, borderWidth: 1.5, borderColor: item.done ? theme.primary : theme.line, backgroundColor: item.done ? theme.primary : "transparent", alignItems: "center", justifyContent: "center" }}>{item.done ? <Check size={14} color="#FFFFFF" /> : null}</View><Text style={{ color: item.done ? theme.muted : theme.ink, textDecorationLine: item.done ? "line-through" : "none", fontSize: 13, fontWeight: "600", flex: 1 }}>{item.title}</Text><ChevronRight size={16} color={theme.muted} /></Card>)}
   </ScrollView>;
-  const renderChats = () => <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 110, gap: 13 }} showsVerticalScrollIndicator={false}>
-    <Heading theme={theme} sub="Личные диалоги и общение">Сообщения</Heading>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, height: 48, borderRadius: 15, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line }}><Search size={17} color={theme.muted} /><Text style={{ color: theme.muted, fontSize: 13 }}>Поиск по перепискам</Text></View>
-    {DEMO_CHATS.map(item => <Pressable key={item.id} onPress={() => { setChatId(item.id); setPage("chat"); }}><Card theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ width: 48, height: 48, borderRadius: 17, backgroundColor: dark ? theme.primarySoft : item.color, alignItems: "center", justifyContent: "center" }}><Text style={{ color: theme.primary, fontSize: 15, fontWeight: "800" }}>{item.initials}</Text></View>
-      <View style={{ flex: 1, gap: 4 }}><Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>{item.name}</Text><Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12 }}>{item.preview}</Text></View>
-      <View style={{ alignItems: "flex-end", gap: 7 }}><Text style={{ color: theme.muted, fontSize: 10 }}>{item.time}</Text>{item.unread ? <View style={{ minWidth: 19, height: 19, borderRadius: 10, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{item.unread}</Text></View> : null}</View>
-    </Card></Pressable>)}
-    <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 16 }}>Это демонстрационные переписки для оценки интерфейса. Они не отправляют сообщения реальным пользователям.</Text>
+  const renderChats = () => <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 110 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <MessagesScreen theme={theme} onBack={() => setPage("home")} />
   </ScrollView>;
   const renderChat = () => <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: theme.line }}>
@@ -220,6 +214,7 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><IconButton icon={ArrowLeft} theme={theme} label="Назад к карте" onPress={() => setPage("catalog")} /><View style={{ flex: 1 }}><Text style={{ color: theme.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 }}>{activeFeature?.group || "РАЗДЕЛ"}</Text><Text style={{ color: theme.ink, fontSize: 23, fontWeight: "800", marginTop: 3 }}>{activeFeature?.title || "Экран"}</Text></View></View>
     <Card theme={theme} style={{ backgroundColor: theme.hero, borderColor: theme.hero, padding: 20 }}><Text style={{ color: "#A8D9CC", fontSize: 10, fontWeight: "900", letterSpacing: 1.2 }}>MAVIKA · UI PREVIEW</Text><Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", marginTop: 10 }}>Продуманный экран, готовый к подключению</Text><Text style={{ color: "#C3D4D9", fontSize: 12, lineHeight: 19, marginTop: 8 }}>{activeFeature?.description || "Макет будущего раздела."}</Text><View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: "rgba(255,255,255,0.13)", borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>МАКЕТ · НЕ ПОДКЛЮЧЕНО</Text></View></Card>
     {renderFeatureMock()}
+    {activeFeature?.id === "inbox" ? <Pressable onPress={() => setPage("chats")} style={{ minHeight: 48, borderRadius: 15, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>Открыть рабочие сообщения</Text></Pressable> : null}
     <View style={{ gap: 9 }}>
       <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Структура раздела</Text>
       {["Основная информация и быстрые действия", "Список объектов и подробный просмотр", "Создание и редактирование", "Связи с другими разделами MAVIKA", "Состояния загрузки, пустого списка и ошибки"].map((label, index) => <Card key={label} theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 13 }}><View style={{ width: 27, height: 27, borderRadius: 9, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: theme.primary, fontSize: 11, fontWeight: "900" }}>{index + 1}</Text></View><Text style={{ color: theme.ink, fontSize: 12, fontWeight: "600", flex: 1 }}>{label}</Text><ChevronRight size={15} color={theme.muted} /></Card>)}
