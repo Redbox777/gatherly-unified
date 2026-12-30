@@ -26,6 +26,83 @@ function Heading({ children, theme, sub }) {
   return <View style={{ marginBottom: 18 }}><Text style={{ color: theme.ink, fontSize: 27, fontWeight: "800", letterSpacing: -0.8 }}>{children}</Text>{sub ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 5 }}>{sub}</Text> : null}</View>;
 }
 
+
+const FEATURE_GROUPS = [
+  { id: "people", title: "Люди и контакты", description: "Друзья, профили и приглашения", items: [
+    ["friends", "Список друзей", "Все контакты MAVIKA, статусы и быстрые переходы."],
+    ["add-friend", "Добавить друга", "Поиск по MAVIKA ID и безопасное подтверждение контакта."],
+    ["invite", "Приглашения и QR", "Пригласительный код, QR-карточка и управление сроком действия."],
+    ["contact", "Карточка контакта", "Профиль человека, общие пространства и способы связи."],
+    ["requests", "Запросы в друзья", "Входящие и исходящие запросы, подтверждение и отклонение."],
+    ["groups", "Группы контактов", "Личные списки людей и быстрый выбор участников."]
+  ]},
+  { id: "messaging", title: "Сообщения и связь", description: "Личные и групповые диалоги", items: [
+    ["inbox", "Все диалоги", "Список чатов, фильтры, закреплённые и непрочитанные."],
+    ["new-chat", "Новый диалог", "Выбор одного или нескольких контактов для начала общения."],
+    ["group-chat", "Групповой чат", "Название, участники, роли и настройки группового диалога."],
+    ["chat-info", "Информация о чате", "Участники, медиа, поиск и параметры уведомлений."],
+    ["attachments", "Файлы и вложения", "Фото, документы, ссылки и общий архив переписки."],
+    ["calls", "Звонки и встречи", "Экран подготовки аудио- или видеовстречи."],
+    ["message-security", "Защита переписки", "Состояние защиты, устройства и понятные сведения о ключах."]
+  ]},
+  { id: "spaces", title: "Пространства", description: "Личное и совместное взаимодействие", items: [
+    ["personal-space", "Моё пространство", "Личные планы, заметки, задачи и материалы."],
+    ["shared-space", "Совместное пространство", "Общая рабочая область с участниками и модулями."],
+    ["create-space", "Создать пространство", "Название, описание, тип и первоначальные настройки."],
+    ["space-members", "Участники пространства", "Приглашения, роли и список участников."],
+    ["space-access", "Права доступа", "Просмотр, редактирование, приглашения и управление."],
+    ["space-activity", "История активности", "Кто и какие изменения внёс в совместное пространство."]
+  ]},
+  { id: "calendar", title: "Календарь и встречи", description: "Планирование личных и общих событий", items: [
+    ["calendar-month", "Календарь — месяц", "Обзор месяца, события и быстрый переход к дате."],
+    ["calendar-week", "Календарь — неделя", "Расписание по дням и временная сетка."],
+    ["calendar-day", "Календарь — день", "Подробный план дня и свободные интервалы."],
+    ["meeting-create", "Создать встречу", "Название, дата, время, место и участники."],
+    ["meeting-detail", "Карточка встречи", "Описание, участники, заметки и связанные задачи."],
+    ["meeting-reminders", "Напоминания о встречах", "Время уведомлений и правила повторения."]
+  ]},
+  { id: "work", title: "Задачи и проекты", description: "Личные дела и совместная работа", items: [
+    ["tasks", "Список задач", "Сроки, приоритеты, статусы и фильтры."],
+    ["task-create", "Создать задачу", "Название, описание, срок, исполнитель и связи."],
+    ["task-detail", "Карточка задачи", "Подробности, чек-лист, комментарии и история."],
+    ["projects", "Список проектов", "Проекты, прогресс и участники."],
+    ["project-detail", "Карточка проекта", "Цели, этапы, задачи и материалы проекта."],
+    ["project-board", "Доска проекта", "Колонки статусов и перемещение задач."],
+    ["project-members", "Команда проекта", "Участники, роли и распределение ответственности."]
+  ]},
+  { id: "knowledge", title: "Заметки и материалы", description: "Личная база знаний и общие документы", items: [
+    ["notes", "Список заметок", "Поиск, папки, теги и недавние записи."],
+    ["note-editor", "Редактор заметки", "Текст, форматирование, вложения и автосохранение."],
+    ["note-detail", "Просмотр заметки", "Содержание, автор, дата и связанные объекты."],
+    ["files", "Файлы и документы", "Локальные материалы и файлы пространства."],
+    ["links", "Связи между объектами", "Связать встречу, задачу, заметку и проект."]
+  ]},
+  { id: "discovery", title: "Поиск и уведомления", description: "Быстрая навигация по MAVIKA", items: [
+    ["global-search", "Глобальный поиск", "Поиск по людям, чатам, встречам, задачам и заметкам."],
+    ["notifications", "Центр уведомлений", "Единая лента событий с фильтрами и отметками прочтения."],
+    ["notification-settings", "Настройки уведомлений", "Тихие часы, категории и настройки каждого пространства."]
+  ]},
+  { id: "assistant", title: "Помощник PIKA", description: "Будущий интеллектуальный слой MAVIKA", items: [
+    ["pika-home", "Главный экран PIKA", "Помощник, быстрые действия и контекст текущего пространства."],
+    ["pika-context", "Контекст и разрешения PIKA", "Выбор данных, к которым помощник может обращаться."]
+  ]},
+  { id: "account", title: "Аккаунт и безопасность", description: "Вход, восстановление и управление устройствами", items: [
+    ["sign-in", "Вход в аккаунт", "Никнейм, пароль и безопасное управление сессией."],
+    ["recovery", "Восстановление доступа", "Ключ восстановления и понятные шаги проверки."],
+    ["sessions", "Активные сеансы", "Список устройств, завершение отдельных сеансов."],
+    ["devices", "Мои устройства", "Подключение второго устройства и подтверждение переноса."],
+    ["sync", "Синхронизация", "Состояние синхронизации личных и совместных данных."],
+    ["privacy", "Приватность и доступ", "Контроль видимости профиля и данных."]
+  ]},
+  { id: "system", title: "Настройки и поддержка", description: "Персонализация, резервные копии и диагностика", items: [
+    ["appearance", "Оформление", "Светлая и тёмная темы, плотность и размер текста."],
+    ["backup", "Резервная копия", "Создание, проверка и восстановление локальной копии."],
+    ["storage", "Хранилище", "Объём данных, вложения и управление локальными файлами."],
+    ["diagnostics", "Диагностика", "Проверка локального состояния и экспорт журнала."],
+    ["help", "Помощь и обратная связь", "Инструкции, ответы и отправка отчёта об ошибке."]
+  ]}
+];
+
 export default function MavikaRedesignPreview({ visible, onClose, data, themeMode = "light" }) {
   const [page, setPage] = useState("home");
   const [chatId, setChatId] = useState(null);
@@ -33,11 +110,14 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [space, setSpace] = useState("personal");
+  const [selectedFeature, setSelectedFeature] = useState(null);
   const theme = dark ? MAVIKA_DARK_THEME : MAVIKA_LIGHT_THEME;
   const upcoming = useMemo(() => (data?.meetings || []).slice(0, 2), [data?.meetings]);
   const tasks = useMemo(() => (data?.tasks || []).slice(0, 3), [data?.tasks]);
   const profileName = data?.profile?.displayName || "Моё пространство";
   const activeChat = DEMO_CHATS.find(item => item.id === chatId);
+  const allFeatures = FEATURE_GROUPS.flatMap(group => group.items.map(item => ({ id: item[0], title: item[1], description: item[2], group: group.title })));
+  const activeFeature = allFeatures.find(item => item.id === selectedFeature);
   const close = () => { setPage("home"); setChatId(null); onClose?.(); };
   const sendDemo = () => {
     const value = draft.trim();
@@ -53,6 +133,7 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
   ];
   const renderHome = () => <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 110, gap: 16 }} showsVerticalScrollIndicator={false}>
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><View><Label theme={theme}>ВАШЕ ПРОСТРАНСТВО</Label><Text style={{ color: theme.ink, fontSize: 24, fontWeight: "800" }}>Доброе утро</Text></View><IconButton icon={Bell} theme={theme} label="Уведомления" onPress={() => {}} /></View>
+    <Pressable onPress={() => setPage("catalog")}><Card theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 13, paddingVertical: 15 }}><View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}><Sparkles size={20} color={theme.primary} /></View><View style={{ flex: 1 }}><Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>Каталог возможностей MAVIKA</Text><Text style={{ color: theme.muted, fontSize: 11, marginTop: 4 }}>Все будущие разделы и функции · {allFeatures.length} экранов</Text></View><ChevronRight size={18} color={theme.muted} /></Card></Pressable>
     <View style={{ backgroundColor: theme.hero, borderRadius: 26, padding: 22, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 18 }}><Sparkles size={16} color="#72D4BE" /><Text style={{ color: "#A8D9CC", fontSize: 10, fontWeight: "800", letterSpacing: 1.3 }}>MAVIKA · YOUR SPACE</Text></View>
       <Text style={{ color: "#F5FAF8", fontSize: 26, lineHeight: 32, fontWeight: "800", letterSpacing: -0.5 }}>Всё важное —{"\n"}в одном месте.</Text>
@@ -107,6 +188,30 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
     {(space === "personal" ? [{ Icon: CalendarDays, title: "Мои встречи", detail: "Личный календарь и планы" }, { Icon: Check, title: "Мои задачи", detail: "Приоритеты и напоминания" }, { Icon: MessageCircle, title: "Заметки", detail: "Мысли и идеи" }] : [{ Icon: Users, title: "Участники", detail: "Люди и уровни доступа" }, { Icon: CalendarDays, title: "Общие встречи", detail: "Время, место и участники" }, { Icon: ShieldCheck, title: "Права доступа", detail: "Кто видит и редактирует данные" }]).map(item => <Card key={item.title} theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 13 }}><View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}><item.Icon size={19} color={theme.primary} /></View><View style={{ flex: 1 }}><Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>{item.title}</Text><Text style={{ color: theme.muted, fontSize: 11, marginTop: 4 }}>{item.detail}</Text></View><ChevronRight size={17} color={theme.muted} /></Card>)}
     <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 16 }}>Экран показывает целевую структуру. Часть совместных модулей пока находится в планировании.</Text>
   </ScrollView>;
+
+  const renderCatalog = () => <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 110, gap: 15 }} showsVerticalScrollIndicator={false}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><IconButton icon={ArrowLeft} theme={theme} label="На главную" onPress={() => setPage("home")} /><View style={{ flex: 1 }}><Heading theme={theme} sub={allFeatures.length + " экранов и состояний интерфейса"}>Карта MAVIKA</Heading></View></View>
+    <Card theme={theme} style={{ backgroundColor: theme.hero, borderColor: theme.hero }}><Text style={{ color: "#FFFFFF", fontSize: 17, fontWeight: "800" }}>От макета к работающим модулям</Text><Text style={{ color: "#C3D4D9", fontSize: 12, lineHeight: 18, marginTop: 7 }}>Каждый пункт открывает отдельный экран-предпросмотр. Пока это UI-каркас: реальные данные, API и действия будем подключать поэтапно.</Text></Card>
+    {FEATURE_GROUPS.map(group => <Card key={group.id} theme={theme} style={{ gap: 10 }}>
+      <View><Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>{group.title}</Text><Text style={{ color: theme.muted, fontSize: 11, marginTop: 4 }}>{group.description}</Text></View>
+      {group.items.map(item => <Pressable key={item[0]} onPress={() => { setSelectedFeature(item[0]); setPage("feature"); }} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 9 }}>
+        <View style={{ width: 28, height: 28, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: theme.primary, fontSize: 10, fontWeight: "900" }}>M</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: theme.ink, fontSize: 13, fontWeight: "700" }}>{item[1]}</Text><Text style={{ color: theme.muted, fontSize: 10, marginTop: 2 }}>{item[2]}</Text></View>
+        <ChevronRight size={16} color={theme.muted} />
+      </Pressable>)}
+    </Card>)}
+  </ScrollView>;
+  const renderFeature = () => <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 15 }} showsVerticalScrollIndicator={false}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><IconButton icon={ArrowLeft} theme={theme} label="Назад к карте" onPress={() => setPage("catalog")} /><View style={{ flex: 1 }}><Text style={{ color: theme.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 }}>{activeFeature?.group || "РАЗДЕЛ"}</Text><Text style={{ color: theme.ink, fontSize: 23, fontWeight: "800", marginTop: 3 }}>{activeFeature?.title || "Экран"}</Text></View></View>
+    <Card theme={theme} style={{ backgroundColor: theme.hero, borderColor: theme.hero, padding: 20 }}><Text style={{ color: "#A8D9CC", fontSize: 10, fontWeight: "900", letterSpacing: 1.2 }}>MAVIKA · UI PREVIEW</Text><Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "800", marginTop: 10 }}>Продуманный экран, готовый к подключению</Text><Text style={{ color: "#C3D4D9", fontSize: 12, lineHeight: 19, marginTop: 8 }}>{activeFeature?.description || "Макет будущего раздела."}</Text><View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: "rgba(255,255,255,0.13)", borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>МАКЕТ · НЕ ПОДКЛЮЧЕНО</Text></View></Card>
+    <View style={{ gap: 9 }}>
+      <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Структура раздела</Text>
+      {["Основная информация и быстрые действия", "Список объектов и подробный просмотр", "Создание и редактирование", "Связи с другими разделами MAVIKA", "Состояния загрузки, пустого списка и ошибки"].map((label, index) => <Card key={label} theme={theme} style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 13 }}><View style={{ width: 27, height: 27, borderRadius: 9, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}><Text style={{ color: theme.primary, fontSize: 11, fontWeight: "900" }}>{index + 1}</Text></View><Text style={{ color: theme.ink, fontSize: 12, fontWeight: "600", flex: 1 }}>{label}</Text><ChevronRight size={15} color={theme.muted} /></Card>)}
+    </View>
+    <Card theme={theme}><Text style={{ color: theme.ink, fontSize: 14, fontWeight: "800" }}>Как будет подключаться функция</Text><Text style={{ color: theme.muted, fontSize: 12, lineHeight: 19, marginTop: 7 }}>Сначала проверим требования и локальную модель данных, затем подключим логику, API и обработку ошибок. До этого экран остаётся демонстрационным и не меняет реальные данные.</Text></Card>
+    <Pressable onPress={() => setPage("catalog")} style={{ minHeight: 48, borderRadius: 15, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>Вернуться ко всем функциям</Text></Pressable>
+  </ScrollView>;
+
   const renderProfile = () => <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 110, gap: 16 }} showsVerticalScrollIndicator={false}>
     <Heading theme={theme} sub="Настройки и личные данные">Профиль</Heading>
     <Card theme={theme} style={{ alignItems: "center", paddingVertical: 25 }}><View style={{ width: 82, height: 82, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center", marginBottom: 13 }}><UserRound size={34} color={theme.primary} /></View><Text style={{ color: theme.ink, fontSize: 19, fontWeight: "800" }}>{profileName}</Text><Text style={{ color: theme.muted, fontSize: 12, marginTop: 5 }}>MAVIKA ID · {data?.profile?.mavikaId || "LOCAL-0001"}</Text><View style={{ backgroundColor: theme.primarySoft, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, marginTop: 12 }}><Text style={{ color: theme.primary, fontSize: 10, fontWeight: "800" }}>ЛОКАЛЬНЫЙ ПРОФИЛЬ</Text></View></Card>
@@ -121,8 +226,8 @@ export default function MavikaRedesignPreview({ visible, onClose, data, themeMod
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><View style={{ width: 35, height: 35, borderRadius: 12, backgroundColor: theme.hero, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 15 }}>M</Text></View><View><Text style={{ color: theme.ink, fontSize: 14, fontWeight: "900", letterSpacing: 1.7 }}>MAVIKA</Text><Text style={{ color: theme.muted, fontSize: 9, letterSpacing: 1 }}>REDESIGN PREVIEW</Text></View></View>
         <View style={{ flexDirection: "row", gap: 8 }}><Pressable onPress={() => setDark(value => !value)} style={{ minHeight: 38, paddingHorizontal: 12, borderRadius: 13, backgroundColor: theme.surfaceSoft, justifyContent: "center" }}><Text style={{ color: theme.ink, fontSize: 11, fontWeight: "700" }}>{dark ? "Тёмная" : "Светлая"}</Text></Pressable><IconButton icon={X} theme={theme} label="Закрыть предпросмотр" onPress={close} /></View>
       </View>
-      {page === "chat" ? renderChat() : page === "home" ? renderHome() : page === "chats" ? renderChats() : page === "space" ? renderSpace() : renderProfile()}
-      {page !== "chat" ? <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, backgroundColor: theme.background, borderTopWidth: 1, borderTopColor: theme.line, flexDirection: "row", justifyContent: "space-around" }}>
+      {page === "chat" ? renderChat() : page === "catalog" ? renderCatalog() : page === "feature" ? renderFeature() : page === "home" ? renderHome() : page === "chats" ? renderChats() : page === "space" ? renderSpace() : renderProfile()}
+      {page !== "chat" && page !== "feature" && page !== "catalog" ? <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, backgroundColor: theme.background, borderTopWidth: 1, borderTopColor: theme.line, flexDirection: "row", justifyContent: "space-around" }}>
         {nav.map(item => <Pressable key={item.id} onPress={() => setPage(item.id)} style={{ minWidth: 64, alignItems: "center", gap: 4, paddingVertical: 5 }}><item.Icon size={19} color={page === item.id ? theme.primary : theme.muted} strokeWidth={page === item.id ? 2.4 : 1.7} /><Text style={{ color: page === item.id ? theme.primary : theme.muted, fontSize: 9, fontWeight: page === item.id ? "800" : "600" }}>{item.label}</Text></Pressable>)}
       </View> : null}
     </View>
