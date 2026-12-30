@@ -6,7 +6,12 @@ const root = path.join(__dirname, "..");
 const friends = fs.readFileSync(path.join(root, "src/screens/FriendsScreen.js"), "utf8");
 const messages = fs.readFileSync(path.join(root, "src/screens/MessagesScreen.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "src/components/MavikaUI.js"), "utf8");
+const api = fs.readFileSync(path.join(root, "src/services/MavikaApi.js"), "utf8");
 
+assert(friends.includes("getOrCreateGuestProfile()"), "Friends must bootstrap a test guest profile without showing mandatory auth.");
+assert(friends.includes("Тестовый гостевой режим"), "Friends must present the temporary guest-mode state.");
+assert(messages.includes("getOrCreateGuestProfile()"), "Messaging must initialize a guest identity when opened first.");
+assert(api.includes('request("/mavika/auth/guest", { method: "POST" })'), "Mobile API must use the gated guest endpoint.");
 assert(friends.includes("Modal") && friends.includes("profilePreview"), "Friends screen must expose a full profile preview modal.");
 assert(friends.includes("sendFriendRequestFromPreview"), "A searched profile must support sending a friend request.");
 assert(friends.includes('setProfilePreview({ ...item, mavika_id: id })'), "Friend list entries must open the profile preview.");
