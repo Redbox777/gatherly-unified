@@ -128,6 +128,43 @@ jobs:
           grep -q 'domain="file" path="SQLite"' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
           grep -q '<device-transfer>' android/app/src/main/res/xml/mavika_data_extraction_rules.xml
 
+      - name: Configure persistent Android release signing
+        if: github.event_name != 'pull_request'
+        working-directory: mobile
+        env:
+          MAVIKA_UPLOAD_KEYSTORE_BASE64: ${{ secrets.MAVIKA_UPLOAD_KEYSTORE_BASE64 }}
+          MAVIKA_UPLOAD_STORE_PASSWORD: ${{ secrets.MAVIKA_UPLOAD_STORE_PASSWORD }}
+          MAVIKA_UPLOAD_KEY_PASSWORD: ${{ secrets.MAVIKA_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MAVIKA_UPLOAD_KEYSTORE_BASE64" ] || [ -z "$MAVIKA_UPLOAD_STORE_PASSWORD" ] || [ -z "$MAVIKA_UPLOAD_KEY_PASSWORD" ]; then
+            echo "::error::Persistent APK signing secrets are missing. Add MAVIKA_UPLOAD_KEYSTORE_BASE64, MAVIKA_UPLOAD_STORE_PASSWORD and MAVIKA_UPLOAD_KEY_PASSWORD in GitHub Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          mkdir -p android/app
+          printf '%s' "$MAVIKA_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/mavika-upload.jks
+          echo "MAVIKA_UPLOAD_STORE_PASSWORD=$MAVIKA_UPLOAD_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MAVIKA_UPLOAD_KEY_PASSWORD=$MAVIKA_UPLOAD_KEY_PASSWORD" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "signingConfigs {" not in s:
+              s = s.replace("android {", """android {
+              signingConfigs {
+                  release {
+                      storeFile file("mavika-upload.jks")
+                      storePassword System.getenv("MAVIKA_UPLOAD_STORE_PASSWORD")
+                      keyAlias "mavika-upload"
+                      keyPassword System.getenv("MAVIKA_UPLOAD_KEY_PASSWORD")
+                  }
+              }
+          """, 1)
+          if "signingConfig signingConfigs.release" not in s:
+              s = s.replace("release {", "release {\\n            signingConfig signingConfigs.release", 1)
+          p.write_text(s)
+          PY
+
       - name: Assemble standalone release APK (bundled JavaScript)
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon
