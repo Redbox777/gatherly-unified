@@ -17,6 +17,8 @@ export default function FriendsScreen({ theme, onBack }) {
   const [promoCode, setPromoCode] = useState("");
   const [password, setPassword] = useState("");
   const [recoveryKey, setRecoveryKey] = useState("");
+  const [pendingRecoveryKey, setPendingRecoveryKey] = useState("");
+  const [pendingRecoveryAccount, setPendingRecoveryAccount] = useState(null);
   const [newPassword, setNewPassword] = useState("");
   const [authMode, setAuthMode] = useState("activate");
   const [inviteCode, setInviteCode] = useState("");
@@ -81,6 +83,8 @@ export default function FriendsScreen({ theme, onBack }) {
     setPassword("");
     setRecoveryKey("");
     setNewPassword("");
+    setPendingRecoveryKey("");
+    setPendingRecoveryAccount(null);
     const friendRows = await mavikaApi.friends();
     await saveLocalFriends(friendRows, account.user_id);
     setItems(Array.isArray(friendRows) ? friendRows : []);
@@ -97,9 +101,8 @@ export default function FriendsScreen({ theme, onBack }) {
     try {
       const account = await activateAccount(username, promoCode, password);
       if (account.recovery_key) {
-        Alert.alert("Ключ восстановления — сохрани его", account.recovery_key, [
-          { text: "Я сохранил ключ", onPress: () => finishAuthentication(account) }
-        ]);
+        setPendingRecoveryKey(account.recovery_key);
+        setPendingRecoveryAccount(account);
       } else {
         await finishAuthentication(account);
       }
@@ -138,16 +141,8 @@ export default function FriendsScreen({ theme, onBack }) {
     setError("");
     try {
       const account = await recoverAccount(username, recoveryKey, newPassword);
-      Alert.alert("Доступ восстановлен", "Сохрани новый ключ восстановления: " + account.recovery_key, [
-        { text: "Я сохранил ключ", onPress: async () => {
-          try {
-            const profile = await getSessionProfile();
-            await finishAuthentication(profile || account);
-          } catch (e) {
-            setError("Ключ восстановления уже заменён и показан выше. Профиль пока не загрузился: " + (e.message || "ошибка сети"));
-          }
-        }}
-      ]);
+      setPendingRecoveryKey(account.recovery_key || "");
+      setPendingRecoveryAccount(account);
     } catch (e) {
       setError(e.message || "Не удалось восстановить доступ.");
     } finally {
@@ -302,6 +297,17 @@ export default function FriendsScreen({ theme, onBack }) {
       </View>
 
       {!authenticated ? (
+        <>
+        {pendingRecoveryKey ? (
+          <View style={card}>
+            <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Ключ восстановления — сохрани его</Text>
+            <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 18 }}>Нажми и удерживай ключ, чтобы скопировать его. Он останется на экране, пока ты не подтвердишь сохранение.</Text>
+            <Text selectable style={{ color: theme.primary, fontSize: 15, fontWeight: "800", letterSpacing: 0.3 }}>{pendingRecoveryKey}</Text>
+            <Pressable disabled={!pendingRecoveryAccount} onPress={() => finishAuthentication(pendingRecoveryAccount)} style={buttonStyle}>
+              <Text style={{ color: theme.primaryText || "#FFFFFF", fontWeight: "800" }}>Я сохранил ключ — продолжить</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={card}>
           <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "800" }}>Аккаунт MAVIKA Online</Text>
           <View style={{ flexDirection: "row", gap: 6 }}>
@@ -331,6 +337,7 @@ export default function FriendsScreen({ theme, onBack }) {
           </Pressable>
           <Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17 }}>Выход из аккаунта не удаляет локальные заметки, встречи, задачи и файлы на устройстве.</Text>
         </View>
+        </>
       ) : (
         <>
           <View style={card}>
